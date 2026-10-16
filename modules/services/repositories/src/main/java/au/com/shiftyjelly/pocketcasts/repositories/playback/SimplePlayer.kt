@@ -313,6 +313,11 @@ class SimplePlayer(
                     LogBuffer.w(LogBuffer.TAG_PLAYBACK, "Player release timed out.")
                     return
                 }
+                if (error.isDecoderLost()) {
+                    LogBuffer.e(LogBuffer.TAG_PLAYBACK, error, "Decoder lost. playWhenReady: ${player.playWhenReady}")
+                    onPlayerEvent(this@SimplePlayer, PlayerEvent.DecoderLost(error, player.playWhenReady))
+                    return
+                }
                 LogBuffer.e(LogBuffer.TAG_PLAYBACK, error, "Play failed.")
                 val event = PlayerEvent.PlayerError(error.message ?: "", error)
                 this@SimplePlayer.onError(event)
