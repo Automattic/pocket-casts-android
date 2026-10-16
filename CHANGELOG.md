@@ -11,6 +11,8 @@
         ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
     *   Show Up Next on Android Automotive's playing screen so drivers can pick another episode from it
         ([#6512](https://github.com/Automattic/pocket-casts-android/pull/6512))
+    *   Fix playback stopping and the media notification disappearing when resuming after a pause
+        ([#6187](https://github.com/Automattic/pocket-casts-android/pull/6187))
 
 8.27
 -----
@@ -75,6 +77,7 @@
 *   Bug Fixes
     *   Fix tapping the media player or a notification not opening the app after changing the app icon
         ([#6181](https://github.com/Automattic/pocket-casts-android/pull/6181))
+<<<<<<< HEAD
     *   Show a prompt to choose an episode in the car instead of "No Title" when the Up Next queue runs out
         ([#6031](https://github.com/Automattic/pocket-casts-android/pull/6031))
     *   Fix the add button covering the last file on the Files screen
