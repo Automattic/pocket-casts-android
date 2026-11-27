@@ -253,7 +253,9 @@ internal class Media3SessionCallback(
         // for the multi-tap window to expire.
         when (keyEvent.keyCode) {
             KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                scope.launch { playbackManager.pauseSuspend(sourceView = buttonSource) }
+                launchCommand("Media pause") {
+                    playbackManager.handleMediaSessionPause(sourceView = buttonSource)
+                }
                 return true
             }
 
