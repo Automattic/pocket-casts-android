@@ -559,27 +559,22 @@ platform :android do
 
   desc 'Prepare the Fire TV draft from the signed TV release artifact'
   lane :prepare_fire_tv do |version:, build_code:, apk:, notes:|
-    result = fire_tv_release(version).prepare(
-      apk_path: apk,
-      code: Integer(version_code_for_app(app: APPS_TV, version_code: Integer(build_code))),
-      notes: JSON.parse(File.read(notes))
-    )
-    UI.success(result)
+    release = fire_tv_release(version, build_code)
+    UI.success(release.prepare(apk_path: apk, notes: JSON.parse(File.read(notes))))
   end
 
   desc 'Submit the prepared Fire TV draft for Amazon review'
   lane :submit_fire_tv do |version:|
-    # Start Rollout runs on the release branch. The Amazon child is pinned to that same commit.
     UI.user_error!("Rollout checkout is for #{version_name_current}, expected #{version}") unless version_name_current == version
 
-    code = Integer(version_code_for_app(app: APPS_TV, version_code: build_code_current))
-    UI.success(fire_tv_release(version).submit(code: code))
+    UI.success(fire_tv_release(version, build_code_current).submit)
   end
 
-  def fire_tv_release(version)
+  def fire_tv_release(version, build_code)
     store = AmazonAppstore.new(client_id: ENV.fetch('AMAZON_APPSTORE_CLIENT_ID'),
                                client_secret: ENV.fetch('AMAZON_APPSTORE_CLIENT_SECRET'))
-    FireTvRelease.new(store: store, receipts: FireTvBuildkite.new, version: version)
+    tv_code = version_code_for_app(app: APPS_TV, version_code: Integer(build_code))
+    FireTvRelease.new(store: store, receipts: FireTvBuildkite.new, version: version, version_code: Integer(tv_code))
   end
 
   # Builds and uploads a new build to Google Play (without releasing it)

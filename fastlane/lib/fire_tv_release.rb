@@ -3,26 +3,26 @@
 require 'digest'
 require_relative 'amazon_appstore'
 
-# Coordinate the two Amazon edit operations across finalization and production rollout.
+# Finalization prepares the draft. Production rollout can submit only that version and APK.
 class FireTvRelease
   FINAL_VERSION = /\A\d+\.\d+(?:\.\d+)?\z/
 
-  def initialize(store:, receipts:, version:)
+  def initialize(store:, receipts:, version:, version_code:)
     raise "Expected a final release or hotfix, got #{version.inspect}" unless FINAL_VERSION.match?(version)
 
     @store = store
     @receipts = receipts
     @version = version
+    @version_code = version_code
   end
 
-  def prepare(apk_path:, code:, notes:)
+  def prepare(apk_path:, notes:)
     unless notes.is_a?(Hash) && !notes.empty? &&
            notes.values.all? { |text| text.is_a?(String) && !['', '-'].include?(text.strip) }
       raise 'Provide nonempty, approved Fire TV release notes for each listing locale'
     end
 
-    artifact = { 'version' => @version, 'version_code' => code, 'sha256' => Digest::SHA256.file(apk_path).hexdigest }
-    receipt = draft_for(artifact)
+    receipt = draft_for(apk_path)
     id = receipt.fetch('edit')
     if receipt['ready_etag']
       verify_ready(receipt)
@@ -32,26 +32,24 @@ class FireTvRelease
       end
       receipt = receipt.except('ready_etag', 'notes')
       @receipts.save(receipt)
+    else
+      receipt = replace_binary(receipt, apk_path)
     end
 
-    receipt = replace_binary(receipt, apk_path)
     @store.update_notes(id, notes)
     @store.validate(id)
-    _, ready_etag = @store.edit(id)
-    raise 'Amazon returned no ETag for the prepared edit' if ready_etag.to_s.empty?
-
-    @receipts.save(receipt.merge('ready_etag' => ready_etag, 'notes' => notes))
+    @receipts.save(receipt.merge('ready_etag' => @store.edit_etag(id), 'notes' => notes))
     'Fire TV draft prepared. Device targeting matches the original APK.'
   end
 
-  def submit(code:)
+  def submit
     active = @store.active_edit
     return 'No open Amazon edit.' unless active
 
     id = active.fetch('id')
     receipt = @receipts.prepared(@version, id)
     raise 'The open Amazon edit has no completed preparation for this release. Inspect the draft.' unless receipt
-    raise "Prepared Fire TV versionCode does not match rollout #{code}" unless receipt.fetch('version_code') == code
+    raise "Expected Fire TV versionCode #{@version_code} for rollout" unless receipt.fetch('version_code') == @version_code
     return 'Amazon already has this release.' if @store.submitted?(active) || @receipts.submitted?(@version, id)
 
     etag = verify_ready(receipt)
@@ -67,7 +65,9 @@ class FireTvRelease
 
   private
 
-  def draft_for(artifact)
+  def draft_for(apk_path)
+    artifact = { 'version' => @version, 'version_code' => @version_code,
+                 'sha256' => Digest::SHA256.file(apk_path).hexdigest }
     active = @store.active_edit
     receipt = @receipts.local
     if receipt
@@ -84,44 +84,48 @@ class FireTvRelease
   end
 
   def replace_binary(receipt, path)
-    id, code = receipt.values_at('edit', 'version_code')
+    id = receipt.fetch('edit')
     apk, etag = @store.tv_apk(id)
     apk_id = apk.fetch('id')
     current = apk.fetch('versionCode')
-    targets = @store.targeting(id, apk_id)
-    unless receipt.key?('targeting')
-      raise "Fire TV versionCode #{code} must exceed the existing #{current}" unless code > current
+    if receipt.key?('targeting')
+      verify_targeting(receipt, apk_id)
+      return receipt if current == @version_code
 
-      receipt = receipt.merge('apk' => apk_id, 'previous_code' => current, 'targeting' => targets)
+      raise 'The original draft APK changed. Inspect the Amazon console.' unless current == receipt.fetch('previous_code')
+    else
+      raise "Fire TV versionCode #{@version_code} must exceed the existing #{current}" unless @version_code > current
+
+      receipt = receipt.merge('apk' => apk_id, 'previous_code' => current, 'targeting' => @store.targeting(id, apk_id))
       @receipts.save(receipt)
     end
-    check_targets(receipt, apk_id, targets)
-    return receipt if current == code
-
-    raise 'The original draft APK changed. Inspect the Amazon console.' unless current == receipt.fetch('previous_code')
 
     uploaded = @store.replace_apk(id, apk_id, etag, path)
-    raise 'Unexpected versionCode after APK replacement' unless uploaded.fetch('versionCode') == code
-
-    check_targets(receipt, uploaded.fetch('id'), @store.targeting(id, uploaded.fetch('id')))
+    verify_apk(receipt, uploaded)
     receipt
   end
 
   def verify_ready(receipt)
     id = receipt.fetch('edit')
-    _, etag = @store.edit(id)
+    etag = @store.edit_etag(id)
     raise 'The Amazon edit changed after preparation. Inspect the draft.' unless etag == receipt.fetch('ready_etag')
 
     apk, = @store.tv_apk(id)
-    raise 'Unexpected TV versionCode in the draft' unless apk.fetch('versionCode') == receipt.fetch('version_code')
+    verify_apk(receipt, apk)
     raise 'The Amazon release notes changed after preparation' unless @store.release_notes(id) == receipt.fetch('notes')
 
-    check_targets(receipt, apk.fetch('id'), @store.targeting(id, apk.fetch('id')))
     etag
   end
 
-  def check_targets(receipt, apk_id, targets)
-    return if receipt.fetch('apk') == apk_id && receipt.fetch('targeting') == targets
+  def verify_apk(receipt, apk)
+    raise 'Unexpected TV versionCode in the draft' unless apk.fetch('versionCode') == @version_code
+
+    verify_targeting(receipt, apk.fetch('id'))
+  end
+
+  def verify_targeting(receipt, apk_id)
+    targeting = @store.targeting(receipt.fetch('edit'), apk_id)
+    return if receipt.fetch('apk') == apk_id && receipt.fetch('targeting') == targeting
 
     raise 'Fire TV APK identity or device targeting changed. Check Fire TV and tablet selections in the console.'
   end

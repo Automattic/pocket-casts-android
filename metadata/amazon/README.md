@@ -1,9 +1,10 @@
 # Fire TV releases
 
-For every final release and hotfix, commit `metadata/amazon/<version>.json` on
-its release branch before finalization. Use the approved, customer-facing notes
-for **each locale on the Amazon listing**. For example, a listing with just
-US English could use the following format.
+## Release notes
+
+Before finalizing a release or hotfix, commit `metadata/amazon/<version>.json` to
+the release branch. Include approved, customer-facing notes for every locale on
+the Amazon listing. For a listing with only US English, the file could look like this.
 
 ```json
 {
@@ -11,36 +12,32 @@ US English could use the following format.
 }
 ```
 
-The preparation job reads the versioned file from the release branch, or from
-`main` if the file or branch is missing. To correct missing or invalid notes,
-update that file, follow **Prepare Amazon Fire TV draft** from the finalization
-build, and retry **Amazon Fire TV prepare** in the linked build. It downloads
-the signed TV APK and version code from the original Play build.
+Finalization prepares an Amazon draft using the signed TV APK from the Play
+build. With automatic submission enabled, **Start Rollout** sends the draft to
+Amazon for review after the Play rollout succeeds.
 
-## CI configuration and the first draft
+## One-time setup
 
-1. An Amazon Developer Console admin creates a security profile and attaches it
-   to the App Submission API for the account owning Pocket Casts. Provide
-   `AMAZON_APPSTORE_CLIENT_ID` and `AMAZON_APPSTORE_CLIENT_SECRET` in the
-   environment of the Amazon jobs on the trusted release agent. The Amazon
-   submission job also needs a Buildkite token with `read_builds` for Pocket Casts Android in `BUILDKITE_API_TOKEN`
-   (or `BUILDKITE_TOKEN`) to read the preparation record across builds.
-2. Leave `AMAZON_FIRE_TV_AUTO_SUBMIT` unset during the first preparation.
-   In the Amazon Developer Console open the draft's App Files, confirm the
-   expected version and notes, and check that Fire TV devices are selected
-   and Fire tablets are deselected. CI compares device selections before
-   and after each replacement. It stops if the listing has multiple APKs.
-3. Once verified, set `AMAZON_FIRE_TV_AUTO_SUBMIT=true` in the Amazon
-   submission job's environment before starting the **Start Rollout** milestone. A successful
-   Play rollout then submits the matching draft for Amazon review. Amazon
-   releases the update to eligible devices after approval.
+1. Have an Amazon Developer Console admin link a security profile to the App
+   Submission API for the Pocket Casts account. Set `AMAZON_APPSTORE_CLIENT_ID`
+   and `AMAZON_APPSTORE_CLIENT_SECRET` on the trusted Amazon jobs.
+2. Give the submission job a Buildkite token with `read_builds` for Pocket Casts
+   Android via `BUILDKITE_API_TOKEN` or `BUILDKITE_TOKEN`. It uses this to find
+   the draft prepared at finalization.
+3. Leave `AMAZON_FIRE_TV_AUTO_SUBMIT` unset for the first draft. In the Amazon
+   console, verify the version and notes. Under **App Files**, confirm that Fire TV
+   devices are selected and Fire tablets are deselected. Then set
+   `AMAZON_FIRE_TV_AUTO_SUBMIT=true` on the submission job before **Start Rollout**.
 
-Amazon permits one open edit per listing. If a console edit or another version
-is in progress, inspect its owner and status before retrying. See the Amazon
-job's log and Buildkite annotation for the result. Retry **only that Amazon
-job**, including after correcting credentials. An interrupted preparation can
-resume from its original build. If Amazon accepted an edit creation before
-Buildkite could record it, inspect that edit in the console before proceeding.
+## Retrying an Amazon job
+
+Follow the Fire TV trigger in Buildkite and retry the failed job in the linked
+build. A prepare retry reuses the original APK and reads the notes again from
+`release/<version>`, falling back to `main` if the branch or file is missing.
+
+Amazon allows one open edit per listing. If CI can't identify the draft as its
+own, inspect it in the console before retrying. Also check **App Files** if CI
+reports multiple APKs or a change in device targeting.
 
 [Amazon API authentication](https://developer.amazon.com/docs/app-submission-api/auth) ·
 [Edit lifecycle and APK replacement](https://developer.amazon.com/docs/app-submission-api/flows)

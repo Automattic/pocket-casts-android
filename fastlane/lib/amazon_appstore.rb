@@ -8,7 +8,7 @@ require 'uri'
 class AmazonAppstore
   APP_ID = 'amzn1.devportal.mobileapp.7e0055ae83264675b2bf9fe29bbd737a'
 
-  # Status is retained so callers can reconcile conditional writes.
+  # Amazon uses HTTP 412 for both stale ETags and apps already in review.
   class RequestError < StandardError
     attr_reader :status, :in_review
 
@@ -33,16 +33,17 @@ class AmazonAppstore
     value unless value == {}
   rescue RequestError => e
     raise unless e.status == 404
-
-    nil
   end
 
   def create_edit
     request(:post, '').first.fetch('id')
   end
 
-  def edit(id)
-    request(:get, "/#{id}")
+  def edit_etag(id)
+    _, etag = request(:get, "/#{id}")
+    raise "Amazon returned no ETag for edit #{id}" if etag.to_s.empty?
+
+    etag
   end
 
   def tv_apk(id)
@@ -54,7 +55,7 @@ class AmazonAppstore
 
   def targeting(id, apk_id)
     data, = request(:get, "/#{id}/apks/#{apk_id}/targeting")
-    # Ordering and explanatory text are not targeting choices.
+    # Compare device selections even if Amazon reorders the response.
     targets = %w[amazonDevices nonAmazonDevices].to_h do |group|
       devices = data.fetch(group, []).map { |device| [device.fetch('id'), device.fetch('status')] }
       [group, devices.sort]
@@ -79,12 +80,12 @@ class AmazonAppstore
     languages = release_notes(id).keys
     raise "Expected Fire TV notes for #{languages.join(', ')}" unless notes.keys.sort == languages.sort
 
-    languages.each do |language|
+    notes.each do |language, text|
       path = "/#{id}/listings/#{URI.encode_www_form_component(language)}"
       listing, etag = request(:get, path)
-      next if listing['recentChanges'] == notes.fetch(language)
+      next if listing['recentChanges'] == text
 
-      request(:put, path, etag: etag, json: listing.merge('recentChanges' => notes.fetch(language)))
+      request(:put, path, etag: etag, json: listing.merge('recentChanges' => text))
     end
   end
 

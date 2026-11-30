@@ -4,8 +4,7 @@ require_relative '../../lib/fire_tv_release'
 
 # Test doubles for Amazon's HTTP API and cross-build metadata.
 module FireTvFixtures
-  # In-memory HTTP transport. Exercise the real paths, JSON bodies, ETags, and
-  # APK stream, including when the store has accepted a write but CI retries.
+  # Keep Amazon's HTTP state across retries so duplicate writes are observable.
   class Store < AmazonAppstore
     Reply = Struct.new(:body, :etag) do
       def [](header)
@@ -13,7 +12,8 @@ module FireTvFixtures
       end
     end
 
-    attr_accessor :active, :status, :version_code, :targets, :drop_target, :commit_status, :validation_error, :edit_etag
+    attr_accessor :active, :version_code
+    attr_writer :drop_target, :commit_status, :validation_error, :edit_etag
     attr_reader :commits, :replacements, :listing
 
     def initialize
@@ -53,14 +53,14 @@ module FireTvFixtures
     def edit_request(message, path)
       case [message.method, path]
       when ['GET', '']
-        @active ? { 'id' => 'edit', 'status' => status } : nil
+        { 'id' => 'edit', 'status' => @status } if @active
       when ['POST', '']
         raise 'Duplicate edit' if @active
 
         @active = true
         { 'id' => 'edit' }
       when ['GET', '/edit']
-        { 'id' => 'edit', 'status' => status }
+        { 'id' => 'edit', 'status' => @status }
       when ['POST', '/edit/validate']
         raise 'Validation failed' if @validation_error
 

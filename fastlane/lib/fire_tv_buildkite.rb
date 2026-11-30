@@ -2,7 +2,6 @@
 
 require 'digest'
 require 'json'
-require 'net/http'
 require 'open3'
 
 # The two release phases run in different builds. Only the original preparation
@@ -13,8 +12,7 @@ class FireTvBuildkite
   SUBMITTED = 'amazon-fire-tv-submitted'
 
   def local
-    value = agent('get', RECEIPT, '--default', 'null')
-    JSON.parse(value)
+    JSON.parse(agent('get', RECEIPT, '--default', 'null'))
   end
 
   def save(receipt)
@@ -25,16 +23,15 @@ class FireTvBuildkite
   end
 
   def prepared(version, edit_id)
-    builds = lookup(READY, version, edit_id)
-    builds.each do |build|
-      receipt = JSON.parse(build.fetch('meta_data').fetch(RECEIPT))
+    matching_builds(READY, version, edit_id).each do |build|
+      receipt = JSON.parse(build.meta_data[RECEIPT])
       return receipt if receipt['version'] == version && receipt['edit'] == edit_id && receipt['ready_etag']
     end
     nil
   end
 
   def submitted?(version, edit_id)
-    !lookup(SUBMITTED, version, edit_id).empty?
+    matching_builds(SUBMITTED, version, edit_id).any?
   end
 
   def mark_submitted(version, edit_id)
@@ -54,21 +51,21 @@ class FireTvBuildkite
     output.strip
   end
 
-  def lookup(field, version, edit_id)
-    uri = URI('https://api.buildkite.com/v2/organizations/automattic/pipelines/pocket-casts-android/builds')
-    marker = key(version, edit_id)
-    uri.query = URI.encode_www_form("meta_data[#{field}]" => marker, branch: 'main', exclude_jobs: true)
-    token = ENV['BUILDKITE_API_TOKEN'] || ENV.fetch('BUILDKITE_TOKEN')
-    response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 30) do |http|
-      http.get(uri.request_uri, 'Authorization' => "Bearer #{token}")
-    end
-    raise "Could not read Buildkite release metadata (HTTP #{response.code})" unless response.is_a?(Net::HTTPSuccess)
+  def matching_builds(field, version, edit_id)
+    require 'buildkit'
 
-    # Only release automation runs, never a pull request with the same branch name.
-    JSON.parse(response.body).select do |build|
-      build['pull_request'].nil? && build['source'] == 'trigger_job' &&
-        build.dig('meta_data', 'pipeline_file') == 'release-pipelines/fire-tv.yml' &&
-        build.dig('meta_data', field) == marker
+    marker = key(version, edit_id)
+    token = ENV['BUILDKITE_API_TOKEN'] || ENV.fetch('BUILDKITE_TOKEN')
+    client = Buildkit.new(token: token, endpoint: Buildkit::Client::DEFAULT_ENDPOINT)
+    builds = client.pipeline_builds(
+      'automattic', 'pocket-casts-android',
+      branch: 'main', exclude_jobs: true, "meta_data[#{field}]" => marker
+    )
+
+    # A pull request can have the same branch name as the release automation.
+    builds.select do |build|
+      build.pull_request.nil? && build.source == 'trigger_job' &&
+        build.meta_data&.pipeline_file == 'release-pipelines/fire-tv.yml' && build.meta_data[field] == marker
     end
   end
 end

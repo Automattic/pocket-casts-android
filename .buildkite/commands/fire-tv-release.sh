@@ -9,17 +9,22 @@ finish() {
   result=$?
   if (( result != 0 )); then
     buildkite-agent annotate --style warning --context "amazon-fire-tv-$phase" \
-      "Fire TV $phase for $version needs attention. Check the [job log]($job_url) and retry the Amazon step." || true
+      "Fire TV $phase failed for $version. Check the [job log]($job_url) and retry this job." || true
   fi
   rm -rf "$work_dir"
 }
 trap finish EXIT
 
-[[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "Invalid release version: $version" >&2; exit 1; }
+fail() {
+  echo "$1" >&2
+  exit 1
+}
+
+[[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || fail "Invalid release version: $version"
 
 case "$phase" in
   prepare)
-    # The Play job checks out the version bump *after* the Buildkite build was created.
+    # The Play job may have built a newer release commit than this checkout.
     producer=${BUILDKITE_TRIGGERED_FROM_BUILD_ID:?Missing Play build ID}
     buildkite-agent artifact download version.properties "$work_dir" --step play-release-build --build "$producer"
     built_version=$(sed -n 's/^versionName=//p' "$work_dir/version.properties")
@@ -27,7 +32,7 @@ case "$phase" in
       echo "Skipping Fire TV for $built_version."
       exit 0
     fi
-    [[ "$built_version" == "$version" ]] || { echo "Unexpected built version: $built_version" >&2; exit 1; }
+    [[ "$built_version" == "$version" ]] || fail "Expected Play build $version, got $built_version"
     build_code=$(sed -n 's/^versionCode=//p' "$work_dir/version.properties")
     apk="artifacts/tv-$version.apk"
     buildkite-agent artifact download "$apk" "$work_dir" --step play-release-build --build "$producer"
@@ -40,7 +45,7 @@ case "$phase" in
         break
       fi
     done
-    [[ -s "$notes_path" ]] || { echo "Add approved notes to $notes and retry this job." >&2; exit 1; }
+    [[ -s "$notes_path" ]] || fail "Add approved notes to $notes and retry this job."
     install_gems
     bundle exec fastlane prepare_fire_tv version:"$version" build_code:"$build_code" \
       apk:"$work_dir/$apk" notes:"$notes_path"
@@ -54,7 +59,7 @@ case "$phase" in
     install_gems
     bundle exec fastlane submit_fire_tv version:"$version"
     ;;
-  *) echo "Unknown Fire TV operation: $phase" >&2; exit 1 ;;
+  *) fail "Unknown Fire TV operation: $phase" ;;
 esac
 
 buildkite-agent annotate --style info --context "amazon-fire-tv-$phase" \

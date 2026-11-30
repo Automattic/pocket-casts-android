@@ -16,5 +16,5 @@ steps:
     notify:
       - slack:
           channels: ["#build-and-ship"]
-          message: "Fire TV ${FIRE_TV_OPERATION} for ${RELEASE_VERSION} needs attention. Check the Amazon job and retry it after resolving the error."
+          message: "Fire TV ${FIRE_TV_OPERATION} failed for ${RELEASE_VERSION}. Check the Amazon job log before retrying."
         if: step.outcome == "soft_failed" || step.outcome == "hard_failed"
