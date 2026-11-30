@@ -43,6 +43,13 @@ steps:
             even-if-skipped: true
 
   - label: ":fastlane: fastlane Helper Tests"
+    if_changed:
+      - "fastlane/**"
+      - ".ruby-version"
+      - "Gemfile"
+      - "Gemfile.lock"
+      - ".buildkite/pipeline.yml"
+      - ".buildkite/shared-pipeline-vars"
     command:
       - ruby fastlane/test/helpers_test.rb
       - ruby fastlane/test/fire_tv_release_test.rb
