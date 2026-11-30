@@ -201,14 +201,25 @@ export BUILDKITE_SOURCE=webhook
   read_vars
   check_values
 
-  # The old main tip already contains this Gradle change. Comparing to the parents' common ancestor
-  # would count it again and run every job even when the merged branch only changed docs.
+  # Main only allows squash merges, so a merge commit at the tip was pushed directly. It runs fully,
+  # even with a PR-number subject.
   git checkout -qb probe-merge "$base"
   echo '// Target-only change' > settings.gradle.kts
   git add settings.gradle.kts
   git commit -qm 'Target-only change'
   previous=$(git rev-parse HEAD)
-  git merge -q --no-ff -m 'Merge the fixture branch' "$scenario_commit"
+  git merge -q --no-ff -m 'Merge the fixture branch (#999995)' "$scenario_commit"
+  push_payload "$previous"
+  expected=(0 0 0 0 0 0 0 0)
+  read_vars
+  check_values
+
+  # A squash merge pushed on top still compares the whole push with the old tip. That tip already
+  # contains the Gradle change, so comparing to the merge's common ancestor would count it again.
+  mkdir -p docs
+  echo changed > docs/merge-follow-up.md
+  git add docs/merge-follow-up.md
+  git commit -qm 'Docs after the merge (#999994)'
   push_payload "$previous"
   expected=("${selected_expected[@]}")
   read_vars
