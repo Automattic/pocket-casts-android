@@ -19,11 +19,28 @@ steps:
   - wait
 
   - label: "🛠 Release Build"
+    key: play-release-build
     command: .buildkite/commands/release-build.sh "${RELEASE_VERSION}"
     priority: 1
     plugins: [$CI_TOOLKIT]
     artifact_paths:
       - "**/build/reports/lint-results*.*"
       - "artifacts/**"
+      - "version.properties"
     notify:
       - slack: "#build-and-ship"
+
+  - label: "Prepare Amazon Fire TV draft"
+    if: '"${FIRE_TV_BUILD_KIND:-final}" == "final"'
+    depends_on: play-release-build
+    trigger: pocket-casts-android
+    async: true
+    soft_fail: true
+    build:
+      message: "Fire TV prepare for ${RELEASE_VERSION}"
+      branch: main
+      commit: "${BUILDKITE_COMMIT}"
+      env:
+        PIPELINE: release-pipelines/fire-tv.yml
+        FIRE_TV_OPERATION: prepare
+        RELEASE_VERSION: "${RELEASE_VERSION}"
