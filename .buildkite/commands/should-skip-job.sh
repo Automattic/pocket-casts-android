@@ -30,9 +30,12 @@ if [[ "${BUILDKITE_PULL_REQUEST:-}" =~ ^[0-9]+$ ]]; then
 elif [[ "${BUILDKITE_PULL_REQUEST:-}" == false && "${BUILDKITE_BRANCH:-}" == main ]]; then
   changed_files_command=(check_changed_files)
   if [[ -z "${CI_CHANGED_FILES_BASE:-}" ]]; then
-    # GitHub squash merges usually end in "(#123)". Only a caller-supplied base opts ordinary pushes in.
+    # The repo only allows squash merges: one parent and a subject ending in "(#123)". Other pushes,
+    # including merge commits pushed directly, run fully unless the caller supplies a base.
     squash_subject='\(#[0-9]+\)$'
-    git rev-parse --verify --quiet HEAD^2 >/dev/null || [[ "$(git log -1 --format=%s HEAD)" =~ $squash_subject ]] || run_job
+    if git rev-parse --verify --quiet HEAD^2 >/dev/null || [[ ! "$(git log -1 --format=%s HEAD)" =~ $squash_subject ]]; then
+      run_job
+    fi
   fi
   base=${CI_CHANGED_FILES_BASE:-${CI_MAIN_PUSH_BASE:-}}
   if [[ -n "$base" ]]; then
