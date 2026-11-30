@@ -7,28 +7,6 @@ agents:
   queue: linter-staging
 
 steps:
-  - label: ":mag: Assert linter-staging AMI"
-    command: |
-      set -euo pipefail
-      token=$$(curl -sfX PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')
-      ami=$$(curl -sf -H "X-aws-ec2-metadata-token: $$token" http://169.254.169.254/latest/meta-data/ami-id)
-      echo "AMI: $$ami"
-      [[ "$$ami" == ami-00132912ac6288b06 ]] || { echo "Unexpected AMI $$ami"; exit 1; }
-
-      agent_version=$$(buildkite-agent --version)
-      echo "Agent: $$agent_version"
-      [[ "$$agent_version" == *" 4.13.0"* ]] || { echo "Unexpected agent version"; exit 1; }
-
-      rubies=$$(rbenv versions --bare)
-      echo "Rubies:"; echo "$$rubies"
-      for v in 3.3.14 3.4.13 4.0.10; do grep -qx "$$v" <<< "$$rubies" || { echo "Missing Ruby $$v"; exit 1; }; done
-      if grep -qx 3.4.9 <<< "$$rubies"; then echo "Ruby 3.4.9 is still installed"; exit 1; fi
-
-      if RBENV_VERSION=3.4.9 ruby -v 2> rbenv-err.txt; then echo "Ruby 3.4.9 unexpectedly runs"; exit 1; fi
-      cat rbenv-err.txt
-      grep -q "3.4.9' is not installed" rbenv-err.txt || { echo "3.4.9 failed for an unexpected reason"; exit 1; }
-      echo "All linter-staging AMI assertions passed"
-
   - label: Gradle Wrapper Validation
     command: validate_gradle_wrapper
 
