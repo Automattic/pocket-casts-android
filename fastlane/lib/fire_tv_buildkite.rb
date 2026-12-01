@@ -24,7 +24,7 @@ class FireTvBuildkite
 
   def prepared(version, edit_id)
     matching_builds(READY, version, edit_id).each do |build|
-      receipt = JSON.parse(build.meta_data[RECEIPT])
+      receipt = JSON.parse(build.dig(:meta_data, RECEIPT.to_sym))
       return receipt if receipt['version'] == version && receipt['edit'] == edit_id && receipt['ready_etag']
     end
     nil
@@ -51,21 +51,23 @@ class FireTvBuildkite
     output.strip
   end
 
-  def matching_builds(field, version, edit_id)
+  def pipeline_builds(**filters)
     require 'buildkit'
 
-    marker = key(version, edit_id)
     token = ENV['BUILDKITE_API_TOKEN'] || ENV.fetch('BUILDKITE_TOKEN')
     client = Buildkit.new(token: token, endpoint: Buildkit::Client::DEFAULT_ENDPOINT)
-    builds = client.pipeline_builds(
-      'automattic', 'pocket-casts-android',
-      branch: 'main', exclude_jobs: true, "meta_data[#{field}]" => marker
-    )
+    client.pipeline_builds('automattic', 'pocket-casts-android', **filters)
+  end
 
-    # A pull request can have the same branch name as the release automation.
+  def matching_builds(field, version, edit_id)
+    marker = key(version, edit_id)
+    builds = pipeline_builds(branch: 'main', exclude_jobs: true, "meta_data[#{field}]" => marker)
+
+    # The shared Buildkite upload step records the selected YAML file in meta_data.pipeline_file.
     builds.select do |build|
-      build.pull_request.nil? && build.source == 'trigger_job' &&
-        build.meta_data&.pipeline_file == 'release-pipelines/fire-tv.yml' && build.meta_data[field] == marker
+      build[:pull_request].nil? && build[:source] == 'trigger_job' &&
+        build.dig(:meta_data, :pipeline_file) == 'release-pipelines/fire-tv.yml' &&
+        build.dig(:meta_data, field.to_sym) == marker
     end
   end
 end
