@@ -128,6 +128,7 @@ class SyncAccountManagerImplTest {
     @Test
     fun `getRefreshToken migrates a legacy password once`() {
         val account = stubAccounts("test@example.com").single()
+        stubSignInType(account, AccountConstants.SignInType.Tokens)
         var stored: String? = null
         whenever(accountManager.getPassword(account)).thenReturn("legacy_refresh_token")
         whenever(accountManager.setUserData(eq(account), eq(AccountConstants.REFRESH_TOKEN_KEY), anyOrNull())).thenAnswer {
@@ -142,6 +143,17 @@ class SyncAccountManagerImplTest {
         verify(accountManager, times(1)).setUserData(account, AccountConstants.REFRESH_TOKEN_KEY, "legacy_refresh_token")
         verify(accountManager, times(1)).getPassword(account)
         verify(accountManager, never()).setPassword(any(), anyOrNull())
+    }
+
+    @Test
+    fun `getRefreshToken does not copy a plaintext password to user data`() {
+        val account = stubAccounts("test@example.com").single()
+        stubSignInType(account, AccountConstants.SignInType.Password)
+        whenever(accountManager.getPassword(account)).thenReturn("plaintext_password")
+
+        assertEquals(RefreshToken("plaintext_password"), syncAccountManager.getRefreshToken())
+
+        verify(accountManager, never()).setUserData(any(), any(), anyOrNull())
     }
 
     @Test
@@ -194,5 +206,9 @@ class SyncAccountManagerImplTest {
         val accounts = emails.map { Account(it, AccountConstants.ACCOUNT_TYPE) }.toTypedArray()
         whenever(accountManager.getAccountsByType(AccountConstants.ACCOUNT_TYPE)).thenReturn(accounts)
         return accounts
+    }
+
+    private fun stubSignInType(account: Account, signInType: AccountConstants.SignInType) {
+        whenever(accountManager.getUserData(account, AccountConstants.SIGN_IN_TYPE_KEY)).thenReturn(signInType.value)
     }
 }

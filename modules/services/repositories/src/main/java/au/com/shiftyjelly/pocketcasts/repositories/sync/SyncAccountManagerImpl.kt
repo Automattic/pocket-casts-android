@@ -182,15 +182,19 @@ open class SyncAccountManagerImpl @Inject constructor(
         if (!refreshToken.isNullOrEmpty()) {
             return RefreshToken(refreshToken)
         }
-        // Accounts signed in before the refresh token moved to user data only have it as the password, so copy it across once.
-        // The legacy password is left in place because clearing it would broadcast LOGIN_ACCOUNTS_CHANGED.
-        val legacyRefreshToken = accountManager.getPassword(currentAccount)
-        if (legacyRefreshToken.isNullOrEmpty()) {
+        // Accounts signed in before the refresh token moved to user data only have it as the password.
+        val legacyPassword = accountManager.getPassword(currentAccount)
+        if (legacyPassword.isNullOrEmpty()) {
             return null
         }
-        LogBuffer.i(LogBuffer.TAG_BACKGROUND_TASKS, "Migrating the refresh token from the account password to user data")
-        accountManager.setUserData(currentAccount, AccountConstants.REFRESH_TOKEN_KEY, legacyRefreshToken)
-        return RefreshToken(legacyRefreshToken)
+        // Only copy it across when it is a refresh token. Accounts signed in before refresh tokens existed hold the
+        // user's plaintext password here until it is exchanged for tokens, and that must not be copied to user data.
+        // The legacy password is left in place because clearing it would broadcast LOGIN_ACCOUNTS_CHANGED.
+        if (getSignInType(currentAccount) == AccountConstants.SignInType.Tokens) {
+            LogBuffer.i(LogBuffer.TAG_BACKGROUND_TASKS, "Migrating the refresh token from the account password to user data")
+            accountManager.setUserData(currentAccount, AccountConstants.REFRESH_TOKEN_KEY, legacyPassword)
+        }
+        return RefreshToken(legacyPassword)
     }
 
     override fun setEmail(email: String) {
