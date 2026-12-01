@@ -336,15 +336,13 @@ private fun PlayerShelfContent(
                 LaunchedEffect(Unit) { currentOnEpisodeChatTooltipShow() }
                 AppTheme(Theme.ThemeType.LIGHT) {
                     TooltipPopup(
-                        title = stringResource(LR.string.episode_chat_tooltip_title),
-                        body = stringResource(LR.string.episode_chat_tooltip_message),
+                        title = stringResource(LR.string.episode_chat_tooltip_ask_anything),
                         tipPosition = TipPosition.BottomEnd,
                         maxWidth = 300.dp,
                         anchorOffset = DpOffset(0.dp, (-4).dp),
                         clickableElevationPadding = true,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         titleStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-                        bodyStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp),
                         onClick = onEpisodeChatTooltipClick,
                     )
                 }

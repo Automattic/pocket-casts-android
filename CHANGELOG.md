@@ -1,6 +1,8 @@
 8.27
 -----
-
+*   Updates
+    *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
+        ([#TBD](https://github.com/Automattic/pocket-casts-android/pull/TBD))
 
 8.26
 -----

@@ -13,7 +13,6 @@ Language: zh_TW
     <string name="onboarding_upgrade_intro_offer_tag">限時優惠</string>
     <string name="onboarding_upgrade_intro_offer_price">首年 %1$s</string>
     <string name="onboarding_upgrade_intro_offer_badge">可享 %1$d%% 折扣</string>
-    <string name="episode_chat_tooltip_message">詢問任何相關問題。</string>
     <string name="chat_jumping_to_time">正在跳至 %1$s …</string>
     <string name="chat_jumped_to_time">已跳至 %1$s</string>
     <string name="playback_2026_sheet_button">檢視我的 2026 年度播放回顧</string>
