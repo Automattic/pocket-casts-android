@@ -25,6 +25,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.DpOffset
@@ -342,7 +343,12 @@ private fun PlayerShelfContent(
                         anchorOffset = DpOffset(0.dp, (-4).dp),
                         clickableElevationPadding = true,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        titleStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+                        titleStyle = TextStyle(
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineBreak = LineBreak.Heading,
+                        ),
                         onClick = onEpisodeChatTooltipClick,
                     )
                 }
