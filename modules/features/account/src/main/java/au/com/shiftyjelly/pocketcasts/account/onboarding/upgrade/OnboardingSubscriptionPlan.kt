@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import au.com.shiftyjelly.pocketcasts.account.R
+import au.com.shiftyjelly.pocketcasts.account.onboarding.components.IntroOfferPricing
 import au.com.shiftyjelly.pocketcasts.compose.patronPurple
 import au.com.shiftyjelly.pocketcasts.compose.plusGold
 import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
@@ -184,7 +185,11 @@ data class OnboardingSubscriptionPlan private constructor(
         when (key.offer) {
             SubscriptionOffer.Trial -> stringResource(LR.string.profile_try_duration_for_free, trialDurationText)
 
-            SubscriptionOffer.IntroOffer,
+            SubscriptionOffer.IntroOffer -> {
+                val pricing = IntroOfferPricing(introPrice = requireNotNull(discountedPricingPhase).price, regularPrice = pricingPhase.price)
+                stringResource(LR.string.onboarding_upgrade_intro_offer_claim, pricing.discountPercent)
+            }
+
             SubscriptionOffer.Referral,
             SubscriptionOffer.Winback,
             null,
