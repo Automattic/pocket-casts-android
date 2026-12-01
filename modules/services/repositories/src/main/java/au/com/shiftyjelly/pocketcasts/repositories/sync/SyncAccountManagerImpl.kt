@@ -155,12 +155,20 @@ open class SyncAccountManagerImpl @Inject constructor(
     }
 
     /**
-     * Don't use AccountManager.setPassword here. It runs on every access token refresh, and each call deletes the
-     * account's auth tokens and broadcasts LOGIN_ACCOUNTS_CHANGED, which cold starts every app on the device that
-     * listens for it. setUserData doesn't broadcast.
+     * Don't use AccountManager.setPassword here except for the one-off case below. This runs on every access token
+     * refresh, and each setPassword call deletes the account's auth tokens and broadcasts LOGIN_ACCOUNTS_CHANGED,
+     * which cold starts every app on the device that listens for it. setUserData doesn't broadcast.
+     *
+     * Call this before setAccessToken, because the one-off setPassword deletes the account's auth tokens.
      */
     override fun setRefreshToken(refreshToken: RefreshToken) {
         val account = getAccount() ?: return
+        // Accounts signed in before refresh tokens existed still hold the user's plaintext password. Overwrite it
+        // once, on the first exchange for tokens, so it isn't kept. The sign-in type then switches to Tokens below.
+        if (getSignInType(account) == AccountConstants.SignInType.Password) {
+            LogBuffer.i(LogBuffer.TAG_BACKGROUND_TASKS, "Replacing the legacy account password with the refresh token")
+            accountManager.setPassword(account, refreshToken.value)
+        }
         setUserDataIfChanged(account, AccountConstants.REFRESH_TOKEN_KEY, refreshToken.value)
         setUserDataIfChanged(account, AccountConstants.SIGN_IN_TYPE_KEY, AccountConstants.SignInType.Tokens.value)
     }

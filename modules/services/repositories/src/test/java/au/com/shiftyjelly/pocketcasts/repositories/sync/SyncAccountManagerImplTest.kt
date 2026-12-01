@@ -89,12 +89,30 @@ class SyncAccountManagerImplTest {
     @Test
     fun `setRefreshToken stores the token in user data and never sets the password`() {
         val account = stubAccounts("test@example.com").single()
+        stubSignInType(account, AccountConstants.SignInType.Tokens)
 
         syncAccountManager.setRefreshToken(RefreshToken("new_refresh_token"))
 
         verify(accountManager).setUserData(account, AccountConstants.REFRESH_TOKEN_KEY, "new_refresh_token")
-        verify(accountManager).setUserData(account, AccountConstants.SIGN_IN_TYPE_KEY, AccountConstants.SignInType.Tokens.value)
         verify(accountManager, never()).setPassword(any(), anyOrNull())
+    }
+
+    @Test
+    fun `setRefreshToken overwrites a legacy plaintext password once`() {
+        val account = stubAccounts("test@example.com").single()
+        var signInType: String? = null
+        whenever(accountManager.getUserData(account, AccountConstants.SIGN_IN_TYPE_KEY)).thenAnswer { signInType }
+        whenever(accountManager.setUserData(eq(account), eq(AccountConstants.SIGN_IN_TYPE_KEY), anyOrNull())).thenAnswer {
+            signInType = it.arguments[2] as String?
+            null
+        }
+
+        syncAccountManager.setRefreshToken(RefreshToken("first_refresh_token"))
+        syncAccountManager.setRefreshToken(RefreshToken("second_refresh_token"))
+
+        verify(accountManager, times(1)).setPassword(any(), anyOrNull())
+        verify(accountManager).setPassword(account, "first_refresh_token")
+        assertEquals(AccountConstants.SignInType.Tokens.value, signInType)
     }
 
     @Test
@@ -112,6 +130,7 @@ class SyncAccountManagerImplTest {
     @Test
     fun `refresh token round trips through user data`() {
         val account = stubAccounts("test@example.com").single()
+        stubSignInType(account, AccountConstants.SignInType.Tokens)
         var stored: String? = null
         whenever(accountManager.setUserData(eq(account), eq(AccountConstants.REFRESH_TOKEN_KEY), anyOrNull())).thenAnswer {
             stored = it.arguments[2] as String?
@@ -187,6 +206,7 @@ class SyncAccountManagerImplTest {
     @Test
     fun `addAccount updates the refresh token when the account already exists`() {
         val account = stubAccounts("test@example.com").single()
+        stubSignInType(account, AccountConstants.SignInType.Tokens)
         whenever(accountManager.addAccountExplicitly(any(), anyOrNull(), anyOrNull())).thenReturn(false)
 
         syncAccountManager.addAccount(
@@ -198,8 +218,25 @@ class SyncAccountManagerImplTest {
         )
 
         verify(accountManager).setUserData(account, AccountConstants.REFRESH_TOKEN_KEY, "new_sign_in_refresh_token")
-        verify(accountManager).setUserData(account, AccountConstants.SIGN_IN_TYPE_KEY, AccountConstants.SignInType.Tokens.value)
         verify(accountManager, never()).setPassword(any(), anyOrNull())
+    }
+
+    @Test
+    fun `addAccount overwrites the plaintext password when a legacy account already exists`() {
+        val account = stubAccounts("test@example.com").single()
+        stubSignInType(account, AccountConstants.SignInType.Password)
+        whenever(accountManager.addAccountExplicitly(any(), anyOrNull(), anyOrNull())).thenReturn(false)
+
+        syncAccountManager.addAccount(
+            email = "test@example.com",
+            uuid = "uuid",
+            refreshToken = RefreshToken("new_sign_in_refresh_token"),
+            accessToken = AccessToken("access_token"),
+            loginIdentity = LoginIdentity.PocketCasts,
+        )
+
+        verify(accountManager).setPassword(account, "new_sign_in_refresh_token")
+        verify(accountManager).setUserData(account, AccountConstants.SIGN_IN_TYPE_KEY, AccountConstants.SignInType.Tokens.value)
     }
 
     private fun stubAccounts(vararg emails: String): Array<Account> {

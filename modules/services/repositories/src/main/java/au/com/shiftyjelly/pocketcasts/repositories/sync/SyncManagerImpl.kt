@@ -183,6 +183,7 @@ class SyncManagerImpl @Inject constructor(
             )
 
             // update the refresh token as the expiry may have been increased
+            // This must come before setAccessToken, because for legacy password accounts it deletes the auth tokens
             syncAccountManager.setRefreshToken(tokenResponse.refreshToken)
 
             syncAccountManager.setAccessToken(tokenResponse.accessToken)
