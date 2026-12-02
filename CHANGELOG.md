@@ -1,16 +1,24 @@
 8.27
 -----
+*   Updates
+    *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
+        ([#6465](https://github.com/Automattic/pocket-casts-android/pull/6465))
 *   Bug Fixes
     *   Fix Auto Restart Sleep Timer not restarting the timer when playback resumes within 5 minutes, including after adding time
         ([#6406](https://github.com/Automattic/pocket-casts-android/pull/6406))
 
 8.26
 -----
+*   New Features
+    *   Add Playback 2026, your year in podcasts, with a Podcasts sheet and a Profile banner
+        ([#6357](https://github.com/Automattic/pocket-casts-android/pull/6357))
 *   Bug Fixes
     *   Fix the back gesture closing the app instead of minimising the full screen player after the app is restored
         ([#6428](https://github.com/Automattic/pocket-casts-android/pull/6428))
     *   Allow the Wear OS app to be installed on watches without WiFi or Bluetooth
         ([#6435](https://github.com/Automattic/pocket-casts-android/pull/6435))
+    *   Keep pinned messages at the top of What’s New
+        ([#6457](https://github.com/Automattic/pocket-casts-android/pull/6457))
 
 8.25
 -----
