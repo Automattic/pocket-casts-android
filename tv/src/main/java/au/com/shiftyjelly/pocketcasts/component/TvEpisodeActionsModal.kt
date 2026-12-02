@@ -131,7 +131,11 @@ private fun ColumnScope.TvEpisodeActionsModalContent(
         val markAsPlayed = perform(playedToast) { actions.markAsPlayed(episode, source) }
         val archiveEpisode = perform(archiveToast) { actions.archive(episode, source) }
 
-        val buttons = tvEpisodeActionTypes(actionContext, showGoToPodcast = onGoToPodcast != null).map { button ->
+        val buttons = tvEpisodeActionTypes(
+            actionContext = actionContext,
+            showGoToPodcast = onGoToPodcast != null,
+            isPodcastEpisode = episode is PodcastEpisode,
+        ).map { button ->
             when (button) {
                 TvEpisodeActionType.Play -> play to {
                     actions.play(episode, source)
@@ -221,14 +225,32 @@ internal enum class TvEpisodeActionType {
 internal fun tvEpisodeActionTypes(
     actionContext: TvEpisodeActionContext,
     showGoToPodcast: Boolean,
+    isPodcastEpisode: Boolean = true,
 ): List<TvEpisodeActionType> = buildList {
+    addTvEpisodeActionTypes(actionContext, showGoToPodcast)
+    if (!isPodcastEpisode) {
+        // Uploaded files have no podcast, show notes or archive state, whichever list they appear in.
+        removeAll { it in PodcastOnlyActionTypes }
+    }
+}
+
+private val PodcastOnlyActionTypes = setOf(
+    TvEpisodeActionType.Details,
+    TvEpisodeActionType.GoToPodcast,
+    TvEpisodeActionType.ToggleArchived,
+)
+
+private fun MutableList<TvEpisodeActionType>.addTvEpisodeActionTypes(
+    actionContext: TvEpisodeActionContext,
+    showGoToPodcast: Boolean,
+) {
     if (actionContext == TvEpisodeActionContext.NowPlaying) {
         add(TvEpisodeActionType.TogglePlayed)
         add(TvEpisodeActionType.ToggleArchived)
         if (showGoToPodcast) {
             add(TvEpisodeActionType.GoToPodcast)
         }
-        return@buildList
+        return
     }
     add(TvEpisodeActionType.Play)
     if (actionContext == TvEpisodeActionContext.Files) {
@@ -236,7 +258,7 @@ internal fun tvEpisodeActionTypes(
         add(TvEpisodeActionType.PlayNext)
         add(TvEpisodeActionType.PlayLast)
         add(TvEpisodeActionType.TogglePlayed)
-        return@buildList
+        return
     }
     add(TvEpisodeActionType.Details)
     if (showGoToPodcast) {

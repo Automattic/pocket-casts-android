@@ -138,4 +138,34 @@ class TvEpisodeActionTypeTest {
             actions,
         )
     }
+
+    @Test
+    fun `uploaded files in up next hide podcast only actions`() {
+        val actions = tvEpisodeActionTypes(
+            actionContext = TvEpisodeActionContext.UpNext,
+            showGoToPodcast = true,
+            isPodcastEpisode = false,
+        )
+
+        assertEquals(
+            listOf(
+                TvEpisodeActionType.Play,
+                TvEpisodeActionType.PlayNext,
+                TvEpisodeActionType.PlayLast,
+                TvEpisodeActionType.RemoveFromUpNext,
+            ),
+            actions,
+        )
+    }
+
+    @Test
+    fun `uploaded file now playing hides archive and go to podcast`() {
+        val actions = tvEpisodeActionTypes(
+            actionContext = TvEpisodeActionContext.NowPlaying,
+            showGoToPodcast = true,
+            isPodcastEpisode = false,
+        )
+
+        assertEquals(listOf(TvEpisodeActionType.TogglePlayed), actions)
+    }
 }
