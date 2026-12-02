@@ -14,6 +14,8 @@ import au.com.shiftyjelly.pocketcasts.servers.sync.TokenHandler
 import au.com.shiftyjelly.pocketcasts.servers.sync.getAccessTokenBlocking
 import au.com.shiftyjelly.pocketcasts.servers.toClientInterceptor
 import au.com.shiftyjelly.pocketcasts.servers.toNetworkInterceptor
+import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
+import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import dagger.Module
 import dagger.Provides
@@ -30,23 +32,22 @@ import okhttp3.logging.HttpLoggingInterceptor
 @InstallIn(SingletonComponent::class)
 @Module
 object InterceptorModule {
-    const val PC_PUBLIC_USER_AGENT = "Pocket Casts (Android)"
-    const val PC_INTERNAL_USER_AGENT = "Pocket Casts/Android/${BuildConfig.VERSION_NAME}"
+    const val PC_PUBLIC_USER_AGENT = "PocketCasts/${BuildConfig.VERSION_NAME} (Android)"
+
+    fun internalUserAgent(platform: AppPlatform) = "PocketCasts/${BuildConfig.VERSION_NAME} (Android; ${platform.userAgentValue})"
 
     private val fiveMinutes = 5.minutes.inWholeSeconds
     private val cacheControlHeader = "Cache-Control"
 
-    private val publicUserAgentInterceptor = Interceptor { chain ->
+    private fun userAgentInterceptor(userAgent: String) = Interceptor { chain ->
         val request = chain.request().newBuilder()
-        request.header("User-Agent", PC_PUBLIC_USER_AGENT)
+        request.header("User-Agent", userAgent)
         chain.proceed(request.build())
     }
 
-    private val internalUserAgentInterceptor = Interceptor { chain ->
-        val request = chain.request().newBuilder()
-        request.header("User-Agent", PC_INTERNAL_USER_AGENT)
-        chain.proceed(request.build())
-    }
+    private val publicUserAgentInterceptor = userAgentInterceptor(PC_PUBLIC_USER_AGENT)
+
+    private fun internalUserAgentInterceptor(context: Context) = userAgentInterceptor(internalUserAgent(Util.getAppPlatform(context)))
 
     private val cacheControlInterceptor = Interceptor { chain ->
         val request = chain.request()
@@ -168,11 +169,12 @@ object InterceptorModule {
     @Provides
     @Cached
     fun provideCachedInterceptors(
+        @ApplicationContext context: Context,
         @I18nInterceptor i18nInterceptor: Interceptor,
     ): List<OkHttpInterceptor> {
         return buildList {
             add(cacheControlInterceptor.toClientInterceptor())
-            add(internalUserAgentInterceptor.toClientInterceptor())
+            add(internalUserAgentInterceptor(context).toClientInterceptor())
             add(i18nInterceptor.toClientInterceptor())
 
             if (BuildConfig.DEBUG) {
@@ -187,10 +189,11 @@ object InterceptorModule {
     @Provides
     @NoCache
     fun provideNoCacheInterceptors(
+        @ApplicationContext context: Context,
         @I18nInterceptor i18nInterceptor: Interceptor,
     ): List<OkHttpInterceptor> {
         return buildList {
-            add(internalUserAgentInterceptor.toClientInterceptor())
+            add(internalUserAgentInterceptor(context).toClientInterceptor())
             add(i18nInterceptor.toClientInterceptor())
 
             if (BuildConfig.DEBUG) {
@@ -205,11 +208,12 @@ object InterceptorModule {
     @Provides
     @NoCacheTokened
     fun provideNoCacheTokenedInterceptors(
+        @ApplicationContext context: Context,
         @TokenInterceptor interceptor: Interceptor,
         @I18nInterceptor i18nInterceptor: Interceptor,
     ): List<OkHttpInterceptor> {
         return buildList {
-            add(internalUserAgentInterceptor.toClientInterceptor())
+            add(internalUserAgentInterceptor(context).toClientInterceptor())
             add(i18nInterceptor.toClientInterceptor())
             add(interceptor.toClientInterceptor())
 
