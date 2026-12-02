@@ -18,6 +18,7 @@ class TvEpisodeActionTypeTest {
             TvEpisodeActionContext.NowPlaying to (SourceView.PLAYER to EpisodeViewSourceType.NowPlaying),
             TvEpisodeActionContext.Starred to (SourceView.STARRED to EpisodeViewSourceType.Starred),
             TvEpisodeActionContext.ListeningHistory to (SourceView.LISTENING_HISTORY to EpisodeViewSourceType.ListeningHistory),
+            TvEpisodeActionContext.Files to (SourceView.FILES to EpisodeViewSourceType.Files),
         )
 
         assertEquals(TvEpisodeActionContext.entries.toSet(), expected.keys)
@@ -121,5 +122,20 @@ class TvEpisodeActionTypeTest {
         val actions = tvEpisodeActionTypes(TvEpisodeActionContext.Playlist, showGoToPodcast = false)
 
         assertFalse(actions.contains(TvEpisodeActionType.GoToPodcast))
+    }
+
+    @Test
+    fun `files shows play, queue and played actions only`() {
+        val actions = tvEpisodeActionTypes(TvEpisodeActionContext.Files, showGoToPodcast = true)
+
+        assertEquals(
+            listOf(
+                TvEpisodeActionType.Play,
+                TvEpisodeActionType.PlayNext,
+                TvEpisodeActionType.PlayLast,
+                TvEpisodeActionType.TogglePlayed,
+            ),
+            actions,
+        )
     }
 }
