@@ -154,7 +154,7 @@ fun TvEpisodeRow(
 
 @Composable
 fun TvResumeCard(
-    episode: PodcastEpisode,
+    episode: BaseEpisode,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     dateFormatter: RelativeDateFormatter,

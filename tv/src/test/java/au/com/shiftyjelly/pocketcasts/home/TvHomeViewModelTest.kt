@@ -777,7 +777,7 @@ class TvHomeViewModelTest {
     }
 
     @Test
-    fun `user episodes in up next are skipped`() = runTest {
+    fun `uploaded files in up next show in keep listening`() = runTest {
         whenever(syncManager.isLoggedIn()).thenReturn(false)
         whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(discover())
         whenever(upNextDao.getUpNextBaseEpisodes(any())).thenReturn(
@@ -794,7 +794,10 @@ class TvHomeViewModelTest {
         viewModel.uiState.test {
             val state = awaitItem() as TvHomeUiState.Ready
             val row = state.rows.single() as TvDiscoverRow.Episodes
-            assertEquals(listOf("episode-1"), row.episodes.map { it.episodeUuid })
+            val keepListening = row.episodes.single()
+            assertEquals("user-file", keepListening.episodeUuid)
+            assertEquals("", keepListening.podcastTitle)
+            assertTrue(keepListening.episode is UserEpisode)
         }
     }
 
@@ -1054,6 +1057,25 @@ class TvHomeViewModelTest {
         createViewModel().playEpisode(homeEpisode())
 
         verifyBlocking(playbackManager) { playNowSuspend(episode = episode, sourceView = SourceView.DISCOVER) }
+        verifyBlocking(podcastManager, never()) { findOrDownloadPodcast(any(), any()) }
+    }
+
+    @Test
+    fun `playEpisode plays an uploaded file from the local database without fetching a podcast`() = runTest {
+        val file = UserEpisode(uuid = "user-file", publishedDate = Date())
+        whenever(episodeManager.findEpisodeByUuid("user-file")).thenReturn(file)
+
+        createViewModel().playEpisode(
+            TvDiscoverEpisode(
+                episodeUuid = "user-file",
+                episodeTitle = "File",
+                podcastUuid = file.podcastOrSubstituteUuid,
+                podcastTitle = "",
+                episode = file,
+            ),
+        )
+
+        verifyBlocking(playbackManager) { playNowSuspend(episode = file, sourceView = SourceView.DISCOVER) }
         verifyBlocking(podcastManager, never()) { findOrDownloadPodcast(any(), any()) }
     }
 
