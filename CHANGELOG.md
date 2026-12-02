@@ -3,6 +3,9 @@
 *   New Features
     *   Add a "Use episode artwork" setting to Android Automotive, so episodes with their own artwork show it in the car
         ([#6305](https://github.com/Automattic/pocket-casts-android/issues/6305))
+*   Updates
+    *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
+        ([#6465](https://github.com/Automattic/pocket-casts-android/pull/6465))
 
 8.26
 -----

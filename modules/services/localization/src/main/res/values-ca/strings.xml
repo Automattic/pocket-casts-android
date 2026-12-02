@@ -13,7 +13,6 @@ Language: ca
     <string name="onboarding_upgrade_intro_offer_tag">Oferta per temps limitat</string>
     <string name="onboarding_upgrade_intro_offer_price">%1$s el primer any</string>
     <string name="onboarding_upgrade_intro_offer_badge">%1$d%% de descompte</string>
-    <string name="episode_chat_tooltip_message">O pregunta el que vulguis sobre l\'episodi.</string>
     <string name="chat_jumping_to_time">S\'està saltant a %1$s…</string>
     <string name="chat_jumped_to_time">S\'ha saltat a %1$s</string>
     <string name="playback_2026_sheet_description">El que has escoltat. Els pòdcasts que t\'han encantat. I el que et fa diferent com a oient. Ja és aquí el teu any a Pocket Casts.</string>

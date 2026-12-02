@@ -16,6 +16,8 @@ import au.com.shiftyjelly.pocketcasts.profile.winback.WinbackInitParams
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.utils.Gravatar
+import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
+import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.toDurationFromNow
 import com.automattic.android.tracks.crashlogging.CrashLogging
 import com.automattic.eventhorizon.EventHorizon
@@ -96,11 +98,16 @@ class AccountDetailsViewModel @Inject constructor(
             return@map null
         }
 
+        val offer = if (FeatureFlag.isEnabled(Feature.INTRO_PLUS_OFFER_ENABLED)) {
+            SubscriptionOffer.IntroOffer
+        } else {
+            SubscriptionOffer.Trial
+        }
         subscriptionPlans
             .findOfferPlan(
                 tier = SubscriptionTier.Plus,
                 billingCycle = BillingCycle.Yearly,
-                offer = SubscriptionOffer.Trial,
+                offer = offer,
             )
             .getOrNull()
             ?.let { OnboardingSubscriptionPlan.create(plan = it).getOrNull() }
