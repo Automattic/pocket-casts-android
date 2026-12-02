@@ -21,6 +21,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
 import java.util.Date
+import kotlinx.coroutines.launch
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
@@ -116,6 +118,7 @@ private fun FilesList(
     val listState = rememberLazyListState()
     val focus = rememberTvEpisodeListFocus(files, listState, requestInitialFocus = true)
     var actionsFile by remember { mutableStateOf<UserEpisode?>(null) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(sortOrder) {
         listState.scrollToItem(0)
     }
@@ -129,6 +132,11 @@ private fun FilesList(
         FilesListHeader(
             sortOrder = sortOrder,
             onChangeSortOrder = onChangeSortOrder,
+            onMoveDown = {
+                val index = listState.firstVisibleItemIndex.coerceIn(0, files.lastIndex)
+                val targetUuid = files[index].uuid
+                scope.launch { focus.focusRow(listState, targetUuid = targetUuid, removedUuid = null) }
+            },
         )
         Spacer(Modifier.height(12.dp))
         LazyColumn(
@@ -170,6 +178,7 @@ private fun FilesList(
 private fun FilesListHeader(
     sortOrder: Settings.CloudSortOrder,
     onChangeSortOrder: (Settings.CloudSortOrder) -> Unit,
+    onMoveDown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -187,6 +196,7 @@ private fun FilesListHeader(
             options = FilesSortOptions,
             label = { it.displayLabel() },
             onSelect = onChangeSortOrder,
+            onMoveDown = onMoveDown,
         )
     }
 }
