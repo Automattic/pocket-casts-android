@@ -13,7 +13,6 @@ Language: ar
     <string name="onboarding_upgrade_intro_offer_tag">عرض لفترة محدودة</string>
     <string name="onboarding_upgrade_intro_offer_price">⁦%1$s⁩ للعام الأول</string>
     <string name="onboarding_upgrade_intro_offer_badge">خصم بقيمة ⁦%1$d⁩%%</string>
-    <string name="episode_chat_tooltip_message">أو اسأل عن أي شيء يتعلق بهذا الموضوع.</string>
     <string name="chat_jumping_to_time">جارٍ الانتقال إلى ⁦%1$s⁩…</string>
     <string name="chat_jumped_to_time">انتقل إلى ⁦%1$s⁩</string>
     <string name="playback_2026_sheet_button">عرض التشغيل الخاص بي في 2026</string>

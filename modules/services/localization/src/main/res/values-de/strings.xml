@@ -13,7 +13,6 @@ Language: de
     <string name="onboarding_upgrade_intro_offer_tag">Zeitlich begrenztes Angebot</string>
     <string name="onboarding_upgrade_intro_offer_price">%1$s im ersten Jahr</string>
     <string name="onboarding_upgrade_intro_offer_badge">%1$d %% Rabatt</string>
-    <string name="episode_chat_tooltip_message">Oder stelle eine Frage dazu.</string>
     <string name="chat_jumping_to_time">Zu %1$s springen …</string>
     <string name="chat_jumped_to_time">Zu %1$s gesprungen …</string>
     <string name="playback_2026_sheet_button">Meine Wiedergabeliste 2026 anzeigen</string>
