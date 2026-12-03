@@ -63,17 +63,17 @@ class DeepLinkFactory(
         PromoCodeAdapter(),
         ShareLinkNativeAdapter(),
         SignInAdapter(shareHost),
-        PairDeviceAdapter(hosts = PAIRING_HOSTS),
+        PairDeviceAdapter(hosts = WEB_HOSTS),
         ShareLinkAdapter(shareHost),
         WebPlayerShareLinkAdapter(webBaseHost = webBaseHost, webPlayerHost = webPlayerHost),
         OpmlAdapter(listOf(listHost, shareHost)),
         ImportAdapter(),
         DiscoverAdapter(),
-        PodcastUrlSchemeAdapter(listOf(listHost, shareHost, webBaseHost)),
+        PodcastUrlSchemeAdapter(listOf(listHost, shareHost, webBaseHost) + WEB_HOSTS),
         PlayFromSearchAdapter(),
         AssistantAdapter(),
         ThemesAdapter(),
-        ShowPlaybackAdapter(webBaseHost),
+        ShowPlaybackAdapter(hosts = WEB_HOSTS),
         AppOpenAdapter(),
         CreateAccountAdapter(),
         DeveloperOptionsAdapter(),
@@ -103,7 +103,7 @@ class DeepLinkFactory(
 
     private companion object {
         val TAG = "DeepLinking"
-        val PAIRING_HOSTS = listOf("pocketcasts.com", "pocketcasts.net")
+        val WEB_HOSTS = listOf("pocketcasts.com", "pocketcasts.net")
     }
 }
 
@@ -810,7 +810,7 @@ private class ThemesAdapter : DeepLinkAdapter {
 }
 
 private class ShowPlaybackAdapter(
-    private val webBaseHost: String,
+    private val hosts: List<String>,
 ) : DeepLinkAdapter {
     override fun create(intent: Intent): DeepLink? {
         val uriData = intent.data ?: return null
@@ -819,7 +819,7 @@ private class ShowPlaybackAdapter(
         val path = uriData.path
 
         val isAppLink = scheme == "pktc" && host == "profile" && path == "/playback"
-        val isWebLink = scheme in listOf("http", "https") && host == webBaseHost && path == "/playback"
+        val isWebLink = scheme in listOf("http", "https") && host in hosts && path == "/playback"
         return if (intent.action == ACTION_VIEW && (isAppLink || isWebLink)) {
             ShowPlaybackDeepLink
         } else {
