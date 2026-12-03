@@ -32,9 +32,9 @@ import okhttp3.logging.HttpLoggingInterceptor
 @InstallIn(SingletonComponent::class)
 @Module
 object InterceptorModule {
-    const val PC_PUBLIC_USER_AGENT = "PocketCasts/${BuildConfig.VERSION_NAME} (Android)"
+    const val PC_PUBLIC_USER_AGENT = "Pocket Casts/${BuildConfig.VERSION_NAME} (Android)"
 
-    fun internalUserAgent(platform: AppPlatform) = "PocketCasts/${BuildConfig.VERSION_NAME} (Android; ${platform.userAgentValue})"
+    fun internalUserAgent(platform: AppPlatform) = "Pocket Casts/${BuildConfig.VERSION_NAME} (Android; ${platform.userAgentValue})"
 
     private val fiveMinutes = 5.minutes.inWholeSeconds
     private val cacheControlHeader = "Cache-Control"
