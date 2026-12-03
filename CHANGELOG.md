@@ -8,6 +8,8 @@
         ([#6479](https://github.com/Automattic/pocket-casts-android/pull/6479))
     *   Open Playback 2026 from https://pocketcasts.com/playback links
         ([#6481](https://github.com/Automattic/pocket-casts-android/pull/6481))
+    *   Fix Add to playlist checkboxes flipping back after searching while Done still saved the change
+        ([#6484](https://github.com/Automattic/pocket-casts-android/pull/6484))
 
 8.26
 -----
