@@ -3,6 +3,7 @@ package au.com.shiftyjelly.pocketcasts.repositories.download
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.download.EpisodeDownloader.Result
 import java.util.Date
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -135,7 +136,7 @@ class EpisodeDownloaderHttp2ResetTest {
     @Test
     fun `do not download again when the download is cancelled`() {
         var downloadCall: Call? = null
-        server.enqueue(fullResponse())
+        server.enqueue(slowResponse())
         server.enqueue(fullResponse())
 
         val result = createDownloader(
@@ -210,6 +211,12 @@ class EpisodeDownloaderHttp2ResetTest {
 
     private fun fullResponse() = MockResponse.Builder()
         .body(Buffer().write(content))
+        .build()
+
+    // Takes about a minute to send the file, so a call cancelled when the response starts is always cancelled part way through it.
+    private fun slowResponse() = MockResponse.Builder()
+        .body(Buffer().write(content))
+        .throttleBody(bytesPerPeriod = 1024, period = 1, unit = TimeUnit.SECONDS)
         .build()
 
     // Sends half of the file and then cancels the stream.
