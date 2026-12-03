@@ -400,7 +400,7 @@ class WhatsNewMessageViewModelTest {
     }
 
     @Test
-    fun `a files action is offered and not reported when tapped`() = runTest {
+    fun `tapping a files action reports it`() = runTest {
         feedMessages.value = listOf(message("files", page(WhatsNewAction(type = "open_files", label = "Open files", url = null))))
         val viewModel = createViewModel("files")
 
@@ -409,7 +409,13 @@ class WhatsNewMessageViewModelTest {
             assertEquals(WhatsNewMessageViewModel.Action("Open files", WhatsNewActionEvent.OpenFiles), action)
             viewModel.onActionClick(action!!.event)
         }
-        verify(eventHorizon, never()).track(any<WhatsNewActionTappedEvent>())
+        verify(eventHorizon).track(
+            WhatsNewActionTappedEvent(
+                messageUuid = "files",
+                messageType = AnalyticsMessageType.Tip,
+                action = WhatsNewActionType.OpenFiles,
+            ),
+        )
     }
 
     private fun page(action: WhatsNewAction?) = WhatsNewPage(image = null, heading = "Heading", description = "Description", action = action)
