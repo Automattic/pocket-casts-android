@@ -8,6 +8,8 @@
         ([#6479](https://github.com/Automattic/pocket-casts-android/pull/6479))
     *   Open Playback 2026 from https://pocketcasts.com/playback links
         ([#6481](https://github.com/Automattic/pocket-casts-android/pull/6481))
+    *   Fix Up Next being replaced by a single episode when playing on a device that had not loaded Up Next yet
+        ([#6483](https://github.com/Automattic/pocket-casts-android/pull/6483))
 
 8.26
 -----
