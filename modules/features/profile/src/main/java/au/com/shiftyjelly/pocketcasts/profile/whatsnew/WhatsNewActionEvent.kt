@@ -12,6 +12,7 @@ internal enum class WhatsNewActionEvent(val key: String) {
     OpenLink("open_link"),
     OpenNetworks("open_networks"),
     OpenFiles("open_files"),
+    OpenPlayback("open_playback"),
     ;
 
     companion object {

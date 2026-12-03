@@ -8,7 +8,7 @@ import org.junit.Test
 class WhatsNewActionEventTest {
     @Test
     fun `every supported catalog event maps to its action`() {
-        val keys = listOf("open_podcasts", "open_discover", "open_up_next", "open_playlists", "open_profile", "open_settings", "open_upsell", "create_playlist", "open_link", "open_networks", "open_files")
+        val keys = listOf("open_podcasts", "open_discover", "open_up_next", "open_playlists", "open_profile", "open_settings", "open_upsell", "create_playlist", "open_link", "open_networks", "open_files", "open_playback")
 
         assertEquals(WhatsNewActionEvent.entries, keys.map(WhatsNewActionEvent::fromKey))
     }
@@ -23,6 +23,11 @@ class WhatsNewActionEventTest {
     @Test
     fun `the files action has no analytics value`() {
         assertNull(WhatsNewActionEvent.OpenFiles.analyticsValue)
+    }
+
+    @Test
+    fun `the playback action has no analytics value`() {
+        assertNull(WhatsNewActionEvent.OpenPlayback.analyticsValue)
     }
 
     @Test

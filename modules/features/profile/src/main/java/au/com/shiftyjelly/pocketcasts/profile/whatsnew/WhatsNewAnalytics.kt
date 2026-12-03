@@ -26,4 +26,5 @@ internal val WhatsNewActionEvent.analyticsValue
         WhatsNewActionEvent.OpenLink -> WhatsNewActionType.OpenLink
         WhatsNewActionEvent.OpenNetworks -> WhatsNewActionType.OpenNetworks
         WhatsNewActionEvent.OpenFiles -> null
+        WhatsNewActionEvent.OpenPlayback -> null
     }
