@@ -8,8 +8,6 @@ import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.views.activity.WebViewActivity
 import au.com.shiftyjelly.pocketcasts.views.R as VR
 
@@ -41,9 +39,7 @@ internal fun Fragment.performWhatsNewAction(event: WhatsNewActionEvent, url: Str
 
         WhatsNewActionEvent.OpenFiles -> host.openCloudFiles()
 
-        WhatsNewActionEvent.OpenPlayback -> if (FeatureFlag.isEnabled(Feature.PLAYBACK_2026)) {
-            host.showPlayback2026OrAccount(Playback2026.Source.Profile.name)
-        }
+        WhatsNewActionEvent.OpenPlayback -> host.showPlayback2026OrAccount(Playback2026.Source.Profile.name)
     }
 }
 

@@ -1,5 +1,8 @@
 package au.com.shiftyjelly.pocketcasts.profile.whatsnew
 
+import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
+import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
+
 internal enum class WhatsNewActionEvent(val key: String) {
     OpenPodcasts("open_podcasts"),
     OpenDiscover("open_discover"),
@@ -16,6 +19,9 @@ internal enum class WhatsNewActionEvent(val key: String) {
     ;
 
     companion object {
-        fun fromKey(key: String) = entries.firstOrNull { it.key == key }
+        fun fromKey(key: String) = entries.firstOrNull { it.key == key }?.takeIf { it.isAvailable }
+
+        private val WhatsNewActionEvent.isAvailable
+            get() = this != OpenPlayback || FeatureFlag.isEnabled(Feature.PLAYBACK_2026)
     }
 }
