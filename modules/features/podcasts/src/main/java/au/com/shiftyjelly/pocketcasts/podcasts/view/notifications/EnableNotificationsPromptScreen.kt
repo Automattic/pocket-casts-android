@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
@@ -96,6 +97,8 @@ internal fun EnableNotificationsPromptScreenNewOnboarding(
     )
 }
 
+private val CloseButtonSize = 48.dp
+
 @Composable
 private fun EnableNotificationsPromptScreenV2(
     onCtaClick: () -> Unit,
@@ -114,6 +117,10 @@ private fun EnableNotificationsPromptScreenV2(
     BoxWithConstraints(
         modifier = modifier.windowInsetsPadding(WindowInsets.verticalNavigationBars),
     ) {
+        // Height of everything above the landscape row: the close button and its spacer, or the spacer alone.
+        val headerHeight = if (onDismissClick != null) CloseButtonSize + 42.dp else 84.dp
+        // Space left under the header, less the scroll column's 4.dp bottom padding.
+        val landscapeContentMinHeight = (maxHeight - headerHeight - 4.dp).coerceAtLeast(0.dp)
         Column(
             // At least as tall as the sheet so the weighted spacer can pin the controls to the bottom,
             // but free to grow and scroll on short screens, in landscape, or with large font sizes.
@@ -128,7 +135,9 @@ private fun EnableNotificationsPromptScreenV2(
             onDismissClick?.let {
                 IconButton(
                     onClick = it,
-                    modifier = Modifier.align(Alignment.End),
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .size(CloseButtonSize),
                 ) {
                     Icon(
                         painter = painterResource(IR.drawable.ic_close),
@@ -149,7 +158,13 @@ private fun EnableNotificationsPromptScreenV2(
                     )
                     Spacer(modifier = Modifier.width(32.dp))
                     Column(
-                        modifier = Modifier.padding(vertical = 24.dp),
+                        // Inside the scroll container this column has no height limit, so the weighted spacer
+                        // below would collapse to zero. Giving it at least the space left under the header lets
+                        // the spacer pin the controls to the bottom when everything fits, and the column still
+                        // grows and scrolls when it doesn't.
+                        modifier = Modifier
+                            .heightIn(min = landscapeContentMinHeight)
+                            .padding(vertical = 24.dp),
                     ) {
                         TextH10(
                             modifier = Modifier.fillMaxWidth(),
