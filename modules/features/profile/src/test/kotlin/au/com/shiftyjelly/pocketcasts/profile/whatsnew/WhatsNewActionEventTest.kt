@@ -14,20 +14,10 @@ class WhatsNewActionEventTest {
     }
 
     @Test
-    fun `every tracked action reports its catalog key`() {
+    fun `every action reports its catalog key`() {
         WhatsNewActionEvent.entries.forEach { event ->
-            event.analyticsValue?.let { value -> assertEquals(event.key, value.toString()) }
+            assertEquals(event.key, event.analyticsValue.toString())
         }
-    }
-
-    @Test
-    fun `the files action has no analytics value`() {
-        assertNull(WhatsNewActionEvent.OpenFiles.analyticsValue)
-    }
-
-    @Test
-    fun `the playback action has no analytics value`() {
-        assertNull(WhatsNewActionEvent.OpenPlayback.analyticsValue)
     }
 
     @Test
