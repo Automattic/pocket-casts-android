@@ -73,7 +73,7 @@ class DeepLinkFactory(
         PlayFromSearchAdapter(),
         AssistantAdapter(),
         ThemesAdapter(),
-        ShowPlaybackAdapter(),
+        ShowPlaybackAdapter(webBaseHost),
         AppOpenAdapter(),
         CreateAccountAdapter(),
         DeveloperOptionsAdapter(),
@@ -809,14 +809,18 @@ private class ThemesAdapter : DeepLinkAdapter {
     }
 }
 
-private class ShowPlaybackAdapter : DeepLinkAdapter {
+private class ShowPlaybackAdapter(
+    private val webBaseHost: String,
+) : DeepLinkAdapter {
     override fun create(intent: Intent): DeepLink? {
         val uriData = intent.data ?: return null
         val scheme = uriData.scheme
         val host = uriData.host
         val path = uriData.path
 
-        return if (intent.action == ACTION_VIEW && scheme == "pktc" && host == "profile" && path == "/playback") {
+        val isAppLink = scheme == "pktc" && host == "profile" && path == "/playback"
+        val isWebLink = scheme in listOf("http", "https") && host == webBaseHost && path == "/playback"
+        return if (intent.action == ACTION_VIEW && (isAppLink || isWebLink)) {
             ShowPlaybackDeepLink
         } else {
             null

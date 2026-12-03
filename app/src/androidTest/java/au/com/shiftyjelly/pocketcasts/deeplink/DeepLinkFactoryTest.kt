@@ -10,6 +10,7 @@ import android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -1212,6 +1213,28 @@ class DeepLinkFactoryTest {
         val deepLink = factory.create(intent)
 
         assertEquals(ShowPlaybackDeepLink, deepLink)
+    }
+
+    @Test
+    fun showPlaybackWebLink() {
+        val intent = Intent()
+            .setAction(ACTION_VIEW)
+            .setData(Uri.parse("https://pocketcasts.com/playback"))
+
+        val deepLink = factory.create(intent)
+
+        assertEquals(ShowPlaybackDeepLink, deepLink)
+    }
+
+    @Test
+    fun showPlaybackWebLinkWithOtherHost() {
+        val intent = Intent()
+            .setAction(ACTION_VIEW)
+            .setData(Uri.parse("https://pocketcasts.net/playback"))
+
+        val deepLink = factory.create(intent)
+
+        assertNotEquals(ShowPlaybackDeepLink, deepLink)
     }
 
     @Test
