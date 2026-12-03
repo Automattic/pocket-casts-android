@@ -39,10 +39,6 @@ import au.com.shiftyjelly.pocketcasts.localization.helper.RelativeDateFormatter
 import au.com.shiftyjelly.pocketcasts.localization.helper.TimeHelper
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
-import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
-import au.com.shiftyjelly.pocketcasts.repositories.images.PocketCastsImageRequestFactory
-import au.com.shiftyjelly.pocketcasts.repositories.images.PocketCastsImageRequestFactory.PlaceholderType
-import au.com.shiftyjelly.pocketcasts.repositories.images.PodcastImage
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
@@ -231,20 +227,8 @@ private fun EpisodeArtwork(
     size: Dp = 62.dp,
     cornerRadius: Dp = 4.dp,
 ) {
-    val useEpisodeArtwork = LocalUseEpisodeArtwork.current
-    val context = LocalContext.current
-    // Uploaded files have no podcast artwork to fall back to, so they always use their own artwork.
-    val model = if (useEpisodeArtwork || episode is UserEpisode) {
-        val userEpisode = episode as? UserEpisode
-        remember(episode.uuid, userEpisode?.artworkUrl, userEpisode?.tintColorIndex) {
-            PocketCastsImageRequestFactory(context, placeholderType = PlaceholderType.None)
-                .create(episode, useEpisodeArtwork = true)
-        }
-    } else {
-        PodcastImage.getMediumArtworkUrl(episode.podcastOrSubstituteUuid)
-    }
     TvArtworkImage(
-        model = model,
+        model = rememberTvEpisodeArtworkModel(episode, useEpisodeArtwork = LocalUseEpisodeArtwork.current),
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(cornerRadius)),
