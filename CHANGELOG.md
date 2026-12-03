@@ -3,6 +3,9 @@
 *   Updates
     *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
         ([#6465](https://github.com/Automattic/pocket-casts-android/pull/6465))
+*   Bug Fixes
+    *   Fix the Save Preferences button on the notifications prompt being cut off with large font or display sizes
+        ([#6479](https://github.com/Automattic/pocket-casts-android/pull/6479))
     *   Open Playback 2026 from https://pocketcasts.com/playback links
         ([#6481](https://github.com/Automattic/pocket-casts-android/pull/6481))
 
