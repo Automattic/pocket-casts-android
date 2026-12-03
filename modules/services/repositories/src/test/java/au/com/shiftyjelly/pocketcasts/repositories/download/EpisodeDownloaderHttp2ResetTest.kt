@@ -151,6 +151,33 @@ class EpisodeDownloaderHttp2ResetTest {
         assertEquals(1, server.requestCount)
     }
 
+    // DownloadEpisodeWorker cancels a call in onCall when the work was stopped before the call existed.
+    @Test
+    fun `do not download over HTTP 1_1 when that call is cancelled as it is created`() {
+        val calls = mutableListOf<Call>()
+        val downloadFile = tempDir.newFile("file.mp3")
+        server.enqueue(streamResetResponse())
+        server.enqueue(fullResponse())
+
+        val result = createDownloader(
+            onCall = { call ->
+                calls += call
+                if (calls.size == 2) {
+                    call.cancel()
+                }
+            },
+        ).download(
+            episode = episode,
+            downloadFile = downloadFile,
+            tempFile = tempDir.newFile("file.tmp"),
+        )
+
+        assertTrue(result is Result.ExceptionFailure)
+        assertEquals(2, calls.size)
+        assertEquals(1, server.requestCount)
+        assertFalse(downloadFile.exists())
+    }
+
     @Test
     fun `do not download again when the protocol can not be changed`() {
         server.enqueue(streamResetResponse())
