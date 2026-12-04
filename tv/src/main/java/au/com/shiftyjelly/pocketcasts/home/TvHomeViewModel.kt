@@ -16,7 +16,9 @@ import au.com.shiftyjelly.pocketcasts.discover.TvOpenedCategory
 import au.com.shiftyjelly.pocketcasts.discover.TvProgressCardStyle
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PodcastDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.UpNextDao
+import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
+import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.SmartRules
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
@@ -165,7 +167,7 @@ class TvHomeViewModel @Inject constructor(
 
     private suspend fun loadLocalRows(isLoggedIn: Boolean): List<TvDiscoverRow> = coroutineScope {
         val upNextEpisodesDeferred = async {
-            upNextDao.getUpNextBaseEpisodes(limit = UP_NEXT_LIMIT + 1).filterIsInstance<PodcastEpisode>()
+            upNextDao.getUpNextBaseEpisodes(limit = UP_NEXT_LIMIT + 1)
         }
         val newReleasesDeferred = async {
             if (isLoggedIn) {
@@ -179,7 +181,7 @@ class TvHomeViewModel @Inject constructor(
         }
         val upNextEpisodes = upNextEpisodesDeferred.await()
         val newReleases = newReleasesDeferred.await()
-        val podcastTitles = findPodcastTitles(upNextEpisodes + newReleases)
+        val podcastTitles = findPodcastTitles(upNextEpisodes.filterIsInstance<PodcastEpisode>() + newReleases)
 
         buildList {
             if (!playbackStartedThisSession) {
@@ -269,16 +271,12 @@ class TvHomeViewModel @Inject constructor(
     fun playEpisode(episode: TvDiscoverEpisode) {
         viewModelScope.launch {
             try {
-                val found = episodeManager.findByUuid(episode.episodeUuid)
-                    ?: runCatching {
-                        podcastManager.findOrDownloadPodcast(episode.podcastUuid)
-                        episodeManager.findByUuid(episode.episodeUuid)
-                            ?: episodeManager.downloadMissingPodcastEpisode(episode.episodeUuid, episode.podcastUuid)
-                    }.getOrElse { if (it is CancellationException) throw it else null }
-                    ?: episode.toPlayableEpisode()?.let { playable ->
-                        episodeManager.add(listOf(playable), playable.podcastUuid, downloadMetaData = false)
-                        episodeManager.findByUuid(episode.episodeUuid)
-                    }
+                val found = if (episode.episode is UserEpisode) {
+                    // Uploaded files live only in the local database; there is no podcast feed to fall back to.
+                    episodeManager.findEpisodeByUuid(episode.episodeUuid)
+                } else {
+                    findOrDownloadPodcastEpisode(episode)
+                }
                 if (found != null) {
                     playbackManager.playNowSuspend(episode = found, sourceView = SourceView.DISCOVER)
                     _playStarted.tryEmit(Unit)
@@ -294,6 +292,17 @@ class TvHomeViewModel @Inject constructor(
             }
         }
     }
+
+    private suspend fun findOrDownloadPodcastEpisode(episode: TvDiscoverEpisode): BaseEpisode? = episodeManager.findByUuid(episode.episodeUuid)
+        ?: runCatching {
+            podcastManager.findOrDownloadPodcast(episode.podcastUuid)
+            episodeManager.findByUuid(episode.episodeUuid)
+                ?: episodeManager.downloadMissingPodcastEpisode(episode.episodeUuid, episode.podcastUuid)
+        }.getOrElse { if (it is CancellationException) throw it else null }
+        ?: episode.toPlayableEpisode()?.let { playable ->
+            episodeManager.add(listOf(playable), playable.podcastUuid, downloadMetaData = false)
+            episodeManager.findByUuid(episode.episodeUuid)
+        }
 
     fun playLatestEpisode(row: TvDiscoverRow, podcast: TvDiscoverPodcast) {
         viewModelScope.launch {
@@ -324,11 +333,12 @@ class TvHomeViewModel @Inject constructor(
         return podcastDao.findAllIn(uuids).associate { it.uuid to it.title }
     }
 
-    private fun PodcastEpisode.toTvDiscoverEpisode(podcastTitles: Map<String, String>) = TvDiscoverEpisode(
+    private fun BaseEpisode.toTvDiscoverEpisode(podcastTitles: Map<String, String>) = TvDiscoverEpisode(
         episodeUuid = uuid,
         episodeTitle = title,
-        podcastUuid = podcastUuid,
-        podcastTitle = podcastTitles[podcastUuid].orEmpty(),
+        // Uploaded files have no podcast; they borrow the placeholder user podcast uuid.
+        podcastUuid = podcastOrSubstituteUuid,
+        podcastTitle = (this as? PodcastEpisode)?.let { podcastTitles[it.podcastUuid] }.orEmpty(),
         episode = this,
     )
 

@@ -334,6 +334,8 @@
     <string name="tv_up_next_empty_action_title">Add episodes</string>
     <string name="tv_starred_empty_title">No starred episodes</string>
     <string name="tv_starred_empty_subtitle">Star episodes to keep them handy, and they’ll show up here</string>
+    <string name="tv_files_empty_title">No files</string>
+    <string name="tv_files_empty_subtitle">Files you upload to Pocket Casts from your phone or the web will show up here</string>
     <string name="tv_history_empty_title">No listening history</string>
     <string name="tv_history_empty_subtitle">Episodes you play will show up here</string>
     <string name="tv_nothing_playing_title">Nothing playing</string>

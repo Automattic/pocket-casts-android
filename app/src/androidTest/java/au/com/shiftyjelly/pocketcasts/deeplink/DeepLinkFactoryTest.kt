@@ -1215,6 +1215,28 @@ class DeepLinkFactoryTest {
     }
 
     @Test
+    fun showPlaybackWebLink() {
+        val intent = Intent()
+            .setAction(ACTION_VIEW)
+            .setData(Uri.parse("https://pocketcasts.com/playback"))
+
+        val deepLink = factory.create(intent)
+
+        assertEquals(ShowPlaybackDeepLink, deepLink)
+    }
+
+    @Test
+    fun showPlaybackStagingWebLink() {
+        val intent = Intent()
+            .setAction(ACTION_VIEW)
+            .setData(Uri.parse("https://pocketcasts.net/playback"))
+
+        val deepLink = factory.create(intent)
+
+        assertEquals(ShowPlaybackDeepLink, deepLink)
+    }
+
+    @Test
     fun showPlaybackWithOtherPath() {
         val intent = Intent()
             .setAction(ACTION_VIEW)

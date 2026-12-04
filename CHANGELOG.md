@@ -1,11 +1,20 @@
 8.27
 -----
 *   New Features
+    *   Add a Files screen to the TV app, and show uploaded files in Up Next and on the Home screen
+        ([#6478](https://github.com/Automattic/pocket-casts-android/pull/6478))
     *   Add a "Use episode artwork" setting to Android Automotive, so episodes with their own artwork show it in the car
         ([#6305](https://github.com/Automattic/pocket-casts-android/issues/6305))
 *   Updates
     *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
         ([#6465](https://github.com/Automattic/pocket-casts-android/pull/6465))
+*   Bug Fixes
+    *   Fix the Save Preferences button on the notifications prompt being cut off with large font or display sizes
+        ([#6479](https://github.com/Automattic/pocket-casts-android/pull/6479))
+    *   Open Playback 2026 from https://pocketcasts.com/playback links
+        ([#6481](https://github.com/Automattic/pocket-casts-android/pull/6481))
+    *   Fix Add to playlist checkboxes flipping back after searching while Done still saved the change
+        ([#6484](https://github.com/Automattic/pocket-casts-android/pull/6484))
 
 8.26
 -----

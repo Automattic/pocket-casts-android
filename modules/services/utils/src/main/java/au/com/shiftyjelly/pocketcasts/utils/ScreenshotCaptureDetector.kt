@@ -76,9 +76,11 @@ class ScreenshotCaptureDetector private constructor(
                     if (uri == null) {
                         return
                     }
-                    when {
-                        Build.VERSION.SDK_INT >= 29 -> activity.contentResolver.detectScreenshotBasedOnPath(uri, onScreenshot)
-                        else -> activity.contentResolver.detectScreenshotBasedOnData(uri, onScreenshot)
+                    runCatching {
+                        when {
+                            Build.VERSION.SDK_INT >= 29 -> activity.contentResolver.detectScreenshotBasedOnPath(uri, onScreenshot)
+                            else -> activity.contentResolver.detectScreenshotBasedOnData(uri, onScreenshot)
+                        }
                     }
                 }
             }
@@ -95,16 +97,14 @@ class ScreenshotCaptureDetector private constructor(
                 null, // selctionArgs
                 null, // sortOrder
             )?.use { cursor ->
-                runCatching {
-                    val nameColumn = cursor.getColumnIndex(Media.DISPLAY_NAME)
-                    val pathColum = cursor.getColumnIndex(Media.RELATIVE_PATH)
-                    while (cursor.moveToNext()) {
-                        val name = cursor.getString(nameColumn)
-                        val path = cursor.getString(pathColum)
-                        if (name.contains("screenshot", ignoreCase = true) || path.contains("screenshot", ignoreCase = true)) {
-                            onScreenshot()
-                            break
-                        }
+                val nameColumn = cursor.getColumnIndex(Media.DISPLAY_NAME)
+                val pathColum = cursor.getColumnIndex(Media.RELATIVE_PATH)
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameColumn)
+                    val path = cursor.getString(pathColum)
+                    if (name.contains("screenshot", ignoreCase = true) || path.contains("screenshot", ignoreCase = true)) {
+                        onScreenshot()
+                        break
                     }
                 }
             }
@@ -121,14 +121,12 @@ class ScreenshotCaptureDetector private constructor(
                 null, // selctionArgs
                 null, // sortOrder
             )?.use { cursor ->
-                runCatching {
-                    val dataColumn = cursor.getColumnIndex(Media.DATA)
-                    while (cursor.moveToNext()) {
-                        val data = cursor.getString(dataColumn)
-                        if (data.contains("screenshot", ignoreCase = true)) {
-                            onScreenshot()
-                            break
-                        }
+                val dataColumn = cursor.getColumnIndex(Media.DATA)
+                while (cursor.moveToNext()) {
+                    val data = cursor.getString(dataColumn)
+                    if (data.contains("screenshot", ignoreCase = true)) {
+                        onScreenshot()
+                        break
                     }
                 }
             }
