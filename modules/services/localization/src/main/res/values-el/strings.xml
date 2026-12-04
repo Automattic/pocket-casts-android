@@ -13,6 +13,7 @@ Language: el_GR
     <string name="onboarding_upgrade_intro_offer_tag">Προσφορά περιορισμένου χρόνου</string>
     <string name="onboarding_upgrade_intro_offer_price">%1$s το πρώτο έτος</string>
     <string name="onboarding_upgrade_intro_offer_badge">Έκπτωση %1$d%%</string>
+    <string name="episode_chat_tooltip_message">Ή ρώτησε οτιδήποτε σχετικά με αυτό.</string>
     <string name="chat_jumping_to_time">Μετάβαση στο %1$s…</string>
     <string name="chat_jumped_to_time">Έγινε μετάβαση στο %1$s</string>
     <string name="playback_2026_sheet_description">Όσα άκουσες. Τα podcast που αγάπησες. Και όσα σε ξεχωρίζουν ως ακροατή. Η χρονιά σου στο Pocket Casts είναι εδώ.</string>

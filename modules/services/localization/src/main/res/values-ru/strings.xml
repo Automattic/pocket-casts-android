@@ -13,6 +13,7 @@ Language: ru
     <string name="onboarding_upgrade_intro_offer_tag">Ограниченное по времени предложение</string>
     <string name="onboarding_upgrade_intro_offer_price">%1$s первый год</string>
     <string name="onboarding_upgrade_intro_offer_badge">Скидка %1$d %%</string>
+    <string name="episode_chat_tooltip_message">Или задайте любой вопрос об этом.</string>
     <string name="chat_jumping_to_time">Переход к %1$s…</string>
     <string name="chat_jumped_to_time">Перейти к %1$s</string>
     <string name="playback_2026_sheet_button">Просмотреть мою историю прослушиваний за 2026 год</string>
