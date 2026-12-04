@@ -27,5 +27,6 @@ internal interface AutomotiveSessionStrategy {
         settings: Settings,
         context: Context,
         buildCustomActionButton: (MediaNotificationControls, BaseEpisode?) -> CommandButton?,
+        bookmarkButton: CommandButton? = null,
     ): ButtonLayout
 }
