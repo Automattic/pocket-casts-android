@@ -32,22 +32,19 @@ import okhttp3.logging.HttpLoggingInterceptor
 @InstallIn(SingletonComponent::class)
 @Module
 object InterceptorModule {
-    const val PC_PUBLIC_USER_AGENT = "Pocket Casts/${BuildConfig.VERSION_NAME} (Android)"
-
-    fun internalUserAgent(platform: AppPlatform) = "Pocket Casts/${BuildConfig.VERSION_NAME} (Android; ${platform.userAgentValue})"
+    fun userAgent(platform: AppPlatform) = "PocketCasts/${BuildConfig.VERSION_NAME} (Android; ${platform.userAgentValue})"
 
     private val fiveMinutes = 5.minutes.inWholeSeconds
     private val cacheControlHeader = "Cache-Control"
 
-    private fun userAgentInterceptor(userAgent: String) = Interceptor { chain ->
-        val request = chain.request().newBuilder()
-        request.header("User-Agent", userAgent)
-        chain.proceed(request.build())
+    private fun userAgentInterceptor(context: Context): Interceptor {
+        val userAgent = userAgent(Util.getAppPlatform(context))
+        return Interceptor { chain ->
+            val request = chain.request().newBuilder()
+            request.header("User-Agent", userAgent)
+            chain.proceed(request.build())
+        }
     }
-
-    private val publicUserAgentInterceptor = userAgentInterceptor(PC_PUBLIC_USER_AGENT)
-
-    private fun internalUserAgentInterceptor(context: Context) = userAgentInterceptor(internalUserAgent(Util.getAppPlatform(context)))
 
     private val cacheControlInterceptor = Interceptor { chain ->
         val request = chain.request()
@@ -174,7 +171,7 @@ object InterceptorModule {
     ): List<OkHttpInterceptor> {
         return buildList {
             add(cacheControlInterceptor.toClientInterceptor())
-            add(internalUserAgentInterceptor(context).toClientInterceptor())
+            add(userAgentInterceptor(context).toClientInterceptor())
             add(i18nInterceptor.toClientInterceptor())
 
             if (BuildConfig.DEBUG) {
@@ -193,7 +190,7 @@ object InterceptorModule {
         @I18nInterceptor i18nInterceptor: Interceptor,
     ): List<OkHttpInterceptor> {
         return buildList {
-            add(internalUserAgentInterceptor(context).toClientInterceptor())
+            add(userAgentInterceptor(context).toClientInterceptor())
             add(i18nInterceptor.toClientInterceptor())
 
             if (BuildConfig.DEBUG) {
@@ -213,7 +210,7 @@ object InterceptorModule {
         @I18nInterceptor i18nInterceptor: Interceptor,
     ): List<OkHttpInterceptor> {
         return buildList {
-            add(internalUserAgentInterceptor(context).toClientInterceptor())
+            add(userAgentInterceptor(context).toClientInterceptor())
             add(i18nInterceptor.toClientInterceptor())
             add(interceptor.toClientInterceptor())
 
@@ -229,11 +226,12 @@ object InterceptorModule {
     @Provides
     @Downloads
     fun provideDownloadsInterceptors(
+        @ApplicationContext context: Context,
         @I18nInterceptor i18nInterceptor: Interceptor,
         @UserFileInterceptor userFileAuthInterceptor: Interceptor,
     ): List<OkHttpInterceptor> {
         return buildList {
-            add(publicUserAgentInterceptor.toClientInterceptor())
+            add(userAgentInterceptor(context).toClientInterceptor())
             add(i18nInterceptor.toClientInterceptor())
             add(basicAuthInterceptor)
             add(downloadsCleanAndRetryInterceptor)
@@ -251,10 +249,11 @@ object InterceptorModule {
     @Provides
     @Transcripts
     fun provideTranscriptsInterceptors(
+        @ApplicationContext context: Context,
         @I18nInterceptor i18nInterceptor: Interceptor,
     ): List<OkHttpInterceptor> {
         return buildList {
-            add(publicUserAgentInterceptor.toClientInterceptor())
+            add(userAgentInterceptor(context).toClientInterceptor())
             add(i18nInterceptor.toClientInterceptor())
             add(cacheControlTranscriptsInterceptor.toClientInterceptor())
 
@@ -272,11 +271,12 @@ object InterceptorModule {
     @Provides
     @Player
     fun providePlayerInterceptors(
+        @ApplicationContext context: Context,
         @I18nInterceptor i18nInterceptor: Interceptor,
         @UserFileInterceptor userFileAuthInterceptor: Interceptor,
     ): List<OkHttpInterceptor> {
         return buildList {
-            add(publicUserAgentInterceptor.toClientInterceptor())
+            add(userAgentInterceptor(context).toClientInterceptor())
             add(i18nInterceptor.toClientInterceptor())
             add(basicAuthInterceptor)
             add(playerCleanAndRetryInterceptor)
@@ -294,10 +294,11 @@ object InterceptorModule {
     @Provides
     @Artwork
     fun provideArtworkInterceptors(
+        @ApplicationContext context: Context,
         @I18nInterceptor i18nInterceptor: Interceptor,
     ): List<OkHttpInterceptor> {
         return buildList {
-            add(publicUserAgentInterceptor.toClientInterceptor())
+            add(userAgentInterceptor(context).toClientInterceptor())
             add(i18nInterceptor.toClientInterceptor())
             add(artworkCleanAndRetryInterceptor)
 

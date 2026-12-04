@@ -8,7 +8,7 @@ enum class AppPlatform(
 ) {
     Automotive(
         analyticsValue = DeviceType.Car,
-        userAgentValue = "Automotive",
+        userAgentValue = "Car",
     ),
     Phone(
         analyticsValue = DeviceType.Phone,
@@ -16,7 +16,7 @@ enum class AppPlatform(
     ),
     WearOs(
         analyticsValue = DeviceType.Watch,
-        userAgentValue = "Wear OS",
+        userAgentValue = "Watch",
     ),
     Tv(
         analyticsValue = DeviceType.Tv,

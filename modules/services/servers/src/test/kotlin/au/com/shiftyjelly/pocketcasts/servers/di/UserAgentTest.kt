@@ -9,15 +9,10 @@ class UserAgentTest {
     private val version = BuildConfig.VERSION_NAME
 
     @Test
-    fun `public user agent includes the version and Android`() {
-        assertEquals("Pocket Casts/$version (Android)", InterceptorModule.PC_PUBLIC_USER_AGENT)
-    }
-
-    @Test
-    fun `internal user agent includes the version, Android and the app platform`() {
-        assertEquals("Pocket Casts/$version (Android; Phone)", InterceptorModule.internalUserAgent(AppPlatform.Phone))
-        assertEquals("Pocket Casts/$version (Android; Wear OS)", InterceptorModule.internalUserAgent(AppPlatform.WearOs))
-        assertEquals("Pocket Casts/$version (Android; Automotive)", InterceptorModule.internalUserAgent(AppPlatform.Automotive))
-        assertEquals("Pocket Casts/$version (Android; TV)", InterceptorModule.internalUserAgent(AppPlatform.Tv))
+    fun `user agent includes the version, Android and the app platform`() {
+        assertEquals("PocketCasts/$version (Android; Phone)", InterceptorModule.userAgent(AppPlatform.Phone))
+        assertEquals("PocketCasts/$version (Android; Car)", InterceptorModule.userAgent(AppPlatform.Automotive))
+        assertEquals("PocketCasts/$version (Android; Watch)", InterceptorModule.userAgent(AppPlatform.WearOs))
+        assertEquals("PocketCasts/$version (Android; TV)", InterceptorModule.userAgent(AppPlatform.Tv))
     }
 }
