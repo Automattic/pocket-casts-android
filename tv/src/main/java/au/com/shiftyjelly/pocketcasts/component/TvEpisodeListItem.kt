@@ -26,11 +26,11 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.relocation.BringIntoViewModifierNode
 import androidx.compose.ui.unit.dp
 import au.com.shiftyjelly.pocketcasts.localization.helper.RelativeDateFormatter
-import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
+import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 
 @Composable
 fun TvEpisodeListItem(
-    episode: PodcastEpisode,
+    episode: BaseEpisode,
     dateFormatter: RelativeDateFormatter,
     onClick: () -> Unit,
     onOpenActions: () -> Unit,

@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
+import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
@@ -40,7 +40,7 @@ class TvUpNextViewModel @Inject constructor(
         .map { state ->
             val episodes = when (state) {
                 is UpNextQueue.State.Empty -> emptyList()
-                is UpNextQueue.State.Loaded -> state.queue.filterIsInstance<PodcastEpisode>()
+                is UpNextQueue.State.Loaded -> state.queue
             }
             if (episodes.isEmpty()) {
                 TvUpNextUiState.Empty
@@ -66,7 +66,7 @@ class TvUpNextViewModel @Inject constructor(
         eventHorizon.track(UpNextDiscoverButtonTappedEvent(source = UpNextSourceType.TabBar))
     }
 
-    fun play(episode: PodcastEpisode) {
+    fun play(episode: BaseEpisode) {
         viewModelScope.launch {
             try {
                 playbackManager.playNowSuspend(episode = episode, sourceView = SourceView.UP_NEXT)
@@ -85,6 +85,6 @@ sealed interface TvUpNextUiState {
     data object Empty : TvUpNextUiState
 
     data class Loaded(
-        val episodes: List<PodcastEpisode>,
+        val episodes: List<BaseEpisode>,
     ) : TvUpNextUiState
 }
