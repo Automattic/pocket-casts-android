@@ -105,6 +105,10 @@ class DownloadEpisodeWorker @AssistedInject constructor(
         waitForWifi = args.waitForWifi,
         onCall = { call ->
             downloadCall = call
+            // onStopped() can run before the call exists and then has nothing to cancel.
+            if (isStopped) {
+                call.cancel()
+            }
         },
         onResponse = { response ->
             downloadError.httpStatusCode = response.code
@@ -121,6 +125,8 @@ class DownloadEpisodeWorker @AssistedInject constructor(
     )
 
     private var notificationJob: NotificationJob? = null
+
+    @Volatile
     private var downloadCall: Call? = null
 
     override fun doWork(): Result {

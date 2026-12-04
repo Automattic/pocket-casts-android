@@ -4,6 +4,7 @@ import androidx.annotation.WorkerThread
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
+import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import dagger.Lazy
 import java.io.File
 import java.io.IOException
@@ -16,8 +17,11 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.internal.http2.StreamResetException
 import okio.Source
 import okio.buffer
 import okio.sink
@@ -52,12 +56,22 @@ internal class EpisodeDownloader(
     private val onResponse: (Response) -> Unit = {},
     private val onComplete: (DownloadProgress?, fileSize: Long) -> Unit = { _, _ -> },
 ) {
+    private var lastCall: Call? = null
+
     @WorkerThread
     fun download(episode: BaseEpisode, downloadFile: File, tempFile: File): Result {
-        val result = try {
-            downloadOrThrow(episode, downloadFile, tempFile)
-        } catch (error: Throwable) {
-            Result.ExceptionFailure(error)
+        var result = downloadCatching(episode, downloadFile, tempFile, httpClient)
+
+        // Some hosts cancel an HTTP/2 stream once they have filled the receive window and the download
+        // is slower than they expect. A new HTTP/2 request is cancelled at the same byte, so the retries
+        // of the worker never get further. HTTP/1.1 has no stream window and these hosts serve the whole
+        // file over it.
+        if (result.isHttp2StreamReset() && lastCall?.isCanceled() != true) {
+            val http1Client = httpClient.get().http1OnlyOrNull()
+            if (http1Client != null) {
+                LogBuffer.i(LogBuffer.TAG_DOWNLOAD, "Download stream was reset over HTTP/2. Trying again over HTTP/1.1. Episode: ${episode.uuid}")
+                result = downloadCatching(episode, downloadFile, tempFile) { http1Client }
+            }
         }
 
         val progress = progressCache.progressFlow.value[episode.uuid]
@@ -72,7 +86,15 @@ internal class EpisodeDownloader(
         return result
     }
 
-    private fun downloadOrThrow(episode: BaseEpisode, downloadFile: File, tempFile: File): Result {
+    private fun downloadCatching(episode: BaseEpisode, downloadFile: File, tempFile: File, httpClient: Lazy<Call.Factory>): Result {
+        return try {
+            downloadOrThrow(episode, downloadFile, tempFile, httpClient)
+        } catch (error: Throwable) {
+            Result.ExceptionFailure(error)
+        }
+    }
+
+    private fun downloadOrThrow(episode: BaseEpisode, downloadFile: File, tempFile: File, httpClient: Lazy<Call.Factory>): Result {
         val downloadUrl = episode.downloadUrl?.toHttpUrlOrNull()
         if (downloadUrl == null) {
             return Result.InvalidDownloadUrl(episode.downloadUrl)
@@ -83,6 +105,7 @@ internal class EpisodeDownloader(
             .tag(EpisodeDownloadRequest::class.java, EpisodeDownloadRequest(waitForWifi))
             .build()
         val call = httpClient.get().newCall(request)
+        lastCall = call
         onCall(call)
 
         progressCache.updateProgress(episode.uuid, downloadedByteCount = 0L, contentLength = null)
@@ -175,6 +198,29 @@ private fun String?.isInvalidContentType(): Boolean {
     } else {
         false
     }
+}
+
+private fun EpisodeDownloader.Result.isHttp2StreamReset(): Boolean {
+    var throwable = (this as? EpisodeDownloader.Result.ExceptionFailure)?.throwable
+    while (throwable != null) {
+        if (throwable is StreamResetException) {
+            return true
+        }
+        throwable = throwable.cause
+    }
+    return false
+}
+
+/**
+ * The protocol is a setting of the client, so it can only be changed when the factory is an [OkHttpClient].
+ * The new client shares the connection pool and the dispatcher of the original one. Connections negotiated
+ * for HTTP/2 are not reused, because the pool only reuses a connection for the same list of protocols.
+ */
+private fun Call.Factory.http1OnlyOrNull(): Call.Factory? {
+    return (this as? OkHttpClient)
+        ?.newBuilder()
+        ?.protocols(listOf(Protocol.HTTP_1_1))
+        ?.build()
 }
 
 private val INVALID_CONTENT_TYPES = setOf(

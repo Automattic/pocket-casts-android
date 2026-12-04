@@ -8,6 +8,9 @@
         ([#6479](https://github.com/Automattic/pocket-casts-android/pull/6479))
     *   Open Playback 2026 from https://pocketcasts.com/playback links
         ([#6481](https://github.com/Automattic/pocket-casts-android/pull/6481))
+*   Bug Fixes
+    *   Fix episode downloads that failed part way through on some podcast hosts
+        ([#6482](https://github.com/Automattic/pocket-casts-android/pull/6482))
 
 8.26
 -----

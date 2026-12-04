@@ -77,6 +77,7 @@ dependencies {
     testImplementation(libs.mockito.core)
     testImplementation(libs.mockito.kotlin)
     testImplementation(libs.okHttp.mockwebserver)
+    testImplementation(libs.okHttp.tls)
     testImplementation(libs.robolectric)
     testImplementation(libs.turbine)
     testImplementation(libs.work.test)
