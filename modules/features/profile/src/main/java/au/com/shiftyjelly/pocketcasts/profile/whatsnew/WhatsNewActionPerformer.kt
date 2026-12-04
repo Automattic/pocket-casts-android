@@ -39,7 +39,7 @@ internal fun Fragment.performWhatsNewAction(event: WhatsNewActionEvent, url: Str
 
         WhatsNewActionEvent.OpenFiles -> host.openCloudFiles()
 
-        WhatsNewActionEvent.OpenPlayback -> host.showPlayback2026OrAccount(Playback2026.Source.Profile.name)
+        WhatsNewActionEvent.OpenPlayback -> host.showPlayback2026OrAccount(Playback2026.Source.WhatsNew.name)
     }
 }
 
