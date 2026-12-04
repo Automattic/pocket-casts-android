@@ -2001,7 +2001,7 @@ class MainActivity :
                     closePlayer()
                     openTab(VR.id.navigation_profile)
                     if (FeatureFlag.isEnabled(Feature.PLAYBACK_2026)) {
-                        showPlayback2026OrAccount(Playback2026.Source.Profile.name)
+                        showPlayback2026OrAccount(Playback2026.Source.DeepLink.name)
                     }
                 }
 
