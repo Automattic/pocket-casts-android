@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.PermissionChecker
 import androidx.fragment.app.viewModels
@@ -68,7 +70,7 @@ internal class EnableNotificationsPromptFragment : BaseDialogFragment() {
 
         val state = viewModel.stateFlow.collectAsStateWithLifecycle().value
 
-        DialogBox {
+        DialogBox(modifier = Modifier.nestedScroll(rememberNestedScrollInteropConnection())) {
             when (state) {
                 is EnableNotificationsPromptViewModel.UiState.NewOnboarding -> {
                     EnableNotificationsPromptScreenNewOnboarding(

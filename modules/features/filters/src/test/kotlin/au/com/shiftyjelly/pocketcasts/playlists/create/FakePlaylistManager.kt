@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 class FakePlaylistManager : PlaylistManager {
     val playlistPreviews = MutableStateFlow(emptyList<PlaylistPreview>())
@@ -109,8 +110,16 @@ class FakePlaylistManager : PlaylistManager {
         return manualPlaylist
     }
 
+    val playlistPreviewsForEpisode = MutableStateFlow(emptyList<PlaylistPreviewForEpisode>())
+
     override fun playlistPreviewsForEpisodeFlow(searchTerm: String?): Flow<List<PlaylistPreviewForEpisode>> {
-        return flowOf(emptyList())
+        return playlistPreviewsForEpisode.map { previews ->
+            if (searchTerm.isNullOrBlank()) {
+                previews
+            } else {
+                previews.filter { preview -> preview.title.contains(searchTerm, ignoreCase = true) }
+            }
+        }
     }
 
     override suspend fun getManualEpisodeSources(searchTerm: String?): List<ManualPlaylistEpisodeSource> {
