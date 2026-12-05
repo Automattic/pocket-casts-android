@@ -13,6 +13,7 @@ Language: ja_JP
     <string name="onboarding_upgrade_intro_offer_tag">時間限定オファー</string>
     <string name="onboarding_upgrade_intro_offer_price">%1$s (最初の1年)</string>
     <string name="onboarding_upgrade_intro_offer_badge">%1$d%% オフ</string>
+    <string name="episode_chat_tooltip_message">または、それについて尋ねます。</string>
     <string name="chat_jumping_to_time">%1$sに移動中…</string>
     <string name="chat_jumped_to_time">%1$sに移動しました</string>
     <string name="playback_2026_sheet_button">マイプレイバック2026を表示</string>

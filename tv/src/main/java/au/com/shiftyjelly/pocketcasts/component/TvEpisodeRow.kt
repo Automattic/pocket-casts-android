@@ -37,10 +37,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import au.com.shiftyjelly.pocketcasts.localization.helper.RelativeDateFormatter
 import au.com.shiftyjelly.pocketcasts.localization.helper.TimeHelper
+import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
-import au.com.shiftyjelly.pocketcasts.repositories.images.PocketCastsImageRequestFactory
-import au.com.shiftyjelly.pocketcasts.repositories.images.PocketCastsImageRequestFactory.PlaceholderType
-import au.com.shiftyjelly.pocketcasts.repositories.images.PodcastImage
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
@@ -52,7 +50,7 @@ val LocalUseEpisodeArtwork = staticCompositionLocalOf { false }
 
 @Composable
 fun TvEpisodeRow(
-    episode: PodcastEpisode,
+    episode: BaseEpisode,
     onClick: () -> Unit,
     dateFormatter: RelativeDateFormatter,
     modifier: Modifier = Modifier,
@@ -152,7 +150,7 @@ fun TvEpisodeRow(
 
 @Composable
 fun TvResumeCard(
-    episode: PodcastEpisode,
+    episode: BaseEpisode,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     dateFormatter: RelativeDateFormatter,
@@ -224,23 +222,13 @@ fun TvResumeCard(
 
 @Composable
 private fun EpisodeArtwork(
-    episode: PodcastEpisode,
+    episode: BaseEpisode,
     modifier: Modifier = Modifier,
     size: Dp = 62.dp,
     cornerRadius: Dp = 4.dp,
 ) {
-    val useEpisodeArtwork = LocalUseEpisodeArtwork.current
-    val context = LocalContext.current
-    val model = if (useEpisodeArtwork) {
-        remember(episode.uuid) {
-            PocketCastsImageRequestFactory(context, placeholderType = PlaceholderType.None)
-                .create(episode, useEpisodeArtwork = true)
-        }
-    } else {
-        PodcastImage.getMediumArtworkUrl(episode.podcastUuid)
-    }
     TvArtworkImage(
-        model = model,
+        model = rememberTvEpisodeArtworkModel(episode, useEpisodeArtwork = LocalUseEpisodeArtwork.current),
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(cornerRadius)),
@@ -269,12 +257,12 @@ private fun EpisodeProgressBar(
 }
 
 @Composable
-private fun PodcastEpisode.rememberPublishedDateText(dateFormatter: RelativeDateFormatter): String {
+private fun BaseEpisode.rememberPublishedDateText(dateFormatter: RelativeDateFormatter): String {
     return remember(publishedDate, dateFormatter) { dateFormatter.format(publishedDate) }
 }
 
 @Composable
-private fun PodcastEpisode.rememberPlaybackTimeText(): String {
+private fun BaseEpisode.rememberPlaybackTimeText(): String {
     val context = LocalContext.current
     return remember(playedUpToMs, durationMs, isInProgress) {
         if (isInProgress) {

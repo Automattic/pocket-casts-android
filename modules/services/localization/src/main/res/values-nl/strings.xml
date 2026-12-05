@@ -13,6 +13,7 @@ Language: nl
     <string name="onboarding_upgrade_intro_offer_tag">Tijdelijke aanbieding</string>
     <string name="onboarding_upgrade_intro_offer_price">%1$s het eerste jaar</string>
     <string name="onboarding_upgrade_intro_offer_badge">%1$d%% korting</string>
+    <string name="episode_chat_tooltip_message">Of vraag er iets over.</string>
     <string name="chat_jumping_to_time">Springen naar %1$s…</string>
     <string name="chat_jumped_to_time">Gesprongen naar %1$s</string>
     <string name="playback_2026_sheet_button">Mijn Playback 2026 bekijken</string>

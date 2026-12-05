@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
+import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodePlayingStatus
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
@@ -27,7 +28,7 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
 fun TvEpisodeActionsModal(
-    episode: PodcastEpisode,
+    episode: BaseEpisode,
     actionContext: TvEpisodeActionContext,
     onDismissRequest: () -> Unit,
     onShowEpisodeDetails: () -> Unit,
@@ -53,7 +54,7 @@ fun TvEpisodeActionsModal(
 
 @Composable
 private fun ColumnScope.TvEpisodeActionsModalContent(
-    episode: PodcastEpisode,
+    episode: BaseEpisode,
     actionContext: TvEpisodeActionContext,
     actions: TvEpisodeActions,
     onDismissRequest: () -> Unit,
@@ -130,7 +131,11 @@ private fun ColumnScope.TvEpisodeActionsModalContent(
         val markAsPlayed = perform(playedToast) { actions.markAsPlayed(episode, source) }
         val archiveEpisode = perform(archiveToast) { actions.archive(episode, source) }
 
-        val buttons = tvEpisodeActionTypes(actionContext, showGoToPodcast = onGoToPodcast != null).map { button ->
+        val buttons = tvEpisodeActionTypes(
+            actionContext = actionContext,
+            showGoToPodcast = onGoToPodcast != null,
+            isPodcastEpisode = episode is PodcastEpisode,
+        ).map { button ->
             when (button) {
                 TvEpisodeActionType.Play -> play to {
                     actions.play(episode, source)
@@ -199,7 +204,7 @@ private class TvEpisodeActionConfirmation(
 internal fun tvEpisodeActionRequiresConfirmation(
     actionContext: TvEpisodeActionContext,
     type: TvEpisodeActionType,
-    episode: PodcastEpisode,
+    episode: BaseEpisode,
 ): Boolean = actionContext == TvEpisodeActionContext.NowPlaying && when (type) {
     TvEpisodeActionType.TogglePlayed -> !episode.isFinished
     TvEpisodeActionType.ToggleArchived -> !episode.isArchived
@@ -220,16 +225,41 @@ internal enum class TvEpisodeActionType {
 internal fun tvEpisodeActionTypes(
     actionContext: TvEpisodeActionContext,
     showGoToPodcast: Boolean,
+    isPodcastEpisode: Boolean = true,
 ): List<TvEpisodeActionType> = buildList {
+    addTvEpisodeActionTypes(actionContext, showGoToPodcast)
+    if (!isPodcastEpisode) {
+        // Uploaded files have no podcast, show notes or archive state, whichever list they appear in.
+        removeAll { it in PodcastOnlyActionTypes }
+    }
+}
+
+private val PodcastOnlyActionTypes = setOf(
+    TvEpisodeActionType.Details,
+    TvEpisodeActionType.GoToPodcast,
+    TvEpisodeActionType.ToggleArchived,
+)
+
+private fun MutableList<TvEpisodeActionType>.addTvEpisodeActionTypes(
+    actionContext: TvEpisodeActionContext,
+    showGoToPodcast: Boolean,
+) {
     if (actionContext == TvEpisodeActionContext.NowPlaying) {
         add(TvEpisodeActionType.TogglePlayed)
         add(TvEpisodeActionType.ToggleArchived)
         if (showGoToPodcast) {
             add(TvEpisodeActionType.GoToPodcast)
         }
-        return@buildList
+        return
     }
     add(TvEpisodeActionType.Play)
+    if (actionContext == TvEpisodeActionContext.Files) {
+        // Uploaded files have no podcast, show notes or archive state.
+        add(TvEpisodeActionType.PlayNext)
+        add(TvEpisodeActionType.PlayLast)
+        add(TvEpisodeActionType.TogglePlayed)
+        return
+    }
     add(TvEpisodeActionType.Details)
     if (showGoToPodcast) {
         add(TvEpisodeActionType.GoToPodcast)
@@ -313,14 +343,14 @@ private fun TvEpisodeActionsModalPreviewContent(
 }
 
 private object NoOpTvEpisodeActions : TvEpisodeActions {
-    override fun play(episode: PodcastEpisode, source: SourceView) = Unit
-    override fun playNext(episode: PodcastEpisode, source: SourceView) = Unit
-    override fun playLast(episode: PodcastEpisode, source: SourceView) = Unit
-    override fun markAsPlayed(episode: PodcastEpisode, source: SourceView) = Unit
-    override fun markAsUnplayed(episode: PodcastEpisode, source: SourceView) = Unit
-    override fun archive(episode: PodcastEpisode, source: SourceView) = Unit
-    override fun unarchive(episode: PodcastEpisode, source: SourceView) = Unit
-    override fun removeFromUpNext(episode: PodcastEpisode, source: SourceView) = Unit
+    override fun play(episode: BaseEpisode, source: SourceView) = Unit
+    override fun playNext(episode: BaseEpisode, source: SourceView) = Unit
+    override fun playLast(episode: BaseEpisode, source: SourceView) = Unit
+    override fun markAsPlayed(episode: BaseEpisode, source: SourceView) = Unit
+    override fun markAsUnplayed(episode: BaseEpisode, source: SourceView) = Unit
+    override fun archive(episode: BaseEpisode, source: SourceView) = Unit
+    override fun unarchive(episode: BaseEpisode, source: SourceView) = Unit
+    override fun removeFromUpNext(episode: BaseEpisode, source: SourceView) = Unit
     override fun trackActionsShown(source: EpisodeViewSourceType) = Unit
 }
 

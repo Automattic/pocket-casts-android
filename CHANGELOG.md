@@ -1,5 +1,8 @@
 8.27
 -----
+*   New Features
+    *   Add a Files screen to the TV app, and show uploaded files in Up Next and on the Home screen
+        ([#6478](https://github.com/Automattic/pocket-casts-android/pull/6478))
 *   Updates
     *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
         ([#6465](https://github.com/Automattic/pocket-casts-android/pull/6465))
@@ -10,6 +13,8 @@
         ([#6481](https://github.com/Automattic/pocket-casts-android/pull/6481))
     *   Fix Up Next being replaced by a single episode when playing on a device that had not loaded Up Next yet
         ([#6483](https://github.com/Automattic/pocket-casts-android/pull/6483))
+    *   Fix Add to playlist checkboxes flipping back after searching while Done still saved the change
+        ([#6484](https://github.com/Automattic/pocket-casts-android/pull/6484))
 
 8.26
 -----
