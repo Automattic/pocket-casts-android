@@ -31,6 +31,7 @@ internal class LegacyAutomotiveStrategy(
         settings: Settings,
         context: Context,
         buildCustomActionButton: (MediaNotificationControls, BaseEpisode?) -> CommandButton?,
+        bookmarkButton: CommandButton?,
     ): AutomotiveSessionStrategy.ButtonLayout {
         val buttons = mutableListOf<CommandButton>()
         val currentEpisode = playbackManager.getCurrentEpisode()
@@ -54,8 +55,8 @@ internal class LegacyAutomotiveStrategy(
         }
 
         val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-        settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
-            buildCustomActionButton(mediaControl, currentEpisode)?.let(buttons::add)
+        buttons += buildActionsWithBookmark(settings.mediaControlItems.value.take(visibleCount), bookmarkButton) { mediaControl ->
+            buildCustomActionButton(mediaControl, currentEpisode)
         }
 
         // Legacy strategy puts everything in one flat list (no primary/overflow split)

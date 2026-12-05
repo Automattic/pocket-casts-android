@@ -414,6 +414,15 @@ enum class Feature(
         hasDevToggle = true,
         addedOn = LocalDate.parse("2026-11-11"),
     ),
+    CAR_BOOKMARKS(
+        key = "car_bookmarks",
+        title = "Add Bookmark button in Android Auto and Automotive",
+        defaultValue = BuildConfig.DEBUG,
+        tier = FeatureTier.Free,
+        hasFirebaseRemoteFlag = true,
+        hasDevToggle = true,
+        addedOn = LocalDate.parse("2026-12-04"),
+    ),
 
     // Playback 2026, the yearly listening recap. Also the remote kill switch: turning it off hides every entry point.
     PLAYBACK_2026(

@@ -76,8 +76,37 @@ class BookmarkHelper(
         }
     }
 
-    private fun shouldAllowAddBookmark() = settings.cachedSubscription.value != null
+    /**
+     * Adds a bookmark at the current position from an Android Auto or Automotive button.
+     * Never opens the app or plays the confirmation tone. Returns true when a bookmark exists after the call.
+     */
+    suspend fun addBookmarkFromCar(
+        context: Context,
+        source: SourceView,
+    ): Boolean {
+        if (!shouldAllowAddBookmark()) return false
+        val episode = playbackManager.getCurrentEpisode() ?: return false
+        val timeInSecs = playbackManager.getCurrentTimeMs(episode) / 1000
+
+        val existing = bookmarkManager.findByEpisodeTime(episode = episode, timeSecs = timeInSecs)
+        val bookmark = existing ?: bookmarkManager.add(
+            episode = episode,
+            timeSecs = timeInSecs,
+            title = context.getString(LR.string.bookmark),
+            creationSource = carBookmarkSourceType(),
+        )
+        if (existing == null && FeatureFlag.isEnabled(Feature.SMART_BOOKMARKS)) {
+            bookmarkManager.enrichBookmark(bookmark, source.analyticsValue)
+        }
+        buildAndShowNotification(context, bookmark.uuid)
+        return true
+    }
+
+    fun shouldAllowAddBookmark() = settings.cachedSubscription.value != null
 }
+
+// TODO: Use an Android Auto / Automotive value once the Event Horizon bookmark source schema has one.
+internal fun carBookmarkSourceType() = BookmarkSourceType.Unknown
 
 private fun buildAndShowNotification(
     context: Context,

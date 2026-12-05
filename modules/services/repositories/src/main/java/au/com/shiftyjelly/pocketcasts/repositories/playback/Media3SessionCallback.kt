@@ -65,6 +65,7 @@ internal class Media3SessionCallback(
     private val isAutomotive: Boolean = false,
     private val source: SourceView = SourceView.MEDIA_BUTTON_BROADCAST_ACTION,
     internal val commandMutex: Mutex = Mutex(),
+    private val onAddCarBookmark: () -> Unit = {},
 ) : MediaSession.Callback {
 
     private val scope: CoroutineScope get() = scopeProvider()
@@ -110,6 +111,7 @@ internal class Media3SessionCallback(
             .add(SessionCommand(APP_ACTION_CHANGE_SPEED, Bundle.EMPTY))
             .add(SessionCommand(APP_ACTION_ARCHIVE, Bundle.EMPTY))
             .add(SessionCommand(APP_ACTION_PLAY_NEXT, Bundle.EMPTY))
+            .add(SessionCommand(APP_ACTION_ADD_BOOKMARK, Bundle.EMPTY))
             .add(SessionCommand(SessionCommand.COMMAND_CODE_SESSION_SET_RATING))
             .build()
 
@@ -144,6 +146,11 @@ internal class Media3SessionCallback(
             APP_ACTION_ARCHIVE -> launchCommandFuture("Archive") { actions.archiveSuspend() }
 
             APP_ACTION_PLAY_NEXT -> launchCommandFuture("Play next") { playbackManager.playNextInQueue() }
+
+            APP_ACTION_ADD_BOOKMARK -> {
+                onAddCarBookmark()
+                Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
 
             else -> Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
         }

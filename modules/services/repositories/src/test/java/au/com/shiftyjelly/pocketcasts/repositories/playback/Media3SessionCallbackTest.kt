@@ -88,6 +88,7 @@ class Media3SessionCallbackTest {
         assertTrue(sessionCommands.contains(SessionCommand(APP_ACTION_CHANGE_SPEED, Bundle.EMPTY)))
         assertTrue(sessionCommands.contains(SessionCommand(APP_ACTION_ARCHIVE, Bundle.EMPTY)))
         assertTrue(sessionCommands.contains(SessionCommand(APP_ACTION_PLAY_NEXT, Bundle.EMPTY)))
+        assertTrue(sessionCommands.contains(SessionCommand(APP_ACTION_ADD_BOOKMARK, Bundle.EMPTY)))
     }
 
     @Test
@@ -170,6 +171,22 @@ class Media3SessionCallbackTest {
         testScope.advanceUntilIdle()
 
         verify(actions).archiveSuspend()
+    }
+
+    @Test
+    fun `onCustomCommand routes add bookmark`() {
+        var bookmarkRequests = 0
+        callback = createCallback(onAddCarBookmark = { bookmarkRequests++ })
+
+        val result = callback.onCustomCommand(
+            mockSession,
+            mockController,
+            SessionCommand(APP_ACTION_ADD_BOOKMARK, Bundle.EMPTY),
+            Bundle.EMPTY,
+        )
+
+        assertEquals(1, bookmarkRequests)
+        assertEquals(SessionResult.RESULT_SUCCESS, result.get().resultCode)
     }
 
     @Test
@@ -769,7 +786,10 @@ class Media3SessionCallbackTest {
 
     // --- Helpers ---
 
-    private fun createCallback(isAutomotive: Boolean = false) = Media3SessionCallback(
+    private fun createCallback(
+        isAutomotive: Boolean = false,
+        onAddCarBookmark: () -> Unit = {},
+    ) = Media3SessionCallback(
         playbackManager = playbackManager,
         episodeManager = episodeManager,
         podcastManager = podcastManager,
@@ -779,6 +799,7 @@ class Media3SessionCallbackTest {
         scopeProvider = { testScope },
         contextProvider = { RuntimeEnvironment.getApplication() },
         isAutomotive = isAutomotive,
+        onAddCarBookmark = onAddCarBookmark,
     )
 
     private fun sendMediaButtonEvent(keyCode: Int) {

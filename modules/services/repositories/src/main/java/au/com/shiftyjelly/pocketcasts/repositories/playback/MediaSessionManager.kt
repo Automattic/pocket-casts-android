@@ -69,6 +69,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -78,6 +79,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -223,6 +225,13 @@ class MediaSessionManager(
     private var lastCustomLayout: List<CommandButton> = emptyList()
 
     @Volatile
+    private var isCarConnected = isAutomotive
+
+    @Volatile
+    private var isCarBookmarkConfirmed = false
+    private var carBookmarkConfirmationJob: Job? = null
+
+    @Volatile
     private var media3Service: MediaLibraryService? = null
 
     @Volatile
@@ -295,6 +304,8 @@ class MediaSessionManager(
                 }
             }
         }
+
+        observeCarBookmarkVisibility()
 
         if (needsMedia3Session) {
             observeForMedia3Updates()
@@ -401,6 +412,7 @@ class MediaSessionManager(
             isTv = isTv,
             isAutomotive = isAutomotive,
             commandMutex = commandMutex,
+            onAddCarBookmark = ::addCarBookmark,
         )
         media3LibraryCallback = Media3LibrarySessionCallback(
             sessionCallback = media3Callback!!,
@@ -810,6 +822,7 @@ class MediaSessionManager(
                             updateMedia3CustomLayout()
                         } else {
                             player.clearMetadata()
+                            updateMedia3CustomLayout()
                         }
                         return@subscribeBy
                     }
@@ -892,7 +905,13 @@ class MediaSessionManager(
         val currentEpisode = playbackManager.getCurrentEpisode()
 
         if (isAutomotive) {
-            val layout = automotiveStrategy!!.buildLayout(playbackManager, settings, context, ::buildCustomActionButton)
+            val layout = automotiveStrategy!!.buildLayout(
+                playbackManager,
+                settings,
+                context,
+                ::buildCustomActionButton,
+                buildCarBookmarkButton(currentEpisode),
+            )
             val allButtons = layout.primaryButtons + layout.overflowButtons
             if (allButtons != lastCustomLayout) {
                 lastCustomLayout = allButtons
@@ -919,13 +938,78 @@ class MediaSessionManager(
             }
 
             val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-            settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
-                buildCustomActionButton(mediaControl, currentEpisode)?.let(buttons::add)
+            val controls = settings.mediaControlItems.value.take(visibleCount)
+            buttons += buildActionsWithBookmark(controls, buildCarBookmarkButton(currentEpisode)) { mediaControl ->
+                buildCustomActionButton(mediaControl, currentEpisode)
             }
         }
 
         session.setCustomLayout(buttons)
         session.setMediaButtonPreferences(buttons)
+    }
+
+    private fun isCarBookmarkVisible(currentEpisode: BaseEpisode?) = shouldShowCarBookmarkAction(
+        isFeatureEnabled = FeatureFlag.isEnabled(Feature.CAR_BOOKMARKS),
+        isCarConnected = isCarConnected,
+        canAddBookmark = bookmarkHelper.shouldAllowAddBookmark(),
+        hasEpisode = currentEpisode != null,
+        customActionsVisible = settings.customMediaActionsVisibility.value,
+    )
+
+    private fun carBookmarkIcon() = if (isCarBookmarkConfirmed) IR.drawable.ic_bookmark_fill else IR.drawable.ic_bookmark
+
+    private fun buildCarBookmarkButton(currentEpisode: BaseEpisode?): CommandButton? {
+        if (!isCarBookmarkVisible(currentEpisode)) return null
+        return CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+            .setSessionCommand(SessionCommand(APP_ACTION_ADD_BOOKMARK, Bundle.EMPTY))
+            .setDisplayName(context.getString(LR.string.add_bookmark))
+            .setCustomIconResId(carBookmarkIcon())
+            .build()
+    }
+
+    private fun observeCarBookmarkVisibility() {
+        val carConnected = if (isAutomotive) flowOf(true) else Util.isAndroidAutoConnectedFlow(context)
+        combine(
+            carConnected,
+            settings.cachedSubscription.flow,
+            FeatureFlag.isEnabledFlow(Feature.CAR_BOOKMARKS),
+        ) { connected, subscription, enabled -> Triple(connected, subscription != null, enabled) }
+            .distinctUntilChanged()
+            .onEach { (connected, _, _) ->
+                isCarConnected = connected
+                refreshCustomActions()
+            }
+            .catch { Timber.e(it) }
+            // Outlives the session scope, which release() cancels on service restarts.
+            .launchIn(applicationScope)
+    }
+
+    private fun addCarBookmark() {
+        val source = if (isAutomotive) SourceView.AUTOMOTIVE else SourceView.ANDROID_AUTO
+        scope.launch {
+            // Serialised so a double tap finds the first bookmark instead of adding a duplicate.
+            val added = commandMutex.withLock { bookmarkHelper.addBookmarkFromCar(context, source) }
+            if (!added) return@launch
+            // Show the filled icon briefly as confirmation.
+            carBookmarkConfirmationJob?.cancel()
+            carBookmarkConfirmationJob = launch {
+                isCarBookmarkConfirmed = true
+                refreshCustomActions()
+                delay(CAR_BOOKMARK_CONFIRMATION_MS)
+                isCarBookmarkConfirmed = false
+                refreshCustomActions()
+            }
+        }
+    }
+
+    private suspend fun refreshCustomActions() = withContext(Dispatchers.Main) {
+        // Skip while the session is released.
+        if (scope.coroutineContext[Job]?.isActive != true) return@withContext
+        if (needsMedia3Session) {
+            updateMedia3CustomLayout()
+        } else {
+            updatePlaybackState(getPlaybackStateCompat(playbackManager.playbackStateRelay.blockingFirst(), currentEpisode = playbackManager.getCurrentEpisode()))
+        }
     }
 
     private fun buildCustomActionButton(mediaControl: MediaNotificationControls, currentEpisode: BaseEpisode?): CommandButton? {
@@ -1030,6 +1114,8 @@ class MediaSessionManager(
     fun release() {
         disposables.clear()
         scope.cancel()
+        carBookmarkConfirmationJob = null
+        isCarBookmarkConfirmed = false
         if (needsMedia3Session) {
             lastCustomLayout = emptyList()
             media3Session?.release()
@@ -1315,42 +1401,54 @@ class MediaSessionManager(
         }
 
         val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-        settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
+        val bookmarkAction = if (isCarBookmarkVisible(currentEpisode)) {
+            buildCustomAction(APP_ACTION_ADD_BOOKMARK, context.getString(LR.string.add_bookmark), carBookmarkIcon())
+        } else {
+            null
+        }
+        val customActions = buildActionsWithBookmark(settings.mediaControlItems.value.take(visibleCount), bookmarkAction) { mediaControl ->
             when (mediaControl) {
-                MediaNotificationControls.Archive -> addCustomAction(stateBuilder, APP_ACTION_ARCHIVE, "Archive", IR.drawable.ic_archive)
+                MediaNotificationControls.Archive -> buildCustomAction(APP_ACTION_ARCHIVE, "Archive", IR.drawable.ic_archive)
 
-                MediaNotificationControls.MarkAsPlayed -> addCustomAction(stateBuilder, APP_ACTION_MARK_AS_PLAYED, "Mark as played", IR.drawable.auto_markasplayed)
+                MediaNotificationControls.MarkAsPlayed -> buildCustomAction(APP_ACTION_MARK_AS_PLAYED, "Mark as played", IR.drawable.auto_markasplayed)
 
-                MediaNotificationControls.PlayNext -> addCustomAction(stateBuilder, APP_ACTION_PLAY_NEXT, "Play next", com.google.android.gms.cast.framework.R.drawable.cast_ic_mini_controller_skip_next)
+                MediaNotificationControls.PlayNext -> buildCustomAction(APP_ACTION_PLAY_NEXT, "Play next", com.google.android.gms.cast.framework.R.drawable.cast_ic_mini_controller_skip_next)
 
                 MediaNotificationControls.PlaybackSpeed -> {
                     if (playbackManager.isAudioEffectsAvailable()) {
-                        stateBuilder.addCustomAction(APP_ACTION_CHANGE_SPEED, "Change speed", speedToDrawable(playbackState.playbackSpeed))
+                        PlaybackStateCompat.CustomAction.Builder(APP_ACTION_CHANGE_SPEED, "Change speed", speedToDrawable(playbackState.playbackSpeed)).build()
+                    } else {
+                        null
                     }
                 }
 
                 MediaNotificationControls.Star -> {
                     if (currentEpisode is PodcastEpisode) {
                         if (currentEpisode.isStarred) {
-                            addCustomAction(stateBuilder, APP_ACTION_UNSTAR, "Unstar", IR.drawable.auto_starred)
+                            buildCustomAction(APP_ACTION_UNSTAR, "Unstar", IR.drawable.auto_starred)
                         } else {
-                            addCustomAction(stateBuilder, APP_ACTION_STAR, "Star", IR.drawable.auto_star)
+                            buildCustomAction(APP_ACTION_STAR, "Star", IR.drawable.auto_star)
                         }
+                    } else {
+                        null
                     }
                 }
             }
         }
+        customActions.forEach(stateBuilder::addCustomAction)
     }
 
     private fun addCustomAction(stateBuilder: PlaybackStateCompat.Builder, action: String, name: CharSequence, @DrawableRes icon: Int) {
+        stateBuilder.addCustomAction(buildCustomAction(action, name, icon))
+    }
+
+    private fun buildCustomAction(action: String, name: CharSequence, @DrawableRes icon: Int): PlaybackStateCompat.CustomAction {
         val addToWearExtras = Bundle().apply {
             putBoolean("android.support.wearable.media.extra.CUSTOM_ACTION_SHOW_ON_WEAR", true)
         }
-
-        val skipBackBuilder = PlaybackStateCompat.CustomAction.Builder(action, name, icon).apply {
+        return PlaybackStateCompat.CustomAction.Builder(action, name, icon).apply {
             setExtras(addToWearExtras)
-        }
-        stateBuilder.addCustomAction(skipBackBuilder.build())
+        }.build()
     }
 
     internal inner class MediaSessionCallback(
@@ -1587,6 +1685,8 @@ class MediaSessionManager(
                 APP_ACTION_PLAY_NEXT -> enqueueCommand("custom action: play next") {
                     playbackManager.playNextInQueue()
                 }
+
+                APP_ACTION_ADD_BOOKMARK -> addCarBookmark()
             }
         }
 

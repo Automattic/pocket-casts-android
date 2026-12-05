@@ -21,6 +21,7 @@ internal class Media3AutomotiveStrategy(
         settings: Settings,
         context: Context,
         buildCustomActionButton: (MediaNotificationControls, BaseEpisode?) -> CommandButton?,
+        bookmarkButton: CommandButton?,
     ): AutomotiveSessionStrategy.ButtonLayout {
         val currentEpisode = playbackManager.getCurrentEpisode()
 
@@ -48,8 +49,8 @@ internal class Media3AutomotiveStrategy(
         }
 
         val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-        settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
-            buildCustomActionButton(mediaControl, currentEpisode)?.let(buttons::add)
+        buttons += buildActionsWithBookmark(settings.mediaControlItems.value.take(visibleCount), bookmarkButton) { mediaControl ->
+            buildCustomActionButton(mediaControl, currentEpisode)
         }
 
         return AutomotiveSessionStrategy.ButtonLayout(primaryButtons = buttons, overflowButtons = emptyList())
