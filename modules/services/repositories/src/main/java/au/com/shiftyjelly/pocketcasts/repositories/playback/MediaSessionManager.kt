@@ -822,6 +822,7 @@ class MediaSessionManager(
                             updateMedia3CustomLayout()
                         } else {
                             player.clearMetadata()
+                            updateMedia3CustomLayout()
                         }
                         return@subscribeBy
                     }
@@ -979,13 +980,16 @@ class MediaSessionManager(
                 refreshCustomActions()
             }
             .catch { Timber.e(it) }
-            .launchIn(scope)
+            // Outlives the session scope, which release() cancels on service restarts.
+            .launchIn(applicationScope)
     }
 
     private fun addCarBookmark() {
         val source = if (isAutomotive) SourceView.AUTOMOTIVE else SourceView.ANDROID_AUTO
         scope.launch {
-            if (!bookmarkHelper.addBookmarkFromCar(context, source)) return@launch
+            // Serialised so a double tap finds the first bookmark instead of adding a duplicate.
+            val added = commandMutex.withLock { bookmarkHelper.addBookmarkFromCar(context, source) }
+            if (!added) return@launch
             // Show the filled icon briefly as confirmation.
             carBookmarkConfirmationJob?.cancel()
             carBookmarkConfirmationJob = launch {
@@ -999,6 +1003,8 @@ class MediaSessionManager(
     }
 
     private suspend fun refreshCustomActions() = withContext(Dispatchers.Main) {
+        // Skip while the session is released.
+        if (scope.coroutineContext[Job]?.isActive != true) return@withContext
         if (needsMedia3Session) {
             updateMedia3CustomLayout()
         } else {
@@ -1108,6 +1114,8 @@ class MediaSessionManager(
     fun release() {
         disposables.clear()
         scope.cancel()
+        carBookmarkConfirmationJob = null
+        isCarBookmarkConfirmed = false
         if (needsMedia3Session) {
             lastCustomLayout = emptyList()
             media3Session?.release()
