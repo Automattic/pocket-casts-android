@@ -3,6 +3,8 @@
 *   New Features
     *   Add a Files screen to the TV app, and show uploaded files in Up Next and on the Home screen
         ([#6478](https://github.com/Automattic/pocket-casts-android/pull/6478))
+    *   Add a sort button to the Podcasts tab and folders in the TV app
+        ([#6493](https://github.com/Automattic/pocket-casts-android/pull/6493))
 *   Updates
     *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
         ([#6465](https://github.com/Automattic/pocket-casts-android/pull/6465))
