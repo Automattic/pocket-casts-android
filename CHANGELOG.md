@@ -15,6 +15,8 @@
         ([#6483](https://github.com/Automattic/pocket-casts-android/pull/6483))
     *   Fix Add to playlist checkboxes flipping back after searching while Done still saved the change
         ([#6484](https://github.com/Automattic/pocket-casts-android/pull/6484))
+    *   Fix Auto Restart Sleep Timer not restarting the timer when playback resumes within 5 minutes, including after adding time
+        ([#6406](https://github.com/Automattic/pocket-casts-android/pull/6406))
 
 8.26
 -----
