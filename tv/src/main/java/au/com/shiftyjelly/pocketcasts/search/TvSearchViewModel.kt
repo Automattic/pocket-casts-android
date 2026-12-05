@@ -29,6 +29,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryMa
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverCategory
 import com.automattic.eventhorizon.EventHorizon
+import com.automattic.eventhorizon.FolderSortByChangedEvent
 import com.automattic.eventhorizon.SearchEmptyResultsEvent
 import com.automattic.eventhorizon.SearchFailedEvent
 import com.automattic.eventhorizon.SearchFilterTappedEvent
@@ -243,6 +244,11 @@ class TvSearchViewModel @Inject constructor(
 
     suspend fun folderPodcasts(folderUuid: String): List<Podcast> {
         return folderManager.findFolderPodcastsSorted(folderUuid)
+    }
+
+    suspend fun changeFolderSortType(folderUuid: String, sortType: PodcastsSortType) {
+        eventHorizon.track(FolderSortByChangedEvent(sortOrder = sortType.analyticsValue))
+        folderManager.updateSortType(folderUuid = folderUuid, podcastsSortType = sortType)
     }
 
     fun selectSuggestion(term: String) {

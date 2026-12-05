@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -101,6 +102,7 @@ import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
 import java.util.Date
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -113,11 +115,15 @@ private const val EPISODE_GRID_COLUMNS = 2
 private val ResultsTopPadding = 20.dp
 private val TopResultsRowTopPadding = 2.dp
 
-private data class SearchOpenedFolder(val uuid: String, val name: String)
+private data class SearchOpenedFolder(val uuid: String, val name: String, val sortType: PodcastsSortType)
 
 private val SearchOpenedFolderSaver = listSaver<SearchOpenedFolder?, String>(
-    save = { folder -> folder?.let { listOf(it.uuid, it.name) } ?: emptyList() },
-    restore = { saved -> saved.takeIf { it.size == 2 }?.let { (uuid, name) -> SearchOpenedFolder(uuid, name) } },
+    save = { folder -> folder?.let { listOf(it.uuid, it.name, it.sortType.name) } ?: emptyList() },
+    restore = { saved ->
+        saved.takeIf { it.size == 3 }?.let { (uuid, name, sortType) ->
+            PodcastsSortType.entries.firstOrNull { it.name == sortType }?.let { SearchOpenedFolder(uuid, name, it) }
+        }
+    },
 )
 
 @Composable
@@ -138,6 +144,7 @@ fun TvSearchScreen(
     var openedPodcastUuid by rememberSaveable { mutableStateOf<String?>(null) }
     var openedCategory by rememberSaveable(stateSaver = TvOpenedCategorySaver) { mutableStateOf<TvOpenedCategory?>(null) }
     var openedFolder by rememberSaveable(stateSaver = SearchOpenedFolderSaver) { mutableStateOf<SearchOpenedFolder?>(null) }
+    val coroutineScope = rememberCoroutineScope()
     var detailsEpisode by remember { mutableStateOf<PodcastEpisode?>(null) }
     var restoreFocusTrigger by remember { mutableIntStateOf(0) }
     var categoryRestoreTrigger by remember { mutableIntStateOf(0) }
@@ -169,7 +176,7 @@ fun TvSearchScreen(
             discoverRows = discoverRows,
             onQueryChange = viewModel::onQueryChange,
             onFilterSelect = viewModel::onFilterSelected,
-            onOpenFolder = { openedFolder = SearchOpenedFolder(it.folder.uuid, it.folder.name) },
+            onOpenFolder = { openedFolder = SearchOpenedFolder(it.folder.uuid, it.folder.name, it.folder.podcastsSortType) },
             onPodcastResultClick = { podcast ->
                 viewModel.trackPodcastResultTapped(podcast)
                 openedPodcastUuid = podcast.uuid
@@ -218,6 +225,15 @@ fun TvSearchScreen(
             TvFolderDetailScreen(
                 folderUuid = openFolder.uuid,
                 folderName = openFolder.name,
+                sortType = openFolder.sortType,
+                onChangeSortType = { sortType ->
+                    coroutineScope.launch {
+                        viewModel.changeFolderSortType(openFolder.uuid, sortType)
+                        if (openedFolder?.uuid == openFolder.uuid) {
+                            openedFolder = openFolder.copy(sortType = sortType)
+                        }
+                    }
+                },
                 getFolderPodcasts = viewModel::folderPodcasts,
                 onOpenPodcast = { openedPodcastUuid = it },
                 onClose = { openedFolder = null },

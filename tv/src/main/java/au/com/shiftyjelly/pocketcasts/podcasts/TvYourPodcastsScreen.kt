@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,6 +44,7 @@ import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.TvTopBarHeight
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import java.util.Date
+import kotlinx.coroutines.launch
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
@@ -57,6 +59,7 @@ fun TvYourPodcastsScreen(
     var gridRestoreTrigger by remember { mutableIntStateOf(0) }
     var folderRestoreTrigger by remember { mutableIntStateOf(0) }
     var podcastsListShownTracked by rememberSaveable { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(uiState) {
         if (!podcastsListShownTracked) {
@@ -93,6 +96,7 @@ fun TvYourPodcastsScreen(
                 viewModel.trackPodcastTapped()
                 openedPodcastUuid = it
             },
+            onChangeSortType = viewModel::changeSortType,
             modifier = Modifier
                 .fillMaxSize()
                 .tvFocusInactiveWhen(folder != null || podcastUuid != null),
@@ -107,6 +111,15 @@ fun TvYourPodcastsScreen(
             TvFolderDetailScreen(
                 folderUuid = openFolder.uuid,
                 folderName = openFolder.name,
+                sortType = openFolder.sortType,
+                onChangeSortType = { sortType ->
+                    coroutineScope.launch {
+                        viewModel.changeFolderSortType(openFolder.uuid, sortType)
+                        if (openedFolder?.uuid == openFolder.uuid) {
+                            openedFolder = openFolder.copy(sortType = sortType)
+                        }
+                    }
+                },
                 getFolderPodcasts = viewModel::folderPodcasts,
                 onOpenPodcast = { openedPodcastUuid = it },
                 onFolderImpression = { podcastCount -> viewModel.trackFolderShown(podcastCount, openFolder.sortType) },
@@ -145,6 +158,7 @@ private fun TvYourPodcastsContent(
     onNavigateToHome: () -> Unit,
     onOpenFolder: (Folder) -> Unit,
     onOpenPodcast: (String) -> Unit,
+    onChangeSortType: (PodcastsSortType) -> Unit,
     modifier: Modifier = Modifier,
     restoreFocusTrigger: Int = 0,
 ) {
@@ -181,8 +195,10 @@ private fun TvYourPodcastsContent(
 
             is TvYourPodcastsUiState.Loaded -> TvYourPodcastsGrid(
                 items = state.items,
+                sortType = state.sortType,
                 onOpenFolder = onOpenFolder,
                 onOpenPodcast = onOpenPodcast,
+                onChangeSortType = onChangeSortType,
                 modifier = Modifier.fillMaxSize(),
                 restoreFocusTrigger = restoreFocusTrigger,
             )
@@ -193,8 +209,10 @@ private fun TvYourPodcastsContent(
 @Composable
 private fun TvYourPodcastsGrid(
     items: List<FolderItem>,
+    sortType: PodcastsSortType,
     onOpenFolder: (Folder) -> Unit,
     onOpenPodcast: (String) -> Unit,
+    onChangeSortType: (PodcastsSortType) -> Unit,
     modifier: Modifier = Modifier,
     restoreFocusTrigger: Int = 0,
 ) {
@@ -204,6 +222,13 @@ private fun TvYourPodcastsGrid(
         modifier = modifier,
         restoreFocusTrigger = restoreFocusTrigger,
         scrollsTopBar = true,
+        titleAction = { onMoveDown ->
+            TvPodcastsSortButton(
+                selected = sortType,
+                onSelect = onChangeSortType,
+                onMoveDown = onMoveDown,
+            )
+        },
     ) { index, itemModifier ->
         when (val item = items[index]) {
             is FolderItem.Podcast -> TvPodcastTile(
@@ -253,10 +278,12 @@ private fun TvYourPodcastsGridPreview() {
                             add(FolderItem.Podcast(Podcast(uuid = "podcast-$index", title = "Podcast $index")))
                         }
                     },
+                    sortType = PodcastsSortType.NAME_A_TO_Z,
                 ),
                 onNavigateToHome = {},
                 onOpenFolder = {},
                 onOpenPodcast = {},
+                onChangeSortType = {},
             )
         }
     }
@@ -272,6 +299,7 @@ private fun TvYourPodcastsEmptyPreview() {
                 onNavigateToHome = {},
                 onOpenFolder = {},
                 onOpenPodcast = {},
+                onChangeSortType = {},
             )
         }
     }
