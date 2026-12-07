@@ -207,14 +207,29 @@ tasks.withType(SpotlessTask::class.java).configureEach {
 
 val javaTarget = JvmTarget.fromTarget(libs.versions.java.get())
 
+// Parses the numeric part of a Kotlin version such as "2.5.0" or "2.6.0-Beta1".
+fun String.toKotlinVersion(): KotlinVersion {
+    val parts = substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
+    return KotlinVersion(parts[0], parts[1], parts[2])
+}
+
 subprojects {
     apply(plugin = rootProject.libs.plugins.dependency.analysis.get().pluginId)
 
     // Dagger bundles a kotlin-metadata-jvm that can't read metadata newer than its own Kotlin version, which fails
-    // Hilt's annotation processing. Keep it in step with the project's Kotlin version until Dagger can read the
-    // project's metadata on its own: https://github.com/google/dagger/issues/5415
+    // Hilt's annotation processing: https://github.com/google/dagger/issues/5415. Raise any older request to the
+    // project's Kotlin version, and leave newer ones alone so a future Dagger release is never downgraded.
+    val kotlinVersion = rootProject.libs.versions.kotlin.asProvider().get()
     configurations.configureEach {
-        resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:${rootProject.libs.versions.kotlin.asProvider().get()}")
+        resolutionStrategy.eachDependency {
+            if (requested.group == "org.jetbrains.kotlin" && requested.name == "kotlin-metadata-jvm") {
+                val requestedVersion = requested.version
+                if (requestedVersion == null || requestedVersion.toKotlinVersion() < kotlinVersion.toKotlinVersion()) {
+                    useVersion(kotlinVersion)
+                    because("Older kotlin-metadata-jvm versions can't read the project's Kotlin metadata")
+                }
+            }
+        }
     }
 
     plugins.withType<KotlinBasePlugin>().configureEach {
