@@ -10,9 +10,7 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings.MediaNotificationCont
 /**
  * Strategy interface for automotive-specific custom action layout.
  *
- * Returns two lists:
- * - **primaryButtons**: shown in the main transport bar via `setMediaButtonPreferences`
- * - **overflowButtons**: additional actions available in the overflow menu via `setCustomLayout`
+ * Both lists are applied together via `setMediaButtonPreferences`; each button's slots decide where it is shown.
  */
 @UnstableApi
 internal interface AutomotiveSessionStrategy {

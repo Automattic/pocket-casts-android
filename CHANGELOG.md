@@ -17,6 +17,8 @@
         ([#6483](https://github.com/Automattic/pocket-casts-android/pull/6483))
     *   Fix Add to playlist checkboxes flipping back after searching while Done still saved the change
         ([#6484](https://github.com/Automattic/pocket-casts-android/pull/6484))
+    *   Always show the skip buttons on Android Automotive's playing screen and let steering wheel buttons skip
+        ([#6462](https://github.com/Automattic/pocket-casts-android/pull/6462))
 
 8.26
 -----
