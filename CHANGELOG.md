@@ -1,3 +1,9 @@
+8.28
+-----
+*   New Features
+    *   Add a "Use episode artwork" setting to Android Automotive, so episodes with their own artwork show it in the car
+        ([#6305](https://github.com/Automattic/pocket-casts-android/issues/6305))
+
 8.27
 -----
 *   New Features
@@ -5,8 +11,6 @@
         ([#6478](https://github.com/Automattic/pocket-casts-android/pull/6478))
     *   Add a sort button to the Podcasts tab and folders in the TV app
         ([#6493](https://github.com/Automattic/pocket-casts-android/pull/6493))
-    *   Add a "Use episode artwork" setting to Android Automotive, so episodes with their own artwork show it in the car
-        ([#6305](https://github.com/Automattic/pocket-casts-android/issues/6305))
 *   Updates
     *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
         ([#6465](https://github.com/Automattic/pocket-casts-android/pull/6465))
