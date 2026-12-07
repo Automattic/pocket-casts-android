@@ -1,3 +1,9 @@
+8.28
+-----
+*   Bug Fixes
+    *   Fix Auto Restart Sleep Timer not restarting the timer when playback resumes within 5 minutes, including after adding time
+        ([#6406](https://github.com/Automattic/pocket-casts-android/pull/6406))
+
 8.27
 -----
 *   New Features
@@ -19,8 +25,6 @@
         ([#6484](https://github.com/Automattic/pocket-casts-android/pull/6484))
     *   Always show the skip buttons on Android Automotive's playing screen and let steering wheel buttons skip
         ([#6462](https://github.com/Automattic/pocket-casts-android/pull/6462))
-    *   Fix Auto Restart Sleep Timer not restarting the timer when playback resumes within 5 minutes, including after adding time
-        ([#6406](https://github.com/Automattic/pocket-casts-android/pull/6406))
 
 8.26
 -----
