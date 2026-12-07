@@ -210,6 +210,13 @@ val javaTarget = JvmTarget.fromTarget(libs.versions.java.get())
 subprojects {
     apply(plugin = rootProject.libs.plugins.dependency.analysis.get().pluginId)
 
+    // TODO: Remove once Dagger supports reading Kotlin 2.5 metadata: https://github.com/google/dagger/issues/5415
+    //  Dagger bundles a kotlin-metadata-jvm that can't read metadata newer than its own Kotlin version, which
+    //  fails Hilt's annotation processing. Keep it in step with the project's Kotlin version.
+    configurations.configureEach {
+        resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:${rootProject.libs.versions.kotlin.asProvider().get()}")
+    }
+
     plugins.withType<KotlinBasePlugin>().configureEach {
         tasks.withType<KotlinCompilationTask<KotlinJvmCompilerOptions>>().configureEach {
             compilerOptions {
