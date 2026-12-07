@@ -1,5 +1,8 @@
 8.28
 -----
+*   Bug Fixes
+    *   Fix the next episode not playing after Skip Last ends one in the background
+        ([#6501](https://github.com/Automattic/pocket-casts-android/pull/6501))
 
 
 8.27
