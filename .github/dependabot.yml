@@ -39,6 +39,8 @@ updates:
       - dependency-name: "com.automattic.tracks:crashlogging"
       - dependency-name: "com.automattic.tracks:experimentation"
       - dependency-name: "com.automattic.android.measure-builds"
+      # Sentry's Gradle plugin runs in release CI next to signing secrets, so bump it by hand after a review. See AINFRA-3637.
+      - dependency-name: "io.sentry.android.gradle"
       # Ignore Compose dependencies as they often need to be updated together
       - dependency-name: "androidx.compose:compose-bom"
       - dependency-name: "com.google.android.horologist:horologist-audio-ui"
