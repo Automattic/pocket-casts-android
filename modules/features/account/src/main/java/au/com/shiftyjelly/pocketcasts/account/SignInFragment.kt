@@ -73,8 +73,8 @@ class SignInFragment : BaseFragment() {
 
         viewModel.clearValues()
 
-        viewModel.signInState.observe(viewLifecycleOwner) {
-            when (it) {
+        viewModel.signInState.observe(viewLifecycleOwner) { state: SignInState ->
+            when (state) {
                 is SignInState.Empty -> {
                     updateForm(invalidEmail = false, invalidPwd = false, loading = false)
                 }
@@ -82,14 +82,14 @@ class SignInFragment : BaseFragment() {
                 is SignInState.Failure -> {
                     form = form.copy(isProgressVisible = false)
 
-                    val invalidEmail = it.errors.contains(SignInError.INVALID_EMAIL)
-                    val invalidPwd = it.errors.contains(SignInError.INVALID_PASSWORD)
-                    val serverFail = it.errors.contains(SignInError.SERVER)
+                    val invalidEmail = state.errors.contains(SignInError.INVALID_EMAIL)
+                    val invalidPwd = state.errors.contains(SignInError.INVALID_PASSWORD)
+                    val serverFail = state.errors.contains(SignInError.SERVER)
 
                     updateForm(invalidEmail, invalidPwd, loading = false)
 
                     if (serverFail) {
-                        val error = it.message ?: "Check your email and password"
+                        val error = state.message ?: "Check your email and password"
                         form = form.copy(errorText = error)
                         viewModel.clearServerError()
                     }
