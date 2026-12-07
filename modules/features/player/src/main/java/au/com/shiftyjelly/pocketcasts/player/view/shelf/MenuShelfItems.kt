@@ -57,7 +57,6 @@ fun MenuShelfItems(
                         ReorderableItem(reorderableLazyListState, key = listItem.id) { isDragging ->
                             val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp)
                             val color = if (isDragging) selectedBackgroundColor else normalBackgroundColor
-                            val rowDraggableModifier = if (state.isEditable) Modifier.longPressDraggableHandle() else Modifier
                             Surface(elevation = elevation, color = color) {
                                 ShelfItemRow(
                                     episode = state.episode,
@@ -68,7 +67,7 @@ fun MenuShelfItems(
                                     isVideoEnabled = isVideoEnabled,
                                     badgeTextId = shelfItemBadgeTextId(listItem, state),
                                     onClick = onClick,
-                                    modifier = rowDraggableModifier,
+                                    dragHandleModifier = Modifier.draggableHandle(enabled = state.isEditable),
                                 )
                             }
                         }
