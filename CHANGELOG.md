@@ -1,5 +1,10 @@
 8.27
 -----
+*   New Features
+    *   Add a Files screen to the TV app, and show uploaded files in Up Next and on the Home screen
+        ([#6478](https://github.com/Automattic/pocket-casts-android/pull/6478))
+    *   Add a sort button to the Podcasts tab and folders in the TV app
+        ([#6493](https://github.com/Automattic/pocket-casts-android/pull/6493))
 *   Updates
     *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
         ([#6465](https://github.com/Automattic/pocket-casts-android/pull/6465))
@@ -8,8 +13,12 @@
         ([#6479](https://github.com/Automattic/pocket-casts-android/pull/6479))
     *   Open Playback 2026 from https://pocketcasts.com/playback links
         ([#6481](https://github.com/Automattic/pocket-casts-android/pull/6481))
+    *   Fix Up Next being replaced by a single episode when playing on a device that had not loaded Up Next yet
+        ([#6483](https://github.com/Automattic/pocket-casts-android/pull/6483))
     *   Fix Add to playlist checkboxes flipping back after searching while Done still saved the change
         ([#6484](https://github.com/Automattic/pocket-casts-android/pull/6484))
+    *   Always show the skip buttons on Android Automotive's playing screen and let steering wheel buttons skip
+        ([#6462](https://github.com/Automattic/pocket-casts-android/pull/6462))
     *   Fix Auto Restart Sleep Timer not restarting the timer when playback resumes within 5 minutes, including after adding time
         ([#6406](https://github.com/Automattic/pocket-casts-android/pull/6406))
 
