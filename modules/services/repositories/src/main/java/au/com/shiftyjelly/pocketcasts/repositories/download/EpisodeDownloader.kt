@@ -21,6 +21,7 @@ import okhttp3.Response
 import okio.Source
 import okio.buffer
 import okio.sink
+import timber.log.Timber
 
 /**
  * **Note:** This class is intended to be used exclusively from a `WorkManager` `Worker`’s
@@ -63,10 +64,10 @@ internal class EpisodeDownloader(
         val progress = progressCache.progressFlow.value[episode.uuid]
         onComplete(progress, tempFile.length())
 
-        runCatching { tempFile.delete() }
+        runCatching { tempFile.delete() }.onFailure { Timber.e(it, "Failed to delete temporary download file") }
         if (result is Result.Failure) {
             progressCache.clearProgress(episode.uuid)
-            runCatching { downloadFile.delete() }
+            runCatching { downloadFile.delete() }.onFailure { Timber.e(it, "Failed to delete download file") }
         }
 
         return result

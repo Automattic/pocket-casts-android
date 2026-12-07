@@ -8,6 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import java.io.IOException
+import timber.log.Timber
 
 /**
  * Adapts a Media3 [DataSource] to [MediaDataSource] so MediaExtractor reads go through the app's
@@ -63,7 +64,7 @@ internal class StreamingMediaDataSource(
         val opened = try {
             source.open(DataSpec.Builder().setUri(uri).setKey(cacheKey).setPosition(position).build())
         } catch (e: IOException) {
-            runCatching { source.close() }
+            runCatching { source.close() }.onFailure { Timber.e(it, "Failed to close media source") }
             throw e
         }
         if (position == 0L && opened != C.LENGTH_UNSET.toLong()) {
@@ -74,7 +75,7 @@ internal class StreamingMediaDataSource(
     }
 
     private fun closeSource() {
-        runCatching { dataSource?.close() }
+        runCatching { dataSource?.close() }.onFailure { Timber.e(it, "Failed to close data source") }
         dataSource = null
     }
 

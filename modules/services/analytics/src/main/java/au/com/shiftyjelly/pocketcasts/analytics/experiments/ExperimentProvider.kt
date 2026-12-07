@@ -12,6 +12,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 class ExperimentProvider @Inject constructor(
     private val repository: VariationsRepository,
@@ -33,7 +34,7 @@ class ExperimentProvider @Inject constructor(
             repository.initialize(anonymousId = uuid, oAuthToken = null)
         }.onFailure { throwable ->
             LogBuffer.e(TAG, throwable, "Failed to initialize experiments")
-            runCatching { repository.clear() }
+            runCatching { repository.clear() }.onFailure { Timber.e(it, "Failed to clear experiments") }
         }
     }
 
