@@ -14,12 +14,9 @@ import com.google.devtools.ksp.gradle.KspGradleSubplugin
 import com.google.gms.googleservices.GoogleServicesTask
 import io.sentry.android.gradle.extensions.SentryPluginExtension
 import io.sentry.android.gradle.tasks.SentryCliExecTask
-import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
-import org.jetbrains.kotlin.gradle.dsl.ReturnValueCheckerMode
 import org.jetbrains.kotlin.gradle.plugin.KotlinBasePlugin
-import org.jetbrains.kotlin.gradle.tasks.BaseKotlinCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 plugins {
@@ -213,20 +210,14 @@ val javaTarget = JvmTarget.fromTarget(libs.versions.java.get())
 subprojects {
     apply(plugin = rootProject.libs.plugins.dependency.analysis.get().pluginId)
 
-    // TODO: Remove once Dagger supports reading Kotlin 2.5 metadata: https://github.com/google/dagger/issues/5415
-    //  Dagger bundles a kotlin-metadata-jvm that can't read metadata newer than its own Kotlin version, which
-    //  fails Hilt's annotation processing. Keep it in step with the project's Kotlin version.
+    // Dagger bundles a kotlin-metadata-jvm that can't read metadata newer than its own Kotlin version, which fails
+    // Hilt's annotation processing. Keep it in step with the project's Kotlin version until Dagger can read the
+    // project's metadata on its own: https://github.com/google/dagger/issues/5415
     configurations.configureEach {
         resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:${rootProject.libs.versions.kotlin.asProvider().get()}")
     }
 
     plugins.withType<KotlinBasePlugin>().configureEach {
-        // TODO: Fix the ignored return values and remove this to adopt Kotlin 2.5's unused return value checker.
-        //  https://kotlinlang.org/docs/unused-return-value-checker.html
-        tasks.withType<BaseKotlinCompile>().configureEach {
-            @OptIn(ExperimentalKotlinGradlePluginApi::class)
-            returnValueCheckerMode.set(ReturnValueCheckerMode.Disabled)
-        }
         tasks.withType<KotlinCompilationTask<KotlinJvmCompilerOptions>>().configureEach {
             compilerOptions {
                 jvmTarget.set(javaTarget)
