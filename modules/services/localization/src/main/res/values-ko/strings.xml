@@ -13,6 +13,7 @@ Language: ko_KR
     <string name="onboarding_upgrade_intro_offer_tag">한시적 행사</string>
     <string name="onboarding_upgrade_intro_offer_price">첫해 %1$s</string>
     <string name="onboarding_upgrade_intro_offer_badge">%1$d%% 할인</string>
+    <string name="episode_chat_tooltip_message">또는 무엇이든 물어보세요.</string>
     <string name="chat_jumping_to_time">%1$s(으)로 이동 중…</string>
     <string name="chat_jumped_to_time">%1$s(으)로 이동했습니다</string>
     <string name="playback_2026_sheet_button">2026년 나의 청취한 목록 보기</string>

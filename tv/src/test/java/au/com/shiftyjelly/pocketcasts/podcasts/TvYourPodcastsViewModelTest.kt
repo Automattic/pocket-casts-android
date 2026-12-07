@@ -5,11 +5,14 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Folder
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.to.FolderItem
 import au.com.shiftyjelly.pocketcasts.models.type.PodcastsSortType
+import au.com.shiftyjelly.pocketcasts.preferences.Settings
+import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.FolderManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import com.automattic.eventhorizon.EventHorizon
 import com.automattic.eventhorizon.FolderShownEvent
+import com.automattic.eventhorizon.FolderSortByChangedEvent
 import com.automattic.eventhorizon.PodcastListBadgeType
 import com.automattic.eventhorizon.PodcastListLayoutType
 import com.automattic.eventhorizon.PodcastListSortType
@@ -17,9 +20,11 @@ import com.automattic.eventhorizon.PodcastsListDiscoverButtonTappedEvent
 import com.automattic.eventhorizon.PodcastsListFolderTappedEvent
 import com.automattic.eventhorizon.PodcastsListPodcastTappedEvent
 import com.automattic.eventhorizon.PodcastsListShownEvent
+import com.automattic.eventhorizon.PodcastsListSortOrderChangedEvent
 import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -28,6 +33,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -37,11 +43,15 @@ class TvYourPodcastsViewModelTest {
     val coroutineRule = MainCoroutineRule()
 
     private val subscribed = MutableSharedFlow<List<Podcast>>(replay = 1)
+    private val latestEpisode = MutableSharedFlow<List<Podcast>>(replay = 1)
+    private val recentlyPlayed = MutableSharedFlow<List<Podcast>>(replay = 1)
     private val folders = MutableSharedFlow<List<Folder>>(replay = 1)
     private var homeFolder: List<FolderItem> = emptyList()
     private var folderPodcasts: Map<String, List<Podcast>> = emptyMap()
     private val podcastManager = mock<PodcastManager> {
         on { findSubscribedFlow() } doReturn subscribed
+        on { observePodcastsSortedByLatestEpisode() } doReturn latestEpisode
+        on { observePodcastsBySortedRecentlyPlayed() } doReturn recentlyPlayed
     }
     private val folderManager = mock<FolderManager> {
         on { observeFolders() } doReturn folders
@@ -51,6 +61,14 @@ class TvYourPodcastsViewModelTest {
         }
     }
     private val eventHorizon = mock<EventHorizon>()
+    private val sortType = MutableStateFlow(PodcastsSortType.NAME_A_TO_Z)
+    private val sortTypeSetting = mock<UserSetting<PodcastsSortType>> {
+        on { flow } doReturn sortType
+        on { value } doAnswer { sortType.value }
+    }
+    private val settings = mock<Settings> {
+        on { podcastsSortType } doReturn sortTypeSetting
+    }
 
     @Test
     fun `no podcasts or folders map to the empty state`() = runTest {
@@ -67,7 +85,7 @@ class TvYourPodcastsViewModelTest {
     }
 
     @Test
-    fun `folders and podcasts are exposed sorted by title`() = runTest {
+    fun `folders and podcasts are exposed in the home folder order`() = runTest {
         val viewModel = createViewModel()
         val zebra = podcastItem("Zebra Cast")
         val apple = podcastItem("Apple Cast")
@@ -80,7 +98,10 @@ class TvYourPodcastsViewModelTest {
             folders.emit(emptyList())
             subscribed.emit(listOf(Podcast(uuid = "any")))
 
-            assertEquals(TvYourPodcastsUiState.Loaded(listOf(apple, theBeat, zebra)), awaitItem())
+            assertEquals(
+                TvYourPodcastsUiState.Loaded(listOf(zebra, apple, theBeat), PodcastsSortType.NAME_A_TO_Z),
+                awaitItem(),
+            )
         }
     }
 
@@ -95,13 +116,13 @@ class TvYourPodcastsViewModelTest {
 
             folders.emit(emptyList())
             subscribed.emit(emptyList())
-            assertEquals(TvYourPodcastsUiState.Loaded(listOf(apple)), awaitItem())
+            assertEquals(TvYourPodcastsUiState.Loaded(listOf(apple), PodcastsSortType.NAME_A_TO_Z), awaitItem())
 
             val beat = podcastItem("Beat Cast")
             homeFolder = listOf(apple, beat)
             folders.emit(listOf(folderEntity("New Folder")))
 
-            assertEquals(TvYourPodcastsUiState.Loaded(listOf(apple, beat)), awaitItem())
+            assertEquals(TvYourPodcastsUiState.Loaded(listOf(apple, beat), PodcastsSortType.NAME_A_TO_Z), awaitItem())
         }
     }
 
@@ -116,13 +137,13 @@ class TvYourPodcastsViewModelTest {
 
             folders.emit(emptyList())
             subscribed.emit(listOf(Podcast(uuid = "apple")))
-            assertEquals(TvYourPodcastsUiState.Loaded(listOf(apple)), awaitItem())
+            assertEquals(TvYourPodcastsUiState.Loaded(listOf(apple), PodcastsSortType.NAME_A_TO_Z), awaitItem())
 
             val beat = podcastItem("Beat Cast")
             homeFolder = listOf(apple, beat)
             subscribed.emit(listOf(Podcast(uuid = "apple"), Podcast(uuid = "beat")))
 
-            assertEquals(TvYourPodcastsUiState.Loaded(listOf(apple, beat)), awaitItem())
+            assertEquals(TvYourPodcastsUiState.Loaded(listOf(apple, beat), PodcastsSortType.NAME_A_TO_Z), awaitItem())
         }
     }
 
@@ -143,6 +164,105 @@ class TvYourPodcastsViewModelTest {
             val folder = loaded.items.single() as FolderItem.Folder
             assertEquals(listOf("p1", "p2"), folder.podcasts.map(Podcast::uuid))
         }
+    }
+
+    @Test
+    fun `the grid is re-queried when the sort type changes`() = runTest {
+        val viewModel = createViewModel()
+        val apple = podcastItem("Apple Cast")
+        val beat = podcastItem("Beat Cast")
+        homeFolder = listOf(apple, beat)
+
+        viewModel.uiState.test {
+            assertEquals(TvYourPodcastsUiState.Loading, awaitItem())
+
+            folders.emit(emptyList())
+            subscribed.emit(emptyList())
+            assertEquals(TvYourPodcastsUiState.Loaded(listOf(apple, beat), PodcastsSortType.NAME_A_TO_Z), awaitItem())
+
+            homeFolder = listOf(beat, apple)
+            sortType.value = PodcastsSortType.DATE_ADDED_NEWEST_TO_OLDEST
+
+            assertEquals(
+                TvYourPodcastsUiState.Loaded(listOf(beat, apple), PodcastsSortType.DATE_ADDED_NEWEST_TO_OLDEST),
+                awaitItem(),
+            )
+        }
+    }
+
+    @Test
+    fun `the grid is re-queried when a drag and drop reorder syncs`() = runTest {
+        sortType.value = PodcastsSortType.DRAG_DROP
+        val viewModel = createViewModel()
+        val apple = podcastItem("Apple Cast")
+        val beat = podcastItem("Beat Cast")
+        homeFolder = listOf(apple, beat)
+
+        viewModel.uiState.test {
+            assertEquals(TvYourPodcastsUiState.Loading, awaitItem())
+
+            folders.emit(emptyList())
+            subscribed.emit(listOf(Podcast(uuid = "apple", sortPosition = 0), Podcast(uuid = "beat", sortPosition = 1)))
+            assertEquals(TvYourPodcastsUiState.Loaded(listOf(apple, beat), PodcastsSortType.DRAG_DROP), awaitItem())
+
+            homeFolder = listOf(beat, apple)
+            subscribed.emit(listOf(Podcast(uuid = "apple", sortPosition = 1), Podcast(uuid = "beat", sortPosition = 0)))
+
+            assertEquals(TvYourPodcastsUiState.Loaded(listOf(beat, apple), PodcastsSortType.DRAG_DROP), awaitItem())
+        }
+    }
+
+    @Test
+    fun `the grid is re-queried when playback reorders recently played podcasts`() = runTest {
+        sortType.value = PodcastsSortType.RECENTLY_PLAYED
+        val viewModel = createViewModel()
+        val apple = podcastItem("Apple Cast")
+        val beat = podcastItem("Beat Cast")
+        homeFolder = listOf(apple, beat)
+
+        viewModel.uiState.test {
+            assertEquals(TvYourPodcastsUiState.Loading, awaitItem())
+
+            folders.emit(emptyList())
+            recentlyPlayed.emit(listOf(Podcast(uuid = "apple"), Podcast(uuid = "beat")))
+            assertEquals(
+                TvYourPodcastsUiState.Loaded(listOf(apple, beat), PodcastsSortType.RECENTLY_PLAYED),
+                awaitItem(),
+            )
+
+            homeFolder = listOf(beat, apple)
+            recentlyPlayed.emit(listOf(Podcast(uuid = "beat"), Podcast(uuid = "apple")))
+
+            assertEquals(
+                TvYourPodcastsUiState.Loaded(listOf(beat, apple), PodcastsSortType.RECENTLY_PLAYED),
+                awaitItem(),
+            )
+        }
+    }
+
+    @Test
+    fun `changing the sort type saves the setting and tracks it`() = runTest {
+        createViewModel().changeSortType(PodcastsSortType.RECENTLY_PLAYED)
+
+        verify(sortTypeSetting).set(PodcastsSortType.RECENTLY_PLAYED, updateModifiedAt = true)
+        verify(eventHorizon).track(
+            PodcastsListSortOrderChangedEvent(sortBy = PodcastListSortType.EpisodeRecentlyPlayed),
+        )
+    }
+
+    @Test
+    fun `selecting the current sort type does nothing`() = runTest {
+        createViewModel().changeSortType(PodcastsSortType.NAME_A_TO_Z)
+
+        verify(sortTypeSetting, never()).set(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `changing a folder sort type updates the folder and tracks it`() = runTest {
+        createViewModel().changeFolderSortType("folder", PodcastsSortType.DRAG_DROP)
+
+        verify(folderManager).updateSortType("folder", PodcastsSortType.DRAG_DROP)
+        verify(eventHorizon).track(FolderSortByChangedEvent(sortOrder = PodcastListSortType.DragAndDrop))
     }
 
     @Test
@@ -187,6 +307,7 @@ class TvYourPodcastsViewModelTest {
     private fun createViewModel() = TvYourPodcastsViewModel(
         podcastManager = podcastManager,
         folderManager = folderManager,
+        settings = settings,
         eventHorizon = eventHorizon,
         defaultDispatcher = coroutineRule.testDispatcher,
     )
