@@ -161,12 +161,12 @@ private fun Content(
     onFetchEpisode: suspend (Bookmark) -> BaseEpisode?,
     onBookmarksOptionsMenuClick: () -> Unit,
     onSearchTextChange: (String) -> Unit,
-    onBookmarkArtworkClick: ((Bookmark) -> Unit)? = null,
     onUpgradeClick: () -> Unit,
     openFragment: (Fragment) -> Unit,
     onSearchBarClearButtonClick: () -> Unit,
     onHeadphoneControlsButtonClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onBookmarkArtworkClick: ((Bookmark) -> Unit)? = null,
 ) {
     val playerColors = MaterialTheme.theme.rememberPlayerColors()
     Box(
