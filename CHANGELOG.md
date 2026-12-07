@@ -1,5 +1,7 @@
 8.28
 -----
+*   Bug Fixes
+    *   Rearrange player toolbar actions by dragging their handles without a long press.
 
 
 8.27
