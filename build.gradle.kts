@@ -14,9 +14,12 @@ import com.google.devtools.ksp.gradle.KspGradleSubplugin
 import com.google.gms.googleservices.GoogleServicesTask
 import io.sentry.android.gradle.extensions.SentryPluginExtension
 import io.sentry.android.gradle.tasks.SentryCliExecTask
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
+import org.jetbrains.kotlin.gradle.dsl.ReturnValueCheckerMode
 import org.jetbrains.kotlin.gradle.plugin.KotlinBasePlugin
+import org.jetbrains.kotlin.gradle.tasks.BaseKotlinCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 plugins {
@@ -218,6 +221,12 @@ subprojects {
     }
 
     plugins.withType<KotlinBasePlugin>().configureEach {
+        // TODO: Fix the ignored return values and remove this to adopt Kotlin 2.5's unused return value checker.
+        //  https://kotlinlang.org/docs/unused-return-value-checker.html
+        tasks.withType<BaseKotlinCompile>().configureEach {
+            @OptIn(ExperimentalKotlinGradlePluginApi::class)
+            returnValueCheckerMode.set(ReturnValueCheckerMode.Disabled)
+        }
         tasks.withType<KotlinCompilationTask<KotlinJvmCompilerOptions>>().configureEach {
             compilerOptions {
                 jvmTarget.set(javaTarget)
