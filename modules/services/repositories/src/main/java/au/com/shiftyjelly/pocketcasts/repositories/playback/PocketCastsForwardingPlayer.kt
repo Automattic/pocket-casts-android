@@ -164,8 +164,8 @@ class PocketCastsForwardingPlayer(
     override fun getMediaMetadata(): MediaMetadata = currentMediaItem.mediaMetadata
 
     override fun isCommandAvailable(command: Int): Boolean {
-        val isSkipCommand = command in SKIP_COMMANDS
-        return if (isEmptyState || isSkipCommand) availableCommands.contains(command) else super.isCommandAvailable(command)
+        val useOwnCommands = isEmptyState || command in SKIP_COMMANDS
+        return if (useOwnCommands) availableCommands.contains(command) else super.isCommandAvailable(command)
     }
 
     override fun getAvailableCommands(): Player.Commands {
@@ -189,7 +189,7 @@ class PocketCastsForwardingPlayer(
                 Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
                 Player.COMMAND_GET_METADATA,
             )
-            // Some cars steering wheels send next/previous, the slotted skip buttons hide the car's own buttons
+            // Steering wheel buttons send next/previous; the slotted skip buttons already hide them on screen
             .addIf(Player.COMMAND_SEEK_TO_NEXT, isAutomotive)
             .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, isAutomotive)
             .build()

@@ -44,7 +44,12 @@ class Media3AutomotiveStrategyTest {
     fun `skip buttons take the back and forward slots`() {
         val strategy = Media3AutomotiveStrategy(useCustomSkipButtons = { true })
 
-        val layout = strategy.buildLayout(playbackManagerWithEpisode(), settingsWithNoCustomActions(), labelContext, noButton)
+        val layout = strategy.buildLayout(
+            playbackManagerWithEpisode(),
+            settingsWithNoCustomActions(),
+            labelContext,
+            noButton,
+        )
 
         val (skipBack, skipForward) = layout.primaryButtons
         assertEquals(APP_ACTION_SKIP_BACK, skipBack.sessionCommand?.customAction)
@@ -59,7 +64,12 @@ class Media3AutomotiveStrategyTest {
     fun `no skip buttons when custom skip buttons are disabled`() {
         val strategy = Media3AutomotiveStrategy(useCustomSkipButtons = { false })
 
-        val layout = strategy.buildLayout(playbackManagerWithEpisode(), settingsWithNoCustomActions(), labelContext, noButton)
+        val layout = strategy.buildLayout(
+            playbackManagerWithEpisode(),
+            settingsWithNoCustomActions(),
+            labelContext,
+            noButton,
+        )
 
         assertTrue(layout.primaryButtons.isEmpty())
     }

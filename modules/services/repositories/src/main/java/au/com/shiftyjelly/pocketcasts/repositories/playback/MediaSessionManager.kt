@@ -891,7 +891,12 @@ class MediaSessionManager(
         val currentEpisode = playbackManager.getCurrentEpisode()
 
         if (isAutomotive) {
-            val layout = automotiveStrategy!!.buildLayout(playbackManager, settings, context, ::buildAutomotiveCustomActionButton)
+            val layout = automotiveStrategy!!.buildLayout(
+                playbackManager,
+                settings,
+                context,
+                ::buildAutomotiveCustomActionButton,
+            )
             val allButtons = layout.primaryButtons + layout.overflowButtons
             if (allButtons != lastAutomotiveButtons) {
                 lastAutomotiveButtons = allButtons
@@ -934,11 +939,17 @@ class MediaSessionManager(
 
     // Pinned to overflow so a button like Play next (ICON_NEXT) can't claim the forward slot
     @OptIn(UnstableApi::class)
-    private fun buildAutomotiveCustomActionButton(mediaControl: MediaNotificationControls, currentEpisode: BaseEpisode?): CommandButton? {
+    private fun buildAutomotiveCustomActionButton(
+        mediaControl: MediaNotificationControls,
+        currentEpisode: BaseEpisode?,
+    ): CommandButton? {
         return customActionButtonBuilder(mediaControl, currentEpisode)?.setSlots(CommandButton.SLOT_OVERFLOW)?.build()
     }
 
-    private fun customActionButtonBuilder(mediaControl: MediaNotificationControls, currentEpisode: BaseEpisode?): CommandButton.Builder? {
+    private fun customActionButtonBuilder(
+        mediaControl: MediaNotificationControls,
+        currentEpisode: BaseEpisode?,
+    ): CommandButton.Builder? {
         return when (mediaControl) {
             MediaNotificationControls.Archive ->
                 CommandButton.Builder(CommandButton.ICON_UNDEFINED)

@@ -391,7 +391,7 @@ internal class Media3SessionCallback(
     }
 }
 
-/** Player commands granted to all connected controllers; next/previous skip on Automotive only, where steering wheels send them. */
+/** Player commands granted to all controllers; next/previous only on Automotive, for steering wheel buttons. */
 @OptIn(UnstableApi::class)
 @Suppress("UnsafeOptInUsageError")
 internal fun transportPlayerCommands(isAutomotive: Boolean): Player.Commands = Player.Commands.Builder()

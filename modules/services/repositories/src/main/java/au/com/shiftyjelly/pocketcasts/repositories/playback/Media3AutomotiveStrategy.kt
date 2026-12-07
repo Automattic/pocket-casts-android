@@ -23,7 +23,10 @@ internal class Media3AutomotiveStrategy(
         buildCustomActionButton: (MediaNotificationControls, BaseEpisode?) -> CommandButton?,
     ): AutomotiveSessionStrategy.ButtonLayout {
         val currentEpisode = playbackManager.getCurrentEpisode()
-            ?: return AutomotiveSessionStrategy.ButtonLayout(primaryButtons = emptyList(), overflowButtons = emptyList())
+            ?: return AutomotiveSessionStrategy.ButtonLayout(
+                primaryButtons = emptyList(),
+                overflowButtons = emptyList(),
+            )
 
         val buttons = mutableListOf<CommandButton>()
 
