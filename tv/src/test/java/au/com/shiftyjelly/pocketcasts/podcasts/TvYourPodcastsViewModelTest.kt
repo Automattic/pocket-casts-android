@@ -43,11 +43,15 @@ class TvYourPodcastsViewModelTest {
     val coroutineRule = MainCoroutineRule()
 
     private val subscribed = MutableSharedFlow<List<Podcast>>(replay = 1)
+    private val latestEpisode = MutableSharedFlow<List<Podcast>>(replay = 1)
+    private val recentlyPlayed = MutableSharedFlow<List<Podcast>>(replay = 1)
     private val folders = MutableSharedFlow<List<Folder>>(replay = 1)
     private var homeFolder: List<FolderItem> = emptyList()
     private var folderPodcasts: Map<String, List<Podcast>> = emptyMap()
     private val podcastManager = mock<PodcastManager> {
         on { findSubscribedFlow() } doReturn subscribed
+        on { observePodcastsSortedByLatestEpisode() } doReturn latestEpisode
+        on { observePodcastsBySortedRecentlyPlayed() } doReturn recentlyPlayed
     }
     private val folderManager = mock<FolderManager> {
         on { observeFolders() } doReturn folders
@@ -94,7 +98,10 @@ class TvYourPodcastsViewModelTest {
             folders.emit(emptyList())
             subscribed.emit(listOf(Podcast(uuid = "any")))
 
-            assertEquals(TvYourPodcastsUiState.Loaded(listOf(zebra, apple, theBeat), PodcastsSortType.NAME_A_TO_Z), awaitItem())
+            assertEquals(
+                TvYourPodcastsUiState.Loaded(listOf(zebra, apple, theBeat), PodcastsSortType.NAME_A_TO_Z),
+                awaitItem(),
+            )
         }
     }
 
@@ -184,11 +191,63 @@ class TvYourPodcastsViewModelTest {
     }
 
     @Test
+    fun `the grid is re-queried when a drag and drop reorder syncs`() = runTest {
+        sortType.value = PodcastsSortType.DRAG_DROP
+        val viewModel = createViewModel()
+        val apple = podcastItem("Apple Cast")
+        val beat = podcastItem("Beat Cast")
+        homeFolder = listOf(apple, beat)
+
+        viewModel.uiState.test {
+            assertEquals(TvYourPodcastsUiState.Loading, awaitItem())
+
+            folders.emit(emptyList())
+            subscribed.emit(listOf(Podcast(uuid = "apple", sortPosition = 0), Podcast(uuid = "beat", sortPosition = 1)))
+            assertEquals(TvYourPodcastsUiState.Loaded(listOf(apple, beat), PodcastsSortType.DRAG_DROP), awaitItem())
+
+            homeFolder = listOf(beat, apple)
+            subscribed.emit(listOf(Podcast(uuid = "apple", sortPosition = 1), Podcast(uuid = "beat", sortPosition = 0)))
+
+            assertEquals(TvYourPodcastsUiState.Loaded(listOf(beat, apple), PodcastsSortType.DRAG_DROP), awaitItem())
+        }
+    }
+
+    @Test
+    fun `the grid is re-queried when playback reorders recently played podcasts`() = runTest {
+        sortType.value = PodcastsSortType.RECENTLY_PLAYED
+        val viewModel = createViewModel()
+        val apple = podcastItem("Apple Cast")
+        val beat = podcastItem("Beat Cast")
+        homeFolder = listOf(apple, beat)
+
+        viewModel.uiState.test {
+            assertEquals(TvYourPodcastsUiState.Loading, awaitItem())
+
+            folders.emit(emptyList())
+            recentlyPlayed.emit(listOf(Podcast(uuid = "apple"), Podcast(uuid = "beat")))
+            assertEquals(
+                TvYourPodcastsUiState.Loaded(listOf(apple, beat), PodcastsSortType.RECENTLY_PLAYED),
+                awaitItem(),
+            )
+
+            homeFolder = listOf(beat, apple)
+            recentlyPlayed.emit(listOf(Podcast(uuid = "beat"), Podcast(uuid = "apple")))
+
+            assertEquals(
+                TvYourPodcastsUiState.Loaded(listOf(beat, apple), PodcastsSortType.RECENTLY_PLAYED),
+                awaitItem(),
+            )
+        }
+    }
+
+    @Test
     fun `changing the sort type saves the setting and tracks it`() = runTest {
         createViewModel().changeSortType(PodcastsSortType.RECENTLY_PLAYED)
 
         verify(sortTypeSetting).set(PodcastsSortType.RECENTLY_PLAYED, updateModifiedAt = true)
-        verify(eventHorizon).track(PodcastsListSortOrderChangedEvent(sortBy = PodcastListSortType.EpisodeRecentlyPlayed))
+        verify(eventHorizon).track(
+            PodcastsListSortOrderChangedEvent(sortBy = PodcastListSortType.EpisodeRecentlyPlayed),
+        )
     }
 
     @Test

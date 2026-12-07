@@ -69,7 +69,7 @@ internal fun TvPodcastGridScaffold(
             GridTitle(
                 title = title,
                 action = titleAction?.let { action -> { action(moveFocusBelowTitleAction) } },
-                modifier = Modifier.padding(start = horizontalContentPadding, end = horizontalContentPadding, top = 40.dp),
+                modifier = Modifier.padding(horizontal = horizontalContentPadding).padding(top = 40.dp),
             )
         }
         ScrollToTopEffect { gridState.scrollToItem(0) }

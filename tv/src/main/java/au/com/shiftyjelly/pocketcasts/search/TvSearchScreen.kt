@@ -176,7 +176,9 @@ fun TvSearchScreen(
             discoverRows = discoverRows,
             onQueryChange = viewModel::onQueryChange,
             onFilterSelect = viewModel::onFilterSelected,
-            onOpenFolder = { openedFolder = SearchOpenedFolder(it.folder.uuid, it.folder.name, it.folder.podcastsSortType) },
+            onOpenFolder = { item ->
+                openedFolder = SearchOpenedFolder(item.folder.uuid, item.folder.name, item.folder.podcastsSortType)
+            },
             onPodcastResultClick = { podcast ->
                 viewModel.trackPodcastResultTapped(podcast)
                 openedPodcastUuid = podcast.uuid

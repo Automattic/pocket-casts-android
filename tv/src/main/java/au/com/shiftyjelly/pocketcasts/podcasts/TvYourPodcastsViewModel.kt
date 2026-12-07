@@ -29,8 +29,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 
@@ -46,9 +46,15 @@ class TvYourPodcastsViewModel @Inject constructor(
 
     val uiState: StateFlow<TvYourPodcastsUiState> = combine(
         folderManager.observeFolders(),
-        podcastManager.findSubscribedFlow().map { podcasts -> podcasts.map { it.uuid to it.folderUuid } },
+        settings.podcastsSortType.flow.flatMapLatest { sortType ->
+            when (sortType) {
+                PodcastsSortType.RECENTLY_PLAYED -> podcastManager.observePodcastsBySortedRecentlyPlayed()
+                PodcastsSortType.EPISODE_DATE_NEWEST_TO_OLDEST -> podcastManager.observePodcastsSortedByLatestEpisode()
+                else -> podcastManager.findSubscribedFlow()
+            }
+        },
         settings.podcastsSortType.flow,
-    ) { folders, membership, sortType -> Triple(folders, membership, sortType) }
+    ) { folders, podcasts, sortType -> Triple(folders, podcasts, sortType) }
         .distinctUntilChanged()
         .mapLatest { (_, _, sortType) ->
             // The home folder is ordered by the podcasts sort setting.
