@@ -271,7 +271,7 @@ class EpisodeFragment : BaseFragment() {
         )
         viewModel.state.observe(
             viewLifecycleOwner,
-            Observer { state ->
+            Observer { state: EpisodeFragmentState ->
                 val binding = binding ?: return@Observer
                 when (state) {
                     is EpisodeFragmentState.Loaded -> {
@@ -444,7 +444,7 @@ class EpisodeFragment : BaseFragment() {
             },
         )
 
-        viewModel.showNotesState.observe(viewLifecycleOwner) { showNotesState ->
+        viewModel.showNotesState.observe(viewLifecycleOwner) { showNotesState: ShowNotesState ->
             when (showNotesState) {
                 is ShowNotesState.Loaded -> {
                     val showNotes = showNotesState.showNotes

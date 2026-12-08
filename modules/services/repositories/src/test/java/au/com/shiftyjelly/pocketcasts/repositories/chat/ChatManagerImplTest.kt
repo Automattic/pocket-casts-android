@@ -218,7 +218,7 @@ class ChatManagerImplTest {
     fun `send message keeps the question as failed on our end when the server fails`() = runTest {
         whenever(podcastCacheServiceManager.episodeChat(any(), any())).thenAnswer { throw IllegalStateException() }
 
-        runCatching {
+        val _ = runCatching {
             manager.sendMessage(
                 episodeUuid = EPISODE_UUID,
                 podcastUuid = PODCAST_UUID,
@@ -252,7 +252,7 @@ class ChatManagerImplTest {
         whenever(podcastCacheServiceManager.episodeChat(any(), any())).thenAnswer { throw IOException() }
         val question = ChatMessage.User(text = "Summarize", inputType = ChatInputType.SummaryPrompt, uuid = "user-uuid")
 
-        runCatching { manager.sendMessage(EPISODE_UUID, PODCAST_UUID, question, emptyList()) }
+        val _ = runCatching { manager.sendMessage(EPISODE_UUID, PODCAST_UUID, question, emptyList()) }
 
         assertEquals(listOf(question.copy(failure = ChatSendFailure.Network)), storedQuestions())
     }
@@ -289,7 +289,7 @@ class ChatManagerImplTest {
     @Test
     fun `resending a failed question clears its failure once answered`() = runTest {
         whenever(podcastCacheServiceManager.episodeChat(any(), any())).thenAnswer { throw IOException() }
-        runCatching {
+        val _ = runCatching {
             manager.sendMessage(EPISODE_UUID, PODCAST_UUID, ChatMessage.User(text = "Question", uuid = "user-uuid"), emptyList())
         }
         whenever(podcastCacheServiceManager.episodeChat(any(), any())).thenReturn(

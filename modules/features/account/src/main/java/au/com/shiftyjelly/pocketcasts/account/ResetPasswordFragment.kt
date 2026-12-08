@@ -60,8 +60,8 @@ class ResetPasswordFragment : BaseFragment() {
 
         viewModel.clearValues()
 
-        viewModel.resetPasswordState.observe(viewLifecycleOwner) {
-            when (it) {
+        viewModel.resetPasswordState.observe(viewLifecycleOwner) { state: ResetPasswordState ->
+            when (state) {
                 is ResetPasswordState.Empty -> {
                     updateForm(false)
                 }
@@ -69,13 +69,13 @@ class ResetPasswordFragment : BaseFragment() {
                 is ResetPasswordState.Failure -> {
                     form = form.copy(isProgressVisible = false)
 
-                    val invalidEmail = it.errors.contains(ResetPasswordError.INVALID_EMAIL)
-                    val serverFail = it.errors.contains(ResetPasswordError.SERVER)
+                    val invalidEmail = state.errors.contains(ResetPasswordError.INVALID_EMAIL)
+                    val serverFail = state.errors.contains(ResetPasswordError.SERVER)
 
                     updateForm(invalidEmail)
 
                     if (serverFail) {
-                        val error = it.message ?: "Check your email address"
+                        val error = state.message ?: "Check your email address"
                         form = form.copy(errorText = error)
                         viewModel.clearServerError()
                     }

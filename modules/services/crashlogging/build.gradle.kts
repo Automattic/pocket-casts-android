@@ -22,6 +22,8 @@ dependencies {
 
     api(projects.modules.services.coroutines)
 
+    implementation(libs.timber)
+
     implementation(projects.modules.services.utils)
 
     testImplementation(libs.coroutines.test)

@@ -16,6 +16,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
@@ -39,7 +40,7 @@ class LoginViewModel @Inject constructor(
                     credentialManager.prepareGetCredential(
                         request = credentialRequest,
                     )
-                }.getOrNull()
+                }.onFailure { Timber.e(it, "Failed to prepare Google credential") }
                 onFinish()
             }
         }

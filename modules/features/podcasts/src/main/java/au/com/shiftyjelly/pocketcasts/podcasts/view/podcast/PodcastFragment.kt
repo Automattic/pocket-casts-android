@@ -1128,7 +1128,7 @@ class PodcastFragment : BaseFragment() {
             adapter?.setTint(tintColor)
         }
 
-        viewModel.uiState.observe(viewLifecycleOwner) { state ->
+        viewModel.uiState.observe(viewLifecycleOwner) { state: PodcastViewModel.UiState ->
             when (state) {
                 is PodcastViewModel.UiState.Loading -> {
                     binding?.loading?.visibility = View.VISIBLE

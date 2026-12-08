@@ -503,7 +503,7 @@ class ExternalDataDaoTest {
 
     @Test
     fun limitRecentlyPlayedPodcasts() = runTest {
-        List(250) {
+        repeat(250) {
             podcastDao.insertBlocking(Podcast(uuid = "id-$it"))
             podcastEpisodeDao.insertBlocking(PodcastEpisode(uuid = "id-$it", podcastUuid = "id-$it", publishedDate = Date(), lastPlaybackInteraction = Date().time))
         }
