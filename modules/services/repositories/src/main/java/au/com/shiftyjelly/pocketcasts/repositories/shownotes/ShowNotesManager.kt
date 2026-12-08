@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okhttp3.CacheControl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import timber.log.Timber
 
 class ShowNotesManager @Inject constructor(
     @ApplicationScope private val scope: CoroutineScope,
@@ -50,7 +51,7 @@ class ShowNotesManager @Inject constructor(
                     )
                     val transcripts = transcriptDao.observeTranscripts(episodeUuid).first()
                     for (transcript in transcripts) {
-                        runCatching { transcriptsService.getTranscriptOrThrow(transcript.url, CacheControl.FORCE_NETWORK) }
+                        runCatching { transcriptsService.getTranscriptOrThrow(transcript.url, CacheControl.FORCE_NETWORK) }.onFailure { Timber.e(it, "Failed to download transcript") }
                     }
                 }
             },

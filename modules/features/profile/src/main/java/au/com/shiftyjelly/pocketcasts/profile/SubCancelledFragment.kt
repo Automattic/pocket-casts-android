@@ -63,7 +63,7 @@ class SubCancelledFragment : BaseFragment() {
                         expiryHint = getString(LR.string.profile_sub_cancel_hint0) + " " + it
                     }.onFailure {
                         Timber.w("Failed to format date $expiryDate: $it")
-                    }.getOrNull()
+                    }
                 }
             }
         }

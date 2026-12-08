@@ -59,7 +59,7 @@ class PodcastGridFragment : PodcastGridListFragment() {
         )
         viewModel.state.observe(
             viewLifecycleOwner,
-            Observer { state ->
+            Observer { state: PodcastListViewState ->
                 val binding = binding ?: return@Observer
                 when (state) {
                     is PodcastListViewState.Loading -> {

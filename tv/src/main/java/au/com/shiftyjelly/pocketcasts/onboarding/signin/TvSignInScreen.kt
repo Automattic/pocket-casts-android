@@ -50,6 +50,7 @@ import au.com.shiftyjelly.pocketcasts.theme.TvButtonDefaults
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
+import timber.log.Timber
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -151,7 +152,7 @@ private fun TvSignInModeTabs(
         TabRow(
             selectedTabIndex = selectedIndex,
             modifier = Modifier.focusProperties {
-                onEnter = { runCatching { selectedTabFocusRequester.requestFocus() } }
+                onEnter = { runCatching { selectedTabFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") } }
             },
             containerColor = Color.Transparent,
             indicator = @Composable { tabPositions, doesTabRowHaveFocus ->
@@ -200,7 +201,7 @@ private fun TvSignInModeTabs(
     }
 
     LaunchedEffect(Unit) {
-        runCatching { selectedTabFocusRequester.requestFocus() }
+        runCatching { selectedTabFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
     }
 }
 
@@ -266,7 +267,7 @@ internal fun TvSignInErrorContent(
     }
 
     LaunchedEffect(Unit) {
-        runCatching { focusRequester.requestFocus() }
+        runCatching { focusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
     }
 }
 
