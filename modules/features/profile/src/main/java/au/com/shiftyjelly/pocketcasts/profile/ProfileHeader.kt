@@ -99,8 +99,8 @@ fun VerticalProfileHeader(
     state: ProfileHeaderState,
     config: ProfileHeaderConfig,
     onClick: () -> Unit,
-    onShareClick: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onShareClick: () -> Unit = {},
 ) {
     val isSignedIn = state.email != null
     val accountLabel = if (isSignedIn) {

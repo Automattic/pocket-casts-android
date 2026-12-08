@@ -118,7 +118,7 @@ class EpisodeListAdapter(
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-        when (val item = getItem(position)) {
+        when (val item: BaseEpisode = getItem(position)) {
             is PodcastEpisode -> {
                 val episodeHolder = holder as EpisodeViewHolder
                 bindEpisodeViewHolder(episodeHolder, item, animateMultiSelection = false)
@@ -133,7 +133,7 @@ class EpisodeListAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: List<Any?>) {
         val animateMultiSelection = MULTI_SELECT_TOGGLE_PAYLOAD in payloads
-        when (val item = getItem(position)) {
+        when (val item: BaseEpisode = getItem(position)) {
             is PodcastEpisode -> {
                 val episodeHolder = holder as EpisodeViewHolder
                 bindEpisodeViewHolder(episodeHolder, item, animateMultiSelection = animateMultiSelection)

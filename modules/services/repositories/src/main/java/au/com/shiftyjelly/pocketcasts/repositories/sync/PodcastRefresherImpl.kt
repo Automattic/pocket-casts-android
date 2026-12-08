@@ -44,7 +44,7 @@ class PodcastRefresherImpl @Inject constructor(
             val insertEpisodes = mutableListOf<PodcastEpisode>()
             // Episodes that end up persisted (updated or inserted) whose alternate enclosures we should store.
             val persistedEpisodes = mutableListOf<PodcastEpisode>()
-            updatedPodcast.episodes.map { newEpisode ->
+            updatedPodcast.episodes.forEach { newEpisode ->
                 val existingEpisode = existingEpisodes.find { it.uuid == newEpisode.uuid }
                 if (existingEpisode != null) {
                     val originalEpisode = existingEpisode.copy()

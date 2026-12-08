@@ -90,7 +90,7 @@ internal class PlaylistSync(
             val existingPlaylistUuids = existingPlaylists.map(PlaylistEntity::uuid)
             existingPlaylists.forEach { playlist ->
                 val serverPlaylist = remainingPlaylistsMap[playlist.uuid] ?: return@forEach
-                applyServerPlaylist(playlist, serverPlaylist)
+                val _ = applyServerPlaylist(playlist, serverPlaylist)
             }
             val newPlaylists = remainingPlaylist
                 .mapNotNull { serverPlaylist ->
