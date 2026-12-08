@@ -74,7 +74,7 @@ class ProfileViewModel @Inject constructor(
     internal val profileHeaderState = combine(
         signInState,
         sharingFeatureFlag,
-    ) { state, isProfileSharingEnabled ->
+    ) { state: SignInState, isProfileSharingEnabled ->
         when (state) {
             is SignInState.SignedIn -> ProfileHeaderState(
                 imageUrl = Gravatar.getUrl(state.email),

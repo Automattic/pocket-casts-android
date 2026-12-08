@@ -43,7 +43,7 @@ class ReferralsGuestPassFragment : BaseFragment() {
 
         setBackgroundColor(view, ComposeColor.Transparent.toArgb())
 
-        val onDismiss = {
+        val onDismiss: () -> Unit = {
             (activity as? FragmentHostListener)?.closeBottomSheet()
         }
 
