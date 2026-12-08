@@ -94,7 +94,6 @@ class UpNextAdapter(
 
     var isPlaying: Boolean = false
         set(value) {
-            // Set on every playback tick, so only rebind the header when the value changes
             if (field == value) return
             field = value
             notifyItemChanged(0)
