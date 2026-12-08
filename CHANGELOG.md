@@ -1,6 +1,8 @@
 8.28
 -----
-
+*   Bug Fixes
+    *   Stop showing a playback error when the player times out while being released
+        ([#6503](https://github.com/Automattic/pocket-casts-android/pull/6503))
 
 8.27
 -----
