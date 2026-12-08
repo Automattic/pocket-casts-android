@@ -1,6 +1,8 @@
 8.28
 -----
-
+*   Bug Fixes
+    *   Fix the app freezing when opening Up Next from the full screen player with a very large Up Next
+        ([#6504](https://github.com/Automattic/pocket-casts-android/pull/6504))
 
 8.27
 -----
