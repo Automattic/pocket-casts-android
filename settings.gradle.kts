@@ -77,6 +77,9 @@ include(":modules:features:taskerplugin")
 include(":modules:features:transcripts")
 include(":modules:features:widgets")
 
+// lint checks
+include(":modules:lint-rules")
+
 // services
 include(":modules:services:analytics")
 include(":modules:services:analytics:testing")

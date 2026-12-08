@@ -93,6 +93,13 @@ dependencyAnalysis {
             }
         }
 
+        // Lint detector tests extend JUnit's TestCase through LintDetectorTest, which the plugin does not see
+        project(":modules:lint-rules") {
+            onUnusedDependencies {
+                exclude("junit:junit")
+            }
+        }
+
         project(":app") {
             onIncorrectConfiguration {
                 severity("warn")
@@ -401,6 +408,7 @@ subprojects {
             val lintChecks by configurations
             lintChecks(libs.security.lint)
             lintChecks(libs.wordpress.lint)
+            lintChecks(project(":modules:lint-rules"))
         }
     }
 
@@ -483,6 +491,7 @@ subprojects {
             val lintChecks by configurations
             lintChecks(libs.security.lint)
             lintChecks(libs.wordpress.lint)
+            lintChecks(project(":modules:lint-rules"))
         }
     }
 

@@ -19,6 +19,9 @@
 # ignore AboutLibraries versions such as -b02 and stick to the stable versions
 aboutlibraries = "15.3.0"
 android-gradle-plugin = "9.5.3"
+# Always the Android Gradle Plugin version plus 23.0.0. Lint skips the custom checks in modules/lint-rules when they are
+# compiled against a newer lint than the one AGP runs, so update both together.
+android-lint = "32.5.3"
 billing = "9.1.0"
 coil = "3.6.3"
 compose = "2026.08.00" # https://developer.android.com/jetpack/compose/bom/bom-mapping
@@ -153,6 +156,10 @@ horologist-media = { module = "com.google.android.horologist:horologist-media", 
 horologist-media-ui = { module = "com.google.android.horologist:horologist-media-ui", version.ref = "horologist" }
 horologist-media3-outputswitcher = { module = "com.google.android.horologist:horologist-media3-outputswitcher", version.ref = "horologist" }
 horologist-network-awarness-okhttp = { module = "com.google.android.horologist:horologist-network-awareness-okhttp", version.ref = "horologist" }
+
+# Android Lint (for the custom checks in :modules:lint-rules)
+android-lint-api = { module = "com.android.tools.lint:lint-api", version.ref = "android-lint" }
+android-lint-tests = { module = "com.android.tools.lint:lint-tests", version.ref = "android-lint" }
 
 # Lifecycle
 lifecycle-common = { module = "androidx.lifecycle:lifecycle-common", version.ref = "lifecycle" }
