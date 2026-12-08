@@ -1444,10 +1444,16 @@ open class PlaybackManager @Inject constructor(
                 val isPlaying = isPlaying()
 
                 if (isCurrentEpisode) {
-                    // when there is another episode in the Up Next and we are playing, don't stop so the foreground service isn't stopped
-                    val moreEpisodes = upNextQueue.size > 1
-                    if (moreEpisodes && isPlaying) {
-                        pause(transientLoss = true)
+                    // Don't stop if another episode is about to play.
+                    // Android won't let a stopped foreground service restart from the background.
+                    val keepService = shouldKeepPlaybackServiceForNextEpisode(
+                        isPlaying = isPlaying,
+                        queuedEpisodeCount = upNextQueue.size,
+                        autoPlayNextEpisodeOnEmpty = settings.autoPlayNextEpisodeOnEmpty.value,
+                    )
+                    if (keepService) {
+                        // Suspend rather than launch, so the pause can't land on the next episode.
+                        pauseSuspend(transientLoss = true)
                     } else {
                         stop()
                     }
@@ -3199,6 +3205,13 @@ internal fun castSessionFailureAction(
         CastManager.SessionFailureType.RESUME -> CastSessionFailureAction.Ignore
     }
 }
+
+// When Up Next is empty, Autoplay may still pick an episode. If it finds none, loadCurrentEpisode shuts playback down.
+internal fun shouldKeepPlaybackServiceForNextEpisode(
+    isPlaying: Boolean,
+    queuedEpisodeCount: Int,
+    autoPlayNextEpisodeOnEmpty: Boolean,
+): Boolean = isPlaying && (queuedEpisodeCount > 0 || autoPlayNextEpisodeOnEmpty)
 
 internal data class PrefetchRequest(
     val episodeUuid: String,
