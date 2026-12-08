@@ -1444,7 +1444,8 @@ open class PlaybackManager @Inject constructor(
                 val isPlaying = isPlaying()
 
                 if (isCurrentEpisode) {
-                    // Don't stop if another episode is about to play. Android won't let a stopped foreground service restart from the background.
+                    // Don't stop if another episode is about to play.
+                    // Android won't let a stopped foreground service restart from the background.
                     val keepService = shouldKeepPlaybackServiceForNextEpisode(
                         isPlaying = isPlaying,
                         queuedEpisodeCount = upNextQueue.size,
