@@ -1,7 +1,6 @@
 8.28
 -----
 
-
 8.27
 -----
 *   New Features
@@ -23,6 +22,10 @@
         ([#6484](https://github.com/Automattic/pocket-casts-android/pull/6484))
     *   Always show the skip buttons on Android Automotive's playing screen and let steering wheel buttons skip
         ([#6462](https://github.com/Automattic/pocket-casts-android/pull/6462))
+    *   Stop showing a playback error when the player times out while being released
+        ([#6503](https://github.com/Automattic/pocket-casts-android/pull/6503))
+    *   Fix the app freezing when opening Up Next from the full screen player with a very large Up Next
+        ([#6504](https://github.com/Automattic/pocket-casts-android/pull/6504))
 
 8.26
 -----

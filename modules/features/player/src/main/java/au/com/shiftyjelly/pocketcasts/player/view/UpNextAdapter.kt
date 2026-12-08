@@ -94,6 +94,7 @@ class UpNextAdapter(
 
     var isPlaying: Boolean = false
         set(value) {
+            if (field == value) return
             field = value
             notifyItemChanged(0)
         }
@@ -411,7 +412,11 @@ private val UPNEXT_ADAPTER_DIFF = object : DiffUtil.ItemCallback<Any>() {
         } else if (oldItem is UpNextPlaying && newItem is UpNextPlaying) {
             oldItem.episode.uuid == newItem.episode.uuid &&
                 oldItem.progressPercent == newItem.progressPercent &&
-                oldItem.episode.playedUpTo == newItem.episode.playedUpTo
+                oldItem.episode.title == newItem.episode.title &&
+                oldItem.episode.publishedDate == newItem.episode.publishedDate &&
+                oldItem.episode.duration == newItem.episode.duration &&
+                oldItem.episode.playedUpTo == newItem.episode.playedUpTo &&
+                oldItem.episode.downloadStatus == newItem.episode.downloadStatus
         } else {
             oldItem == newItem
         }
