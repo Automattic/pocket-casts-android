@@ -386,6 +386,7 @@ class MediaSessionManager(
                 val sourceView = media3RequestSource()
                 scope.launch { commandMutex.withLock { playbackManager.pauseSuspend(sourceView = sourceView) } }
             },
+            onPlayMediaItem = ::playMediaItem,
             onSeekTo = { positionMs ->
                 val sourceView = media3RequestSource()
                 scope.launch {
@@ -494,16 +495,18 @@ class MediaSessionManager(
         if (currentPlayer.wrappedPlayer === exoPlayer) return
         pendingPlayer = null
         castStatePlayer = null
-        val swapped = currentPlayer.swapPlayer(exoPlayer)
-        if (swapped.currentMediaItem.mediaId == MediaItem.DEFAULT_MEDIA_ID) {
-            swapped.clearMetadata()
+        currentPlayer.swapPlayer(exoPlayer)
+        if (currentPlayer.currentMediaItem.mediaId == MediaItem.DEFAULT_MEDIA_ID) {
+            currentPlayer.clearMetadata()
         }
-        forwardingPlayer = swapped
-        media3Session?.player = swapped
         placeholderPlayer?.release()
         placeholderPlayer = null
-        replayMetadataToPlayer(swapped)
+        replayMetadataToPlayer(currentPlayer)
         Timber.i("Media3 session player swapped")
+    }
+
+    private fun playMediaItem(mediaId: String) {
+        media3Callback?.playMediaId(mediaId, media3RequestSource())
     }
 
     private fun playQueueItem(episodeUuid: String) {
@@ -524,10 +527,8 @@ class MediaSessionManager(
         val currentPlayer = forwardingPlayer ?: return
         if (currentPlayer.wrappedPlayer is SeedStatePlayer) return
         val seed = SeedStatePlayer(Looper.getMainLooper())
-        val swapped = currentPlayer.swapPlayer(seed)
-        swapped.clearMetadata(title = context.getString(LR.string.automotive_nothing_playing_title))
-        forwardingPlayer = swapped
-        media3Session?.player = swapped
+        currentPlayer.swapPlayer(seed)
+        currentPlayer.clearMetadata(title = context.getString(LR.string.automotive_nothing_playing_title))
         placeholderPlayer?.release()
         placeholderPlayer = seed
     }
@@ -577,12 +578,7 @@ class MediaSessionManager(
         installCastPlayerInternal(player)
     }
 
-    /**
-     * Installs a [CastStatePlayer] into the Media3 session without ForwardingPlayer
-     * callbacks. CastStatePlayer already delegates transport commands (play, pause, seek,
-     * stop) to PlaybackManager via its own callbacks, so the ForwardingPlayer must NOT
-     * also have callbacks — otherwise every command fires twice.
-     */
+    /** Installs a [CastStatePlayer], which sends play, pause, seek and stop to PlaybackManager itself. */
     @OptIn(UnstableApi::class)
     @MainThread
     private fun installCastPlayerInternal(castPlayer: CastStatePlayer) {
@@ -594,33 +590,16 @@ class MediaSessionManager(
         }
         if (currentPlayer.wrappedPlayer === castPlayer) return
         pendingPlayer = null
-        val swapped = PocketCastsForwardingPlayer(
-            wrappedPlayer = castPlayer,
-            onSkipForward = {
-                val sourceView = media3RequestSource(default = SourceView.UNKNOWN)
-                scope.launch { commandMutex.withLock { playbackManager.skipForwardSuspend(sourceView = sourceView) } }
-            },
-            onSkipBack = {
-                val sourceView = media3RequestSource(default = SourceView.UNKNOWN)
-                scope.launch { commandMutex.withLock { playbackManager.skipBackwardSuspend(sourceView = sourceView) } }
-            },
-            onSkipToQueueItem = ::playQueueItem,
-            playGuard = currentPlayer.playGuard,
-            isAutomotive = isAutomotive,
-            queueTitle = context.getString(LR.string.up_next),
-        ).also { it.copyStateFrom(currentPlayer) }
-        forwardingPlayer = swapped
-        media3Session?.player = swapped
+        currentPlayer.swapPlayer(castPlayer, playerHandlesTransport = true)
         placeholderPlayer?.release()
         placeholderPlayer = null
-        replayMetadataToPlayer(swapped)
-        Timber.i("Media3 session cast player installed (no transport callbacks)")
+        replayMetadataToPlayer(currentPlayer)
+        Timber.i("Media3 session cast player installed")
     }
 
     /**
      * Asynchronously fetches the current episode metadata and artwork, then applies
-     * it to the given [player]. Guarded by an identity check so that a stale replay
-     * (e.g., if another player swap happened during the async work) is discarded.
+     * it to the given [player]. Discarded if the session or the current episode changed during the async work.
      *
      * Called after every player swap ([installPlayer], [installCastPlayerInternal],
      * [createSession]) to ensure the Media3 notification has content. This is
@@ -662,9 +641,11 @@ class MediaSessionManager(
                     null
                 }
                 withContext(Dispatchers.Main) {
-                    if (forwardingPlayer === player) {
+                    // The session keeps one player across swaps, so a replay for an episode that changed is stale
+                    val currentState = playbackManager.playbackStateRelay.blockingFirst()
+                    if (forwardingPlayer === player && currentState.episodeUuid == episode.uuid) {
                         player.updateMetadata(episode, podcast, showArtwork, useEpisodeArtwork, artworkData, artworkUri = wrappedArtworkUri, showRating = !isAutomotive)
-                        player.isTransientLoss = state.transientLoss
+                        player.isTransientLoss = currentState.transientLoss
                         updateMedia3CustomLayout()
                         media3Service?.triggerNotificationUpdate()
                     }
@@ -861,8 +842,11 @@ class MediaSessionManager(
                         null
                     }
                     player.updateMetadata(data.episode, data.podcast, data.showArtwork, data.useEpisodeArtwork, data.artworkData, artworkUri = wrappedUri, showRating = !isAutomotive)
+                    val transientLossChanged = player.isTransientLoss != data.state.transientLoss
                     player.isTransientLoss = data.state.transientLoss
                     updateMedia3CustomLayout()
+                    // The notification reads this flag but the player only sends events when its own state changes
+                    if (transientLossChanged) media3Service?.triggerNotificationUpdate()
                 },
                 onError = { Timber.e(it, "Error observing Media3 updates") },
             )
@@ -1119,6 +1103,7 @@ class MediaSessionManager(
             media3Session?.release()
             media3Session = null
             media3Service = null
+            forwardingPlayer?.detach()
             forwardingPlayer = null
             placeholderPlayer?.release()
             placeholderPlayer = null

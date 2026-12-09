@@ -130,10 +130,7 @@ class MediaSessionManagerObserverRestartTest {
         manager.startObserving()
         upNextChanges.value = loadedQueue()
         // Lets the observer handle the queue while there is no session to receive it
-        repeat(30) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-        }
+        awaitMainThread(attempts = 30) { false }
 
         manager.createSession(service)
 
@@ -148,8 +145,8 @@ class MediaSessionManagerObserverRestartTest {
         queue = listOf(episode("next-1"), episode("next-2")),
     )
 
-    private fun awaitMainThread(condition: () -> Boolean) {
-        repeat(200) {
+    private fun awaitMainThread(attempts: Int = 200, condition: () -> Boolean) {
+        repeat(attempts) {
             shadowOf(Looper.getMainLooper()).idle()
             if (condition()) return
             Thread.sleep(10)

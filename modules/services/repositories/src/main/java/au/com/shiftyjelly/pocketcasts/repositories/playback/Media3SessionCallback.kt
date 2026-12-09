@@ -168,7 +168,6 @@ internal class Media3SessionCallback(
             return Futures.immediateFuture(emptyList())
         }
 
-        val playSource = controller.toSource()
         val future = SettableFuture.create<List<MediaItem>>()
         scope.launch {
             commandMutex.withLock {
@@ -185,21 +184,26 @@ internal class Media3SessionCallback(
                         podcastManager.findPodcastByUuid(it.podcastUuid)
                     }
 
-                    val resolvedItem = buildEpisodeMediaItem(episode, podcast, mediaId)
-                    future.set(listOf(resolvedItem))
-
-                    if (playbackManager.getCurrentEpisode()?.uuid == episode.uuid) {
-                        playbackManager.playQueueSuspend(sourceView = playSource)
-                    } else {
-                        playbackManager.playNowSync(episode = episode, sourceView = playSource)
-                    }
+                    future.set(listOf(buildEpisodeMediaItem(episode, podcast, mediaId)))
                 } catch (e: Exception) {
-                    Timber.e(e, "Play from media ID failed")
+                    Timber.e(e, "Resolving media ID failed")
                     future.set(emptyList())
                 }
             }
         }
         return future
+    }
+
+    // Media3 follows onAddMediaItems with play(), so playback starts here rather than in both places
+    fun playMediaId(mediaId: String, sourceView: SourceView) {
+        launchCommand("Play from media ID") {
+            val episode = episodeManager.findEpisodeByUuid(AutoMediaId.fromMediaId(mediaId).episodeId)
+            if (episode == null || playbackManager.getCurrentEpisode()?.uuid == episode.uuid) {
+                playbackManager.playQueueSuspend(sourceView = sourceView)
+            } else {
+                playbackManager.playNowSync(episode = episode, sourceView = sourceView)
+            }
+        }
     }
 
     override fun onSetRating(

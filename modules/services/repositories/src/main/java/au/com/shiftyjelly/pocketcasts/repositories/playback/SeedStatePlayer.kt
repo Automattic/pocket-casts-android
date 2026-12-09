@@ -63,6 +63,8 @@ internal class SeedStatePlayer(
                         COMMAND_STOP,
                         COMMAND_GET_CURRENT_MEDIA_ITEM,
                         COMMAND_GET_METADATA,
+                        // ForwardingSimpleBasePlayer only reads the playlist with this, and READY needs a playlist
+                        COMMAND_GET_TIMELINE,
                     )
                     .build(),
             )
