@@ -883,7 +883,15 @@ class PocketCastsForwardingPlayerTest {
         assertEquals(0, forwardingPlayer.currentMediaItemIndex)
         assertEquals(0, forwardingPlayer.currentPeriodIndex)
         assertEquals(1, timeline.getIndexOfPeriod("next-1"))
-        assertEquals("Up Next", forwardingPlayer.playlistMetadata.title)
+    }
+
+    @Test
+    fun `queue title comes from the caller and survives a player swap`() {
+        val player = PocketCastsForwardingPlayer(mockPlayer, queueTitle = "À suivre")
+        val newWrappedPlayer = mock<Player> { on { applicationLooper } doReturn Looper.getMainLooper() }
+
+        assertEquals("À suivre", player.playlistMetadata.title)
+        assertEquals("À suivre", player.swapPlayer(newWrappedPlayer).playlistMetadata.title)
     }
 
     @Test

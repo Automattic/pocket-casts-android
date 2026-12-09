@@ -404,6 +404,7 @@ class MediaSessionManager(
                 }
             },
             isAutomotive = isAutomotive,
+            queueTitle = context.getString(LR.string.up_next),
         ).also { it.upNextItems = latestQueueItems }
 
         media3Callback = Media3SessionCallback(
@@ -607,6 +608,7 @@ class MediaSessionManager(
             onSkipToQueueItem = ::playQueueItem,
             playGuard = currentPlayer.playGuard,
             isAutomotive = isAutomotive,
+            queueTitle = context.getString(LR.string.up_next),
         ).also { it.copyStateFrom(currentPlayer) }
         forwardingPlayer = swapped
         media3Session?.player = swapped

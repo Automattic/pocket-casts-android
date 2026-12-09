@@ -1,6 +1,7 @@
 package au.com.shiftyjelly.pocketcasts.repositories.playback
 
 import android.content.ComponentName
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Looper
@@ -34,10 +35,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.spy
+import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @RunWith(RobolectricTestRunner::class)
 class MediaSessionManagerObserverRestartTest {
@@ -54,7 +58,11 @@ class MediaSessionManagerObserverRestartTest {
     fun setUp() {
         FeatureFlag.setEnabled(Feature.MEDIA3_SESSION, true)
         // The phone session's tap target is the app's launch activity
-        val context = RuntimeEnvironment.getApplication()
+        val application = RuntimeEnvironment.getApplication()
+        val resources = spy(application.resources).also { doReturn("Up Next").whenever(it).getString(LR.string.up_next) }
+        val context = object : ContextWrapper(application) {
+            override fun getResources() = resources
+        }
         val launcher = ComponentName(context, "Launcher")
         shadowOf(context.packageManager).apply {
             addActivityIfNotPresent(launcher)

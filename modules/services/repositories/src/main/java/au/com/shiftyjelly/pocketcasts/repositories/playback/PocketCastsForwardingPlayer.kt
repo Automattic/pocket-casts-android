@@ -48,7 +48,10 @@ class PocketCastsForwardingPlayer(
     private val onSkipToQueueItem: ((String) -> Unit)? = null,
     internal val playGuard: (() -> Boolean) = { true },
     private val isAutomotive: Boolean = false,
+    private val queueTitle: CharSequence? = null,
 ) : ForwardingPlayer(wrappedPlayer) {
+
+    private val queueMetadata = MediaMetadata.Builder().setTitle(queueTitle).build()
 
     private val isEmptyState: Boolean
         get() = isAutomotive && super.getCurrentTimeline().isEmpty
@@ -93,6 +96,7 @@ class PocketCastsForwardingPlayer(
             onSkipToQueueItem,
             playGuard,
             isAutomotive,
+            queueTitle,
         ).also { it.copyStateFrom(this) }
     }
 
@@ -215,7 +219,7 @@ class PocketCastsForwardingPlayer(
 
     override fun getCurrentPeriodIndex(): Int = if (hasQueue) 0 else super.getCurrentPeriodIndex()
 
-    override fun getPlaylistMetadata(): MediaMetadata = UP_NEXT_PLAYLIST_METADATA
+    override fun getPlaylistMetadata(): MediaMetadata = queueMetadata
 
     override fun isCommandAvailable(command: Int): Boolean {
         val useOwnCommands = isEmptyState || command in OWN_COMMANDS
@@ -438,8 +442,6 @@ private val OWN_COMMANDS = setOf(
     Player.COMMAND_GET_TIMELINE,
     Player.COMMAND_SEEK_TO_MEDIA_ITEM,
 )
-
-private val UP_NEXT_PLAYLIST_METADATA = MediaMetadata.Builder().setTitle("Up Next").build()
 
 /** A static timeline with one window and one period per item, used to publish the Up Next queue. */
 @OptIn(UnstableApi::class)
