@@ -720,7 +720,10 @@ class AddFileActivity :
             .build()
         player.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
-                val episodeMetadata = EpisodeFileMetadata()
+                // A per-file prefix stops every import from writing its artwork to the same cache file.
+                // It must not be the bare uuid: that becomes the saved episode's uuid, and the artwork
+                // loaders would then prefer this cache file over the tint or image the user picked.
+                val episodeMetadata = EpisodeFileMetadata(filenamePrefix = "add-file-$uuid")
                 episodeMetadata.read(tracks, useEpisodeArtwork = true, this@AddFileActivity)
                 episodeMetadata.embeddedArtworkPath?.let {
                     val artworkUri = Uri.parse(it)
