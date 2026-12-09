@@ -127,7 +127,7 @@ internal class BookmarkSync(
             val existingBookmarksUuids = existingBookmarks.map(Bookmark::uuid)
             existingBookmarks.forEach { bookmark ->
                 val serverBookmark = remainingBookmarksMap[bookmark.uuid] ?: return@forEach
-                applyServerBookmark(bookmark, serverBookmark)
+                val _ = applyServerBookmark(bookmark, serverBookmark)
             }
             val newBookmarks = remainingBookmarks.mapNotNull { serverBookmark ->
                 if (getUuid(serverBookmark) !in existingBookmarksUuids) {

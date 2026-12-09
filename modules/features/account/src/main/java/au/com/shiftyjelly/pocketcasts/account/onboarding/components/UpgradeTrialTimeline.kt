@@ -195,7 +195,7 @@ fun UpgradeTrialTimeline(
         layout(constraints.maxWidth, totalHeight) {
             var offsetY = 0
             val textOffsetX = iconSizePx + iconPaddingPx
-            iconPlaceables.zip(textPlaceables) { icon, text ->
+            iconPlaceables.zip(textPlaceables).forEach { (icon, text) ->
                 iconCenterYPositions.add((offsetY + icon.height / 2f))
                 icon.placeRelative(0, offsetY)
                 text.placeRelative(textOffsetX.toInt(), offsetY + max(0, (icon.height - text.height) / 2))
