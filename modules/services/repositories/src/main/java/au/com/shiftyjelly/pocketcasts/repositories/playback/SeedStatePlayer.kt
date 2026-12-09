@@ -29,8 +29,7 @@ internal class SeedStatePlayer(
     applicationLooper: Looper,
 ) : SimpleBasePlayer(applicationLooper) {
 
-    var isSeeded = false
-        private set
+    private var seeded = false
     private var positionMs = 0L
 
     private val placeholderItem = MediaItemData.Builder("seed-placeholder")
@@ -39,16 +38,17 @@ internal class SeedStatePlayer(
 
     /**
      * Transitions the player to [STATE_READY] with a single placeholder item
-     * at the given position. Call on the main thread.
+     * at the given position. Repeat calls at the same position are ignored. Call on the main thread.
      */
     fun seed(positionMs: Long) {
-        isSeeded = true
+        if (seeded && this.positionMs == positionMs) return
+        seeded = true
         this.positionMs = positionMs
         invalidateState()
     }
 
     override fun getState(): State {
-        if (!isSeeded) {
+        if (!seeded) {
             return State.Builder()
                 .setAvailableCommands(Player.Commands.EMPTY)
                 .setPlaybackState(STATE_IDLE)

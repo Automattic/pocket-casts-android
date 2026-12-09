@@ -61,9 +61,14 @@ class PocketCastsForwardingPlayer(
 
     // Up Next after the current episode, exposed as timeline windows 1..n so Media3 publishes them as the queue
     internal var upNextItems: List<MediaItem> = emptyList()
+        private set
+
+    // Drops the current episode while a stale queue still lists it, so period uids stay unique
+    private val queuedItems: List<MediaItem>
+        get() = upNextItems.filterNot { it.mediaId == currentMediaItem.mediaId }
 
     private val hasQueue: Boolean
-        get() = upNextItems.isNotEmpty() && !isEmptyState
+        get() = !isEmptyState && queuedItems.isNotEmpty()
 
     /**
      * Indicates the player is in a transient loss state (e.g., audio focus lost temporarily).
@@ -155,11 +160,13 @@ class PocketCastsForwardingPlayer(
 
     private fun publishCurrentItem(item: MediaItem) {
         val episodeChanged = previousMediaId != item.mediaId
+        val itemChanged = item != currentMediaItem
+        val hadQueue = hasQueue
         previousMediaId = item.mediaId
         currentMediaItem = item
 
-        // The queue's first window is the current episode, so a new episode changes the timeline
-        if (episodeChanged && hasQueue) notifyTimelineChanged()
+        // The queue's first window is the current item, and metadata callbacks don't republish the timeline
+        if (itemChanged && (hadQueue || hasQueue)) notifyTimelineChanged()
         listeners.forEach { listener ->
             listener.onMediaMetadataChanged(item.mediaMetadata)
             if (episodeChanged) {
@@ -212,12 +219,19 @@ class PocketCastsForwardingPlayer(
     override fun getMediaMetadata(): MediaMetadata = currentMediaItem.mediaMetadata
 
     override fun getCurrentTimeline(): Timeline {
-        return if (hasQueue) QueueTimeline(listOf(currentMediaItem) + upNextItems) else super.getCurrentTimeline()
+        return if (hasQueue) QueueTimeline(listOf(currentMediaItem) + queuedItems) else super.getCurrentTimeline()
     }
 
     override fun getCurrentMediaItemIndex(): Int = if (hasQueue) 0 else super.getCurrentMediaItemIndex()
 
     override fun getCurrentPeriodIndex(): Int = if (hasQueue) 0 else super.getCurrentPeriodIndex()
+
+    override fun getMediaItemCount(): Int = if (hasQueue) currentTimeline.windowCount else super.getMediaItemCount()
+
+    override fun getMediaItemAt(index: Int): MediaItem {
+        if (!hasQueue) return super.getMediaItemAt(index)
+        return currentTimeline.getWindow(index, Timeline.Window()).mediaItem
+    }
 
     override fun getPlaylistMetadata(): MediaMetadata = queueMetadata
 
@@ -260,7 +274,7 @@ class PocketCastsForwardingPlayer(
     }
 
     private fun skipToQueueItem(mediaItemIndex: Int) {
-        val mediaId = upNextItems.getOrNull(mediaItemIndex - 1)?.mediaId ?: return
+        val mediaId = queuedItems.getOrNull(mediaItemIndex - 1)?.mediaId ?: return
         onSkipToQueueItem?.invoke(mediaId)
     }
 
@@ -378,15 +392,8 @@ class PocketCastsForwardingPlayer(
         if (!listeners.contains(listener)) {
             listeners.add(listener)
         }
-        // Media3 sessions read the queue from the timeline argument, so swap in ours for the wrapped player's
-        val wrapped = wrappedListeners.getOrPut(listener) {
-            object : Player.Listener by listener {
-                override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-                    listener.onTimelineChanged(currentTimeline, reason)
-                }
-            }
-        }
-        super.addListener(wrapped)
+        // Media3 sessions read the queue and commands from callback arguments, so swap in ours for the wrapped player's
+        super.addListener(wrappedListeners.getOrPut(listener) { QueueTimelineListener(listener, this) })
     }
 
     override fun removeListener(listener: Player.Listener) {
@@ -503,5 +510,5 @@ internal class QueueTimeline(private val items: List<MediaItem>) : Timeline() {
 
     override fun getUidOfPeriod(periodIndex: Int): Any = items[periodIndex].mediaId
 
-    private fun MediaItem.durationUs(): Long = mediaMetadata.durationMs?.let(Util::msToUs) ?: C.TIME_UNSET
+    private fun MediaItem.durationUs(): Long = mediaMetadata.durationMs?.takeIf { it > 0 }?.let(Util::msToUs) ?: C.TIME_UNSET
 }

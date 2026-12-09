@@ -3,6 +3,7 @@ package au.com.shiftyjelly.pocketcasts.repositories.playback
 import android.net.Uri
 import android.os.Looper
 import androidx.media3.common.C
+import androidx.media3.common.FlagSet
 import androidx.media3.common.HeartRating
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -946,6 +947,33 @@ class PocketCastsForwardingPlayerTest {
     }
 
     @Test
+    fun `wrapped listener forwards every other event from the wrapped player`() {
+        val wrappedListeners = argumentCaptor<Player.Listener>()
+        val listener = mock<Player.Listener>()
+        forwardingPlayer.addListener(listener)
+        verify(mockPlayer).addListener(wrappedListeners.capture())
+        val events = Player.Events(FlagSet.Builder().add(Player.EVENT_PLAYBACK_STATE_CHANGED).build())
+
+        wrappedListeners.firstValue.onPlaybackStateChanged(Player.STATE_READY)
+        wrappedListeners.firstValue.onIsPlayingChanged(true)
+        wrappedListeners.firstValue.onEvents(mockPlayer, events)
+
+        verify(listener).onPlaybackStateChanged(Player.STATE_READY)
+        verify(listener).onIsPlayingChanged(true)
+        verify(listener).onEvents(any(), eq(events))
+    }
+
+    @Test
+    fun `QueueTimelineListener forwards every Player Listener method`() {
+        // Fails when a Media3 upgrade adds a listener method the wrapper would otherwise silently drop
+        val missing = Player.Listener::class.java.declaredMethods.filterNot { method ->
+            runCatching { QueueTimelineListener::class.java.getDeclaredMethod(method.name, *method.parameterTypes) }.isSuccess
+        }
+
+        assertEquals(emptyList<String>(), missing.map { it.toString() })
+    }
+
+    @Test
     fun `removeListener removes the wrapper registered with the wrapped player`() {
         val wrappedListeners = argumentCaptor<Player.Listener>()
         val listener = mock<Player.Listener>()
@@ -1022,6 +1050,33 @@ class PocketCastsForwardingPlayerTest {
 
         assertEquals(listOf("current", "next-1"), forwarding.currentTimeline.mediaIds())
         assertTrue(forwarding.availableCommands.contains(Player.COMMAND_GET_TIMELINE))
+    }
+
+    @Test
+    fun `a stale queue that still lists the new current episode does not duplicate it`() {
+        val skippedTo = mutableListOf<String>()
+        val player = PocketCastsForwardingPlayer(mockPlayer, onSkipToQueueItem = { skippedTo += it })
+        player.updateQueue(listOf(queueItem("next-1"), queueItem("next-2")))
+
+        player.updateMetadata(createPodcastEpisode(uuid = "next-1"), podcast = null)
+        player.seekToDefaultPosition(1)
+
+        assertEquals(listOf("next-1", "next-2"), player.currentTimeline.mediaIds())
+        assertEquals(2, player.mediaItemCount)
+        assertEquals("next-2", player.getMediaItemAt(1).mediaId)
+        assertEquals(listOf("next-2"), skippedTo)
+    }
+
+    @Test
+    fun `wrapped player command changes are reported with this player's commands`() {
+        val wrappedListeners = argumentCaptor<Player.Listener>()
+        val listener = mock<Player.Listener>()
+        forwardingPlayer.addListener(listener)
+        verify(mockPlayer).addListener(wrappedListeners.capture())
+
+        wrappedListeners.firstValue.onAvailableCommandsChanged(Player.Commands.EMPTY)
+
+        verify(listener).onAvailableCommandsChanged(forwardingPlayer.availableCommands)
     }
 
     private fun queueItem(uuid: String) = MediaItem.Builder()

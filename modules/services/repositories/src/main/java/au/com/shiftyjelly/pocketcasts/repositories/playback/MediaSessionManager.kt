@@ -348,6 +348,7 @@ class MediaSessionManager(
         val wasReleased = scope.coroutineContext[Job]?.isActive != true
         if (wasReleased) {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            // startObserving() can subscribe after release(), so drop those before observing again
             disposables.clear()
         }
         val seedPlayer = SeedStatePlayer(Looper.getMainLooper())
@@ -405,7 +406,7 @@ class MediaSessionManager(
             },
             isAutomotive = isAutomotive,
             queueTitle = context.getString(LR.string.up_next),
-        ).also { it.upNextItems = latestQueueItems }
+        ).also { it.updateQueue(latestQueueItems) }
 
         media3Callback = Media3SessionCallback(
             playbackManager = playbackManager,
@@ -514,9 +515,7 @@ class MediaSessionManager(
     @OptIn(UnstableApi::class)
     @MainThread
     private fun seedPlaceholder(player: PocketCastsForwardingPlayer, episode: BaseEpisode) {
-        val seedPlayer = player.wrappedPlayer as? SeedStatePlayer ?: return
-        if (seedPlayer.isSeeded) return
-        seedPlayer.seed(episode.playedUpToMs.toLong())
+        (player.wrappedPlayer as? SeedStatePlayer)?.seed(episode.playedUpToMs.toLong())
     }
 
     @OptIn(UnstableApi::class)
@@ -901,10 +900,11 @@ class MediaSessionManager(
             .map { state -> (state as? UpNextQueue.State.Loaded)?.queue?.take(MEDIA3_QUEUE_MAX_ITEMS).orEmpty() }
             .distinctUntilChanged()
         val useEpisodeArtwork = settings.artworkConfiguration.flow.map { it.useEpisodeArtwork }.distinctUntilChanged()
-        combine(queueEpisodes, useEpisodeArtwork) { episodes, useEpisodeArtwork ->
+        val showArtwork = settings.showArtworkOnLockScreen.flow
+        combine(queueEpisodes, useEpisodeArtwork, showArtwork) { episodes, useEpisodeArtwork, showArtwork ->
             // Caught here rather than downstream so one failed build doesn't end queue updates for the session
             try {
-                buildQueueMediaItems(episodes, useEpisodeArtwork)
+                buildQueueMediaItems(episodes, useEpisodeArtwork, showArtwork)
             } catch (e: Exception) {
                 Timber.e(e, "Failed to build the Up Next queue for the Media3 session")
                 null
@@ -922,13 +922,18 @@ class MediaSessionManager(
             .launchIn(scope)
     }
 
-    private fun buildQueueMediaItems(episodes: List<BaseEpisode>, useEpisodeArtwork: Boolean): List<MediaItem> {
+    private fun buildQueueMediaItems(
+        episodes: List<BaseEpisode>,
+        useEpisodeArtwork: Boolean,
+        showArtwork: Boolean,
+    ): List<MediaItem> {
         val podcastsByUuid = mutableMapOf<String, Podcast?>()
         return episodes.map { episode ->
             val podcast = (episode as? PodcastEpisode)?.podcastUuid?.let { podcastUuid ->
                 podcastsByUuid.getOrPut(podcastUuid) { podcastManager.findPodcastByUuidBlocking(podcastUuid) }
             }
-            buildEpisodeMediaItem(episode, podcast, artworkUri = resolveAndWrapArtworkUri(episode, podcast, useEpisodeArtwork))
+            val artworkUri = if (showArtwork) resolveAndWrapArtworkUri(episode, podcast, useEpisodeArtwork) else null
+            buildEpisodeMediaItem(episode, podcast, artworkUri = artworkUri)
         }
     }
 
