@@ -75,6 +75,7 @@ class PodcastRefresherImplTest {
             explicit = podcast.explicit,
             webFeed = podcast.webFeed,
             networkListId = podcast.networkListId,
+            podcastUrl = podcast.podcastUrl,
         )
     }
 
@@ -98,6 +99,7 @@ class PodcastRefresherImplTest {
             explicit = existingPodcast.explicit,
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -121,6 +123,7 @@ class PodcastRefresherImplTest {
             explicit = existingPodcast.explicit,
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -144,6 +147,7 @@ class PodcastRefresherImplTest {
             explicit = existingPodcast.explicit,
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -167,6 +171,7 @@ class PodcastRefresherImplTest {
             explicit = existingPodcast.explicit,
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -192,6 +197,7 @@ class PodcastRefresherImplTest {
             explicit = existingPodcast.explicit,
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -215,6 +221,7 @@ class PodcastRefresherImplTest {
             explicit = existingPodcast.explicit,
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -238,6 +245,7 @@ class PodcastRefresherImplTest {
             explicit = existingPodcast.explicit,
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -261,6 +269,7 @@ class PodcastRefresherImplTest {
             explicit = existingPodcast.explicit,
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -284,6 +293,7 @@ class PodcastRefresherImplTest {
             explicit = true,
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -307,6 +317,7 @@ class PodcastRefresherImplTest {
             explicit = true,
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -330,6 +341,7 @@ class PodcastRefresherImplTest {
             explicit = existingPodcast.explicit,
             webFeed = true,
             networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -363,6 +375,7 @@ class PodcastRefresherImplTest {
             explicit = existingPodcast.explicit,
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -390,6 +403,7 @@ class PodcastRefresherImplTest {
             explicit = existingPodcast.explicit,
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -413,6 +427,7 @@ class PodcastRefresherImplTest {
             explicit = existingPodcast.explicit,
             webFeed = existingPodcast.webFeed,
             networkListId = "cdb75bc0-9f5a-4217-b1ca-f573821a7913",
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -436,6 +451,7 @@ class PodcastRefresherImplTest {
             explicit = existingPodcast.explicit,
             webFeed = existingPodcast.webFeed,
             networkListId = "cdb75bc0-9f5a-4217-b1ca-f573821a7913",
+            podcastUrl = existingPodcast.podcastUrl,
         )
     }
 
@@ -452,6 +468,7 @@ class PodcastRefresherImplTest {
         explicit: Boolean? = null,
         webFeed: Boolean = false,
         networkListId: String? = null,
+        podcastUrl: String? = null,
     ) = Podcast(
         uuid = uuid,
         title = title,
@@ -465,5 +482,6 @@ class PodcastRefresherImplTest {
         explicit = explicit,
         webFeed = webFeed,
         networkListId = networkListId,
+        podcastUrl = podcastUrl,
     )
 }

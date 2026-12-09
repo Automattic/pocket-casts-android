@@ -256,7 +256,7 @@ class PodcastDaoTest {
         return Triple(podcast1, podcast2, unsubscribed)
     }
 
-    private suspend fun PodcastDao.updateRefreshFor(uuid: String, networkListId: String?) = updateRefresh(
+    private suspend fun PodcastDao.updateRefreshFor(uuid: String, networkListId: String? = null, podcastUrl: String? = null) = updateRefresh(
         uuid = uuid,
         title = "Analog(ue)",
         author = "Relay",
@@ -269,5 +269,6 @@ class PodcastDaoTest {
         explicit = null,
         webFeed = false,
         networkListId = networkListId,
+        podcastUrl = podcastUrl,
     )
 }
