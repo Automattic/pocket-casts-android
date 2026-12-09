@@ -44,6 +44,7 @@ import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewServiceManager
 import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewServiceManagerImpl
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.adapters.Rfc3339DateJsonAdapter
+import dagger.BindsOptionalOf
 import dagger.Lazy
 import dagger.Module
 import dagger.Provides
@@ -54,11 +55,13 @@ import io.reactivex.schedulers.Schedulers
 import java.io.File
 import java.util.Date
 import java.util.Locale
+import java.util.Optional
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
 import okhttp3.Cache
 import okhttp3.Dispatcher
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.adapter.rxjava2.RxJava2CallAdapterFactory
@@ -131,9 +134,13 @@ class NetworkModule {
     @Provides
     @Singleton
     @Raw
-    fun provideRawClient(dispatcher: Dispatcher): OkHttpClient {
+    fun provideRawClient(
+        dispatcher: Dispatcher,
+        @LustroNetworkInterceptor lustroNetworkInterceptor: Optional<Interceptor>,
+    ): OkHttpClient {
         return OkHttpClient.Builder()
             .dispatcher(dispatcher)
+            .apply { lustroNetworkInterceptor.ifPresent { addInterceptor(it) } }
             .build()
     }
 
@@ -554,3 +561,19 @@ annotation class AnalyticsLiveRetrofit
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class WebFeedsServiceRetrofit
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class LustroNetworkInterceptor
+
+/**
+ * Only the phone app provides the Lustro debug interceptor, so the other apps that share this module
+ * (automotive, wear) build their HTTP client without it.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class LustroNetworkInterceptorModule {
+    @BindsOptionalOf
+    @LustroNetworkInterceptor
+    abstract fun lustroNetworkInterceptor(): Interceptor
+}
