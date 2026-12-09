@@ -59,6 +59,8 @@ import com.google.firebase.FirebaseApp
 import com.squareup.moshi.Moshi
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
+import io.github.twinsen81.lustro.Lustro
+import io.github.twinsen81.lustro.work.WorkDebugTab
 import java.io.File
 import java.util.concurrent.Executors
 import javax.inject.Inject
@@ -155,6 +157,10 @@ class PocketCastsApplication :
 
     @Inject lateinit var whatsNewManager: Lazy<WhatsNewManager>
 
+    @Inject lateinit var lustro: Lustro
+
+    @Inject lateinit var lustroWorkTab: WorkDebugTab
+
     override fun onCreate() {
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(
@@ -174,6 +180,10 @@ class PocketCastsApplication :
         }
 
         super.onCreate()
+
+        if (BuildConfig.DEBUG) {
+            lustro.start()
+        }
 
         PlaybackServiceToggle.ensureCorrectServiceEnabled(this)
 
@@ -216,6 +226,7 @@ class PocketCastsApplication :
             .setWorkerCoroutineContext(Dispatchers.IO)
             .setExecutor(Executors.newFixedThreadPool(3))
             .setJobSchedulerJobIdRange(1000, 20000)
+            .let(lustroWorkTab::configure)
             .build()
 
     private fun refreshWhatsNewWhenForegrounded() {
