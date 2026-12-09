@@ -134,13 +134,9 @@ class NetworkModule {
     @Provides
     @Singleton
     @Raw
-    fun provideRawClient(
-        dispatcher: Dispatcher,
-        @LustroNetworkInterceptor lustroNetworkInterceptor: Optional<Interceptor>,
-    ): OkHttpClient {
+    fun provideRawClient(dispatcher: Dispatcher): OkHttpClient {
         return OkHttpClient.Builder()
             .dispatcher(dispatcher)
-            .apply { lustroNetworkInterceptor.ifPresent { addInterceptor(it) } }
             .build()
     }
 
@@ -151,10 +147,12 @@ class NetworkModule {
         @Raw client: OkHttpClient,
         @Cached cache: Cache,
         @Cached interceptors: List<@JvmSuppressWildcards OkHttpInterceptor>,
+        @LustroNetworkInterceptor lustroNetworkInterceptor: Optional<Interceptor>,
     ): OkHttpClient {
         return client.newBuilder()
             .cache(cache)
             .addInterceptors(interceptors)
+            .addLustroInterceptor(lustroNetworkInterceptor)
             .connectTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
@@ -167,9 +165,11 @@ class NetworkModule {
     fun provideNoCacheClient(
         @Raw client: OkHttpClient,
         @NoCache interceptors: List<@JvmSuppressWildcards OkHttpInterceptor>,
+        @LustroNetworkInterceptor lustroNetworkInterceptor: Optional<Interceptor>,
     ): OkHttpClient {
         return client.newBuilder()
             .addInterceptors(interceptors)
+            .addLustroInterceptor(lustroNetworkInterceptor)
             .connectTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
@@ -182,9 +182,11 @@ class NetworkModule {
     fun provideNoCacheTokenedClient(
         @Raw client: OkHttpClient,
         @NoCacheTokened interceptors: List<@JvmSuppressWildcards OkHttpInterceptor>,
+        @LustroNetworkInterceptor lustroNetworkInterceptor: Optional<Interceptor>,
     ): OkHttpClient {
         return client.newBuilder()
             .addInterceptors(interceptors)
+            .addLustroInterceptor(lustroNetworkInterceptor)
             .connectTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
@@ -197,9 +199,11 @@ class NetworkModule {
     fun provideDownloadsClient(
         @Raw client: OkHttpClient,
         @Downloads interceptors: List<@JvmSuppressWildcards OkHttpInterceptor>,
+        @LustroNetworkInterceptor lustroNetworkInterceptor: Optional<Interceptor>,
     ): OkHttpClient {
         return client.newBuilder()
             .addInterceptors(interceptors)
+            .addLustroInterceptor(lustroNetworkInterceptor)
             .connectTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -213,10 +217,12 @@ class NetworkModule {
         @Raw client: OkHttpClient,
         @Transcripts cache: Cache,
         @Transcripts interceptors: List<@JvmSuppressWildcards OkHttpInterceptor>,
+        @LustroNetworkInterceptor lustroNetworkInterceptor: Optional<Interceptor>,
     ): OkHttpClient {
         return client.newBuilder()
             .cache(cache)
             .addInterceptors(interceptors)
+            .addLustroInterceptor(lustroNetworkInterceptor)
             .connectTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -230,9 +236,11 @@ class NetworkModule {
     fun providePlayerClient(
         @Raw client: OkHttpClient,
         @Player interceptors: List<@JvmSuppressWildcards OkHttpInterceptor>,
+        @LustroNetworkInterceptor lustroNetworkInterceptor: Optional<Interceptor>,
     ): OkHttpClient {
         return client.newBuilder()
             .addInterceptors(interceptors)
+            .addLustroInterceptor(lustroNetworkInterceptor)
             .connectTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
@@ -245,9 +253,11 @@ class NetworkModule {
     fun provideArtworkClient(
         @Raw client: OkHttpClient,
         @Artwork interceptors: List<@JvmSuppressWildcards OkHttpInterceptor>,
+        @LustroNetworkInterceptor lustroNetworkInterceptor: Optional<Interceptor>,
     ): OkHttpClient {
         return client.newBuilder()
             .addInterceptors(interceptors)
+            .addLustroInterceptor(lustroNetworkInterceptor)
             .build()
     }
 
@@ -567,8 +577,16 @@ annotation class WebFeedsServiceRetrofit
 annotation class LustroNetworkInterceptor
 
 /**
+ * Adds the Lustro debug interceptor after the client's own interceptors, so Lustro records requests as they are
+ * sent: with the auth token, user agent and i18n headers, and with each retry as its own call.
+ */
+private fun OkHttpClient.Builder.addLustroInterceptor(interceptor: Optional<Interceptor>) = apply {
+    interceptor.ifPresent { addInterceptor(it) }
+}
+
+/**
  * Only the phone app provides the Lustro debug interceptor, so the other apps that share this module
- * (automotive, wear) build their HTTP client without it.
+ * (automotive, wear, TV) build their HTTP clients without it.
  */
 @Module
 @InstallIn(SingletonComponent::class)
