@@ -5,6 +5,8 @@
         ([#6503](https://github.com/Automattic/pocket-casts-android/pull/6503))
     *   Fix the app freezing when opening Up Next from the full screen player with a very large Up Next
         ([#6504](https://github.com/Automattic/pocket-casts-android/pull/6504))
+    *   Update a podcast's website link when the podcast's website changes
+        ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
     *   Fix Auto Restart Sleep Timer not restarting the timer when playback resumes within 5 minutes, including after adding time
         ([#6406](https://github.com/Automattic/pocket-casts-android/pull/6406))
 

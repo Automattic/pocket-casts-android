@@ -138,6 +138,33 @@ dependencies {
 
     debugProdImplementation(libs.compose.ui.tooling)
 
+    // Lustro is active only in debuggable builds. No-op artifacts keep the shared
+    // integration source safe for release and prototype variants.
+    debugImplementation(libs.lustro)
+    debugImplementation(libs.lustro.logs)
+    debugImplementation(libs.lustro.prefs)
+    debugImplementation(libs.lustro.screen)
+    debugImplementation(libs.lustro.sqlite)
+    debugImplementation(libs.lustro.work)
+    debugProdImplementation(libs.lustro)
+    debugProdImplementation(libs.lustro.logs)
+    debugProdImplementation(libs.lustro.prefs)
+    debugProdImplementation(libs.lustro.screen)
+    debugProdImplementation(libs.lustro.sqlite)
+    debugProdImplementation(libs.lustro.work)
+    prototypeImplementation(libs.lustro.noop)
+    prototypeImplementation(libs.lustro.logs.noop)
+    prototypeImplementation(libs.lustro.prefs.noop)
+    prototypeImplementation(libs.lustro.screen.noop)
+    prototypeImplementation(libs.lustro.sqlite.noop)
+    prototypeImplementation(libs.lustro.work.noop)
+    releaseImplementation(libs.lustro.noop)
+    releaseImplementation(libs.lustro.logs.noop)
+    releaseImplementation(libs.lustro.prefs.noop)
+    releaseImplementation(libs.lustro.screen.noop)
+    releaseImplementation(libs.lustro.sqlite.noop)
+    releaseImplementation(libs.lustro.work.noop)
+
     testImplementation(libs.coroutines.test)
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
