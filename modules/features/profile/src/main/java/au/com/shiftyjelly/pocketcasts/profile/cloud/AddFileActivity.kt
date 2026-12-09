@@ -153,6 +153,7 @@ class AddFileActivity :
     var bitmap: Bitmap? by mutableStateOf(null)
 
     var player: ExoPlayer? = null
+    private val metadataCacheFiles = mutableSetOf<String>()
     var length: Long? = null
     var sizeInBytes: Long? = null
 
@@ -466,6 +467,19 @@ class AddFileActivity :
     override fun onDestroy() {
         super.onDestroy()
         player?.release()
+        deleteMetadataCacheFiles()
+    }
+
+    // Each import writes its images to its own cache files, so remove them once the screen is gone.
+    // Saving uses the bitmap already in memory, not these files.
+    private fun deleteMetadataCacheFiles() {
+        val paths = metadataCacheFiles.toList()
+        metadataCacheFiles.clear()
+        launch(Dispatchers.IO) {
+            paths.forEach { path ->
+                runCatching { File(path).delete() }.onFailure { Timber.e(it, "Failed to delete Add File cache file") }
+            }
+        }
     }
 
     private fun saveFile() {
@@ -725,6 +739,8 @@ class AddFileActivity :
                 // loaders would then prefer this cache file over the tint or image the user picked.
                 val episodeMetadata = EpisodeFileMetadata(filenamePrefix = "add-file-$uuid")
                 episodeMetadata.read(tracks, useEpisodeArtwork = true, this@AddFileActivity)
+                metadataCacheFiles += listOfNotNull(episodeMetadata.embeddedArtworkPath) +
+                    episodeMetadata.chapters.mapNotNull { it.imagePath }
                 episodeMetadata.embeddedArtworkPath?.let {
                     val artworkUri = Uri.parse(it)
                     loadImageFromUri(artworkUri, isFile = true)
