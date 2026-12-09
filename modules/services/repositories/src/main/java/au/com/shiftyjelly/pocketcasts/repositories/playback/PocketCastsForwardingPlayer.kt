@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Looper
 import androidx.annotation.MainThread
 import androidx.annotation.OptIn
+import androidx.media3.common.AdPlaybackState
 import androidx.media3.common.C
 import androidx.media3.common.FlagSet
 import androidx.media3.common.ForwardingPlayer
@@ -11,7 +12,9 @@ import androidx.media3.common.HeartRating
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
@@ -42,6 +45,7 @@ class PocketCastsForwardingPlayer(
     private val onPlay: (() -> Unit)? = null,
     private val onPause: (() -> Unit)? = null,
     private val onSeekTo: ((Long) -> Unit)? = null,
+    private val onSkipToQueueItem: ((String) -> Unit)? = null,
     internal val playGuard: (() -> Boolean) = { true },
     private val isAutomotive: Boolean = false,
 ) : ForwardingPlayer(wrappedPlayer) {
@@ -52,6 +56,12 @@ class PocketCastsForwardingPlayer(
     internal var currentMediaItem: MediaItem = MediaItem.EMPTY
     internal var previousMediaId: String? = null
 
+    // Up Next after the current episode, exposed as timeline windows 1..n so Media3 publishes them as the queue
+    internal var upNextItems: List<MediaItem> = emptyList()
+
+    private val hasQueue: Boolean
+        get() = upNextItems.isNotEmpty() && !isEmptyState
+
     /**
      * Indicates the player is in a transient loss state (e.g., audio focus lost temporarily).
      * Media3 has no built-in equivalent. The notification provider reads this to decide
@@ -61,7 +71,7 @@ class PocketCastsForwardingPlayer(
 
     /**
      * Creates a new [PocketCastsForwardingPlayer] wrapping [newPlayer] while
-     * preserving the current metadata and transient loss state.
+     * preserving the current metadata, Up Next queue and transient loss state.
      *
      * After calling this, install the returned player on the MediaSession:
      * ```
@@ -72,11 +82,25 @@ class PocketCastsForwardingPlayer(
     @MainThread
     fun swapPlayer(newPlayer: Player): PocketCastsForwardingPlayer {
         checkMainThread()
-        return PocketCastsForwardingPlayer(newPlayer, onSkipForward, onSkipBack, onStop, onPlay, onPause, onSeekTo, playGuard, isAutomotive).also {
-            it.currentMediaItem = this.currentMediaItem
-            it.previousMediaId = this.previousMediaId
-            it.isTransientLoss = this.isTransientLoss
-        }
+        return PocketCastsForwardingPlayer(
+            newPlayer,
+            onSkipForward,
+            onSkipBack,
+            onStop,
+            onPlay,
+            onPause,
+            onSeekTo,
+            onSkipToQueueItem,
+            playGuard,
+            isAutomotive,
+        ).also { it.copyStateFrom(this) }
+    }
+
+    internal fun copyStateFrom(other: PocketCastsForwardingPlayer) {
+        currentMediaItem = other.currentMediaItem
+        upNextItems = other.upNextItems
+        previousMediaId = other.previousMediaId
+        isTransientLoss = other.isTransientLoss
     }
 
     /**
@@ -117,18 +141,23 @@ class PocketCastsForwardingPlayer(
             metadataBuilder.setArtworkData(artworkData, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
         }
 
-        val metadata = metadataBuilder.build()
+        publishCurrentItem(
+            MediaItem.Builder()
+                .setMediaId(episode.uuid)
+                .setMediaMetadata(metadataBuilder.build())
+                .build(),
+        )
+    }
 
-        val episodeChanged = previousMediaId != episode.uuid
-        previousMediaId = episode.uuid
+    private fun publishCurrentItem(item: MediaItem) {
+        val episodeChanged = previousMediaId != item.mediaId
+        previousMediaId = item.mediaId
+        currentMediaItem = item
 
-        currentMediaItem = MediaItem.Builder()
-            .setMediaId(episode.uuid)
-            .setMediaMetadata(metadata)
-            .build()
-
+        // The queue's first window is the current episode, so a new episode changes the timeline
+        if (episodeChanged && hasQueue) notifyTimelineChanged()
         listeners.forEach { listener ->
-            listener.onMediaMetadataChanged(metadata)
+            listener.onMediaMetadataChanged(item.mediaMetadata)
             if (episodeChanged) {
                 listener.onMediaItemTransition(
                     currentMediaItem,
@@ -141,6 +170,21 @@ class PocketCastsForwardingPlayer(
         } else {
             dispatchEvents(Player.EVENT_MEDIA_METADATA_CHANGED)
         }
+    }
+
+    /** Replaces the Up Next episodes shown after the current one in the session queue. */
+    @MainThread
+    fun updateQueue(items: List<MediaItem>) {
+        checkMainThread()
+        if (items == upNextItems) return
+        upNextItems = items
+        notifyTimelineChanged()
+    }
+
+    private fun notifyTimelineChanged() {
+        val timeline = currentTimeline
+        listeners.forEach { it.onTimelineChanged(timeline, Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) }
+        dispatchEvents(Player.EVENT_TIMELINE_CHANGED)
     }
 
     /**
@@ -163,8 +207,18 @@ class PocketCastsForwardingPlayer(
 
     override fun getMediaMetadata(): MediaMetadata = currentMediaItem.mediaMetadata
 
+    override fun getCurrentTimeline(): Timeline {
+        return if (hasQueue) QueueTimeline(listOf(currentMediaItem) + upNextItems) else super.getCurrentTimeline()
+    }
+
+    override fun getCurrentMediaItemIndex(): Int = if (hasQueue) 0 else super.getCurrentMediaItemIndex()
+
+    override fun getCurrentPeriodIndex(): Int = if (hasQueue) 0 else super.getCurrentPeriodIndex()
+
+    override fun getPlaylistMetadata(): MediaMetadata = UP_NEXT_PLAYLIST_METADATA
+
     override fun isCommandAvailable(command: Int): Boolean {
-        val useOwnCommands = isEmptyState || command in SKIP_COMMANDS
+        val useOwnCommands = isEmptyState || command in OWN_COMMANDS
         return if (useOwnCommands) availableCommands.contains(command) else super.isCommandAvailable(command)
     }
 
@@ -178,21 +232,7 @@ class PocketCastsForwardingPlayer(
                 )
                 .build()
         }
-        return Player.Commands.Builder()
-            .addAll(
-                Player.COMMAND_PLAY_PAUSE,
-                Player.COMMAND_SET_MEDIA_ITEM,
-                Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
-                Player.COMMAND_SEEK_BACK,
-                Player.COMMAND_SEEK_FORWARD,
-                Player.COMMAND_STOP,
-                Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
-                Player.COMMAND_GET_METADATA,
-            )
-            // Steering wheel buttons send next/previous; the slotted skip buttons already hide them on screen
-            .addIf(Player.COMMAND_SEEK_TO_NEXT, isAutomotive)
-            .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, isAutomotive)
-            .build()
+        return transportPlayerCommands(isAutomotive)
     }
 
     override fun seekTo(positionMs: Long) {
@@ -201,8 +241,23 @@ class PocketCastsForwardingPlayer(
     }
 
     override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
+        if (mediaItemIndex != currentMediaItemIndex) {
+            skipToQueueItem(mediaItemIndex)
+            return
+        }
         onSeekTo?.invoke(positionMs)
         super.seekTo(mediaItemIndex, positionMs)
+    }
+
+    override fun seekToDefaultPosition(mediaItemIndex: Int) {
+        // Legacy controllers such as AAOS select a queue item this way; the current item is already playing
+        if (mediaItemIndex == currentMediaItemIndex) return
+        skipToQueueItem(mediaItemIndex)
+    }
+
+    private fun skipToQueueItem(mediaItemIndex: Int) {
+        val mediaId = upNextItems.getOrNull(mediaItemIndex - 1)?.mediaId ?: return
+        onSkipToQueueItem?.invoke(mediaId)
     }
 
     override fun seekToNext() {
@@ -299,26 +354,7 @@ class PocketCastsForwardingPlayer(
 
     private fun applyResolvedMediaItems(mediaItems: List<MediaItem>) {
         val item = mediaItems.firstOrNull() ?: return
-        val metadata = item.mediaMetadata
-        val episodeChanged = previousMediaId != item.mediaId
-
-        currentMediaItem = item
-        previousMediaId = item.mediaId
-
-        listeners.forEach { listener ->
-            listener.onMediaMetadataChanged(metadata)
-            if (episodeChanged) {
-                listener.onMediaItemTransition(
-                    currentMediaItem,
-                    Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED,
-                )
-            }
-        }
-        if (episodeChanged) {
-            dispatchEvents(Player.EVENT_MEDIA_METADATA_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)
-        } else {
-            dispatchEvents(Player.EVENT_MEDIA_METADATA_CHANGED)
-        }
+        publishCurrentItem(item)
     }
 
     override fun getDuration(): Long {
@@ -331,15 +367,26 @@ class PocketCastsForwardingPlayer(
 
     private val listeners = java.util.concurrent.CopyOnWriteArrayList<Player.Listener>()
 
+    // ForwardingPlayer tracks listeners by identity, so removeListener must pass the same wrapper instance
+    private val wrappedListeners = java.util.concurrent.ConcurrentHashMap<Player.Listener, Player.Listener>()
+
     override fun addListener(listener: Player.Listener) {
-        super.addListener(listener)
         if (!listeners.contains(listener)) {
             listeners.add(listener)
         }
+        // Media3 sessions read the queue from the timeline argument, so swap in ours for the wrapped player's
+        val wrapped = wrappedListeners.getOrPut(listener) {
+            object : Player.Listener by listener {
+                override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                    listener.onTimelineChanged(currentTimeline, reason)
+                }
+            }
+        }
+        super.addListener(wrapped)
     }
 
     override fun removeListener(listener: Player.Listener) {
-        super.removeListener(listener)
+        super.removeListener(wrappedListeners.remove(listener) ?: listener)
         listeners.remove(listener)
     }
 
@@ -382,9 +429,77 @@ class PocketCastsForwardingPlayer(
     }
 }
 
-private val SKIP_COMMANDS = setOf(
+// Answered from this player's own commands, since the wrapped player can't skip or knows nothing of the Up Next queue
+private val OWN_COMMANDS = setOf(
     Player.COMMAND_SEEK_BACK,
     Player.COMMAND_SEEK_FORWARD,
     Player.COMMAND_SEEK_TO_NEXT,
     Player.COMMAND_SEEK_TO_PREVIOUS,
+    Player.COMMAND_GET_TIMELINE,
+    Player.COMMAND_SEEK_TO_MEDIA_ITEM,
 )
+
+private val UP_NEXT_PLAYLIST_METADATA = MediaMetadata.Builder().setTitle("Up Next").build()
+
+/** A static timeline with one window and one period per item, used to publish the Up Next queue. */
+@OptIn(UnstableApi::class)
+internal class QueueTimeline(private val items: List<MediaItem>) : Timeline() {
+    override fun getWindowCount(): Int = items.size
+
+    override fun getWindow(windowIndex: Int, window: Window, defaultPositionProjectionUs: Long): Window {
+        val item = items[windowIndex]
+        return window.set(
+            /* uid= */
+            item.mediaId,
+            item,
+            /* manifest= */
+            null,
+            /* presentationStartTimeMs= */
+            C.TIME_UNSET,
+            /* windowStartTimeMs= */
+            C.TIME_UNSET,
+            /* elapsedRealtimeEpochOffsetMs= */
+            C.TIME_UNSET,
+            /* isSeekable= */
+            true,
+            /* isDynamic= */
+            false,
+            /* liveConfiguration= */
+            null,
+            /* defaultPositionUs= */
+            0,
+            item.durationUs(),
+            /* firstPeriodIndex= */
+            windowIndex,
+            /* lastPeriodIndex= */
+            windowIndex,
+            /* positionInFirstPeriodUs= */
+            0,
+        )
+    }
+
+    override fun getPeriodCount(): Int = items.size
+
+    override fun getPeriod(periodIndex: Int, period: Period, setIds: Boolean): Period {
+        val item = items[periodIndex]
+        return period.set(
+            item.mediaId,
+            item.mediaId,
+            periodIndex,
+            item.durationUs(),
+            /* positionInWindowUs= */
+            0,
+            AdPlaybackState.NONE,
+            /* isPlaceholder= */
+            false,
+        )
+    }
+
+    override fun getIndexOfPeriod(uid: Any): Int {
+        return items.indexOfFirst { it.mediaId == uid }.takeIf { it >= 0 } ?: C.INDEX_UNSET
+    }
+
+    override fun getUidOfPeriod(periodIndex: Int): Any = items[periodIndex].mediaId
+
+    private fun MediaItem.durationUs(): Long = mediaMetadata.durationMs?.let(Util::msToUs) ?: C.TIME_UNSET
+}
