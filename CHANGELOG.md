@@ -10,7 +10,7 @@
     *   Update a podcast's website link when the podcast's website changes
         ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
     *   Show Up Next on Android Automotive's playing screen so drivers can pick another episode from it
-        ([#6507](https://github.com/Automattic/pocket-casts-android/pull/6507))
+        ([#6512](https://github.com/Automattic/pocket-casts-android/pull/6512))
 
 8.27
 -----
