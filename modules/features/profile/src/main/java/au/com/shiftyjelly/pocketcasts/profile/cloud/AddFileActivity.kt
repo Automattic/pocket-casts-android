@@ -53,6 +53,7 @@ import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.ui.theme.ThemeColor
+import au.com.shiftyjelly.pocketcasts.utils.FileUtil
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
 import coil3.Image
@@ -153,7 +154,9 @@ class AddFileActivity :
     var bitmap: Bitmap? by mutableStateOf(null)
 
     var player: ExoPlayer? = null
-    private val metadataCacheFiles = mutableSetOf<String>()
+
+    // Not the bare uuid: artwork loaders prefer "<episode uuid>-podcast_embedded_artwork.jpg" over the user's pick.
+    private val metadataCachePrefix = "add-file-$uuid"
     var length: Long? = null
     var sizeInBytes: Long? = null
 
@@ -467,18 +470,12 @@ class AddFileActivity :
     override fun onDestroy() {
         super.onDestroy()
         player?.release()
-        deleteMetadataCacheFiles()
-    }
-
-    // Each import writes its images to its own cache files, so remove them once the screen is gone.
-    // Saving uses the bitmap already in memory, not these files.
-    private fun deleteMetadataCacheFiles() {
-        val paths = metadataCacheFiles.toList()
-        metadataCacheFiles.clear()
+        // Saving uses the bitmap already in memory, so the cached tag images are no longer needed.
+        val cacheDir = cacheDir
+        val prefix = metadataCachePrefix
         launch(Dispatchers.IO) {
-            paths.forEach { path ->
-                runCatching { File(path).delete() }.onFailure { Timber.e(it, "Failed to delete Add File cache file") }
-            }
+            cacheDir.listFiles { file -> file.name.startsWith(prefix) }
+                ?.forEach { file -> FileUtil.deleteFileByPath(file.path) }
         }
     }
 
@@ -734,13 +731,8 @@ class AddFileActivity :
             .build()
         player.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
-                // A per-file prefix stops every import from writing its artwork to the same cache file.
-                // It must not be the bare uuid: that becomes the saved episode's uuid, and the artwork
-                // loaders would then prefer this cache file over the tint or image the user picked.
-                val episodeMetadata = EpisodeFileMetadata(filenamePrefix = "add-file-$uuid")
+                val episodeMetadata = EpisodeFileMetadata(filenamePrefix = metadataCachePrefix)
                 episodeMetadata.read(tracks, useEpisodeArtwork = true, this@AddFileActivity)
-                metadataCacheFiles += listOfNotNull(episodeMetadata.embeddedArtworkPath) +
-                    episodeMetadata.chapters.mapNotNull { it.imagePath }
                 episodeMetadata.embeddedArtworkPath?.let {
                     val artworkUri = Uri.parse(it)
                     loadImageFromUri(artworkUri, isFile = true)
