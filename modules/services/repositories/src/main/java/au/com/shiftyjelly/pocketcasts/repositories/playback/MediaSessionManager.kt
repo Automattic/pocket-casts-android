@@ -175,6 +175,9 @@ class MediaSessionManager(
     private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val commandMutex = Mutex()
 
+    @Volatile
+    private var hasStartedObserving = false
+
     @OptIn(UnstableApi::class)
     internal val actions = MediaSessionActions(
         playbackManager = playbackManager,
@@ -297,6 +300,8 @@ class MediaSessionManager(
         }
 
         if (needsMedia3Session) {
+            hasStartedObserving = true
+            observePlaylistRefresh()
             observeForMedia3Updates()
         } else {
             connect()
@@ -331,8 +336,11 @@ class MediaSessionManager(
         if (!needsMedia3Session) return
         media3Service = service
         // Recreate scope in case release() was called previously (service restart).
-        if (scope.coroutineContext[Job]?.isActive != true) {
+        val wasReleased = scope.coroutineContext[Job]?.isActive != true
+        if (wasReleased) {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            // startObserving() can subscribe after release(), so drop those before observing again
+            disposables.clear()
         }
         val seedPlayer = SeedStatePlayer(Looper.getMainLooper())
         placeholderPlayer = seedPlayer
@@ -450,6 +458,11 @@ class MediaSessionManager(
 
         // Asynchronously enrich metadata with podcast name + artwork.
         forwardingPlayer?.let { replayMetadataToPlayer(it) }
+
+        // The Media3 observers live in scope and disposables, so release() stopped them
+        if (wasReleased && hasStartedObserving) {
+            observeForMedia3Updates()
+        }
     }
 
     /**
@@ -707,6 +720,25 @@ class MediaSessionManager(
         } ?: ForegroundStart.Unconfirmed
     }
 
+    // Uses applicationScope so it outlives release() and is only started once
+    @OptIn(UnstableApi::class)
+    private fun observePlaylistRefresh() {
+        if (!isAutomotive) return
+        settings.refreshStateFlow
+            .filter { it is RefreshState.Success || it is RefreshState.Failed }
+            .onEach {
+                val session = media3Session ?: return@onEach
+                try {
+                    notifyPlaylistsChanged(session)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to notify playlist changes")
+                }
+            }
+            .launchIn(applicationScope)
+    }
+
     @OptIn(UnstableApi::class)
     private fun observeForMedia3Updates() {
         if (isAutomotive) {
@@ -722,20 +754,6 @@ class MediaSessionManager(
                     onError = { Timber.e(it, "Error observing automotive active state") },
                 )
                 .addTo(disposables)
-
-            settings.refreshStateFlow
-                .filter { it is RefreshState.Success || it is RefreshState.Failed }
-                .onEach {
-                    val session = media3Session ?: return@onEach
-                    try {
-                        notifyPlaylistsChanged(session)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Timber.e(e, "Failed to notify playlist changes")
-                    }
-                }
-                .launchIn(applicationScope)
         }
 
         val episodeAndState = playbackManager.playbackStateRelay
