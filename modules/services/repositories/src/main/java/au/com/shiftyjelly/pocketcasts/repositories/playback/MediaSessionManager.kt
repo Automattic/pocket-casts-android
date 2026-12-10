@@ -377,6 +377,7 @@ class MediaSessionManager(
                 val sourceView = media3RequestSource()
                 scope.launch { commandMutex.withLock { playbackManager.pauseSuspend(sourceView = sourceView) } }
             },
+            onPlayMediaItem = ::playMediaItem,
             onSeekTo = { positionMs ->
                 val sourceView = media3RequestSource()
                 scope.launch {
@@ -495,6 +496,10 @@ class MediaSessionManager(
         Timber.i("Media3 session player swapped")
     }
 
+    private fun playMediaItem(mediaId: String) {
+        media3Callback?.playMediaId(mediaId, media3RequestSource())
+    }
+
     @OptIn(UnstableApi::class)
     @MainThread
     private fun resetToEmptyState() {
@@ -581,6 +586,7 @@ class MediaSessionManager(
                 val sourceView = media3RequestSource(default = SourceView.UNKNOWN)
                 scope.launch { commandMutex.withLock { playbackManager.skipBackwardSuspend(sourceView = sourceView) } }
             },
+            onPlayMediaItem = ::playMediaItem,
             playGuard = currentPlayer.playGuard,
             isAutomotive = isAutomotive,
         ).also {

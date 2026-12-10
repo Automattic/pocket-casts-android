@@ -42,6 +42,7 @@ class PocketCastsForwardingPlayer(
     private val onPlay: (() -> Unit)? = null,
     private val onPause: (() -> Unit)? = null,
     private val onSeekTo: ((Long) -> Unit)? = null,
+    private val onPlayMediaItem: ((String) -> Unit)? = null,
     internal val playGuard: (() -> Boolean) = { true },
     private val isAutomotive: Boolean = false,
 ) : ForwardingPlayer(wrappedPlayer) {
@@ -51,6 +52,9 @@ class PocketCastsForwardingPlayer(
 
     internal var currentMediaItem: MediaItem = MediaItem.EMPTY
     internal var previousMediaId: String? = null
+
+    // The item a controller picked with setMediaItems, which the next play() starts instead of resuming
+    private var pendingMediaId: String? = null
 
     /**
      * Indicates the player is in a transient loss state (e.g., audio focus lost temporarily).
@@ -72,9 +76,10 @@ class PocketCastsForwardingPlayer(
     @MainThread
     fun swapPlayer(newPlayer: Player): PocketCastsForwardingPlayer {
         checkMainThread()
-        return PocketCastsForwardingPlayer(newPlayer, onSkipForward, onSkipBack, onStop, onPlay, onPause, onSeekTo, playGuard, isAutomotive).also {
+        return PocketCastsForwardingPlayer(newPlayer, onSkipForward, onSkipBack, onStop, onPlay, onPause, onSeekTo, onPlayMediaItem, playGuard, isAutomotive).also {
             it.currentMediaItem = this.currentMediaItem
             it.previousMediaId = this.previousMediaId
+            it.pendingMediaId = this.pendingMediaId
             it.isTransientLoss = this.isTransientLoss
         }
     }
@@ -152,6 +157,7 @@ class PocketCastsForwardingPlayer(
         val metadata = MediaMetadata.Builder().setTitle(title).build()
         currentMediaItem = MediaItem.EMPTY.buildUpon().setMediaMetadata(metadata).build()
         previousMediaId = null
+        pendingMediaId = null
         isTransientLoss = false
         listeners.forEach { listener ->
             listener.onMediaMetadataChanged(metadata)
@@ -229,12 +235,17 @@ class PocketCastsForwardingPlayer(
     }
 
     override fun play() {
-        if (playGuard()) {
-            // Either delegate to the app's play handler (which plays via PlaybackManager)
-            // or fall through to the wrapped player. Calling both would cause double-play
-            // because PlaybackManager.playQueueSuspend() already drives the player.
-            onPlay?.invoke() ?: super.play()
+        if (!playGuard()) return
+        val mediaId = pendingMediaId
+        pendingMediaId = null
+        if (onPlayMediaItem != null && mediaId != null) {
+            onPlayMediaItem.invoke(mediaId)
+            return
         }
+        // Either delegate to the app's play handler (which plays via PlaybackManager)
+        // or fall through to the wrapped player. Calling both would cause double-play
+        // because PlaybackManager.playQueueSuspend() already drives the player.
+        onPlay?.invoke() ?: super.play()
     }
 
     override fun pause() {
@@ -246,8 +257,8 @@ class PocketCastsForwardingPlayer(
     // ---- Media3 controller protocol interception ----
     // After onAddMediaItems resolves, Media3 calls setMediaItems → prepare → play.
     // We intercept setMediaItems/addMediaItems to update metadata from the resolved
-    // MediaItem and intercept prepare() as a no-op, because actual playback preparation
-    // is handled by PlaybackManager through the side-channel (playNowSuspend).
+    // MediaItem and remember it for play(), which starts it through PlaybackManager.
+    // prepare() is a no-op because PlaybackManager prepares the player itself.
 
     override fun setMediaItems(mediaItems: MutableList<MediaItem>) {
         applyResolvedMediaItems(mediaItems)
@@ -299,9 +310,12 @@ class PocketCastsForwardingPlayer(
 
     private fun applyResolvedMediaItems(mediaItems: List<MediaItem>) {
         val item = mediaItems.firstOrNull() ?: return
+        // Media3 drops the play() after a pick unless PLAY_PAUSE is available, which an empty AAOS session lacks
+        if (isEmptyState) (wrappedPlayer as? SeedStatePlayer)?.seed(positionMs = 0)
         val metadata = item.mediaMetadata
         val episodeChanged = previousMediaId != item.mediaId
 
+        pendingMediaId = item.mediaId
         currentMediaItem = item
         previousMediaId = item.mediaId
 

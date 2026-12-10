@@ -854,6 +854,129 @@ class PocketCastsForwardingPlayerTest {
         verify(listener, times(1)).onMediaItemTransition(any(), any())
     }
 
+    @Test
+    fun `play asks to play the item the controller picked`() {
+        val playedMediaIds = mutableListOf<String>()
+        var playCount = 0
+        val player = PocketCastsForwardingPlayer(
+            wrappedPlayer = mockPlayer,
+            onPlay = { playCount++ },
+            onPlayMediaItem = { playedMediaIds += it },
+        )
+
+        player.setMediaItems(mutableListOf(pickedItem("podcast#episode")))
+        player.play()
+
+        assertEquals(listOf("podcast#episode"), playedMediaIds)
+        assertEquals(0, playCount)
+    }
+
+    @Test
+    fun `play with nothing picked falls back to onPlay`() {
+        val playedMediaIds = mutableListOf<String>()
+        var playCount = 0
+        val player = PocketCastsForwardingPlayer(
+            wrappedPlayer = mockPlayer,
+            onPlay = { playCount++ },
+            onPlayMediaItem = { playedMediaIds += it },
+        )
+
+        player.play()
+
+        assertTrue(playedMediaIds.isEmpty())
+        assertEquals(1, playCount)
+    }
+
+    @Test
+    fun `play blocked by playGuard does not play the picked item`() {
+        val playedMediaIds = mutableListOf<String>()
+        val player = PocketCastsForwardingPlayer(
+            wrappedPlayer = mockPlayer,
+            onPlayMediaItem = { playedMediaIds += it },
+            playGuard = { false },
+        )
+
+        player.setMediaItems(mutableListOf(pickedItem("podcast#episode")))
+        player.play()
+
+        assertTrue(playedMediaIds.isEmpty())
+        verify(mockPlayer, never()).play()
+    }
+
+    @Test
+    fun `a picked item is played once and later plays resume`() {
+        val playedMediaIds = mutableListOf<String>()
+        var playCount = 0
+        val player = PocketCastsForwardingPlayer(
+            wrappedPlayer = mockPlayer,
+            onPlay = { playCount++ },
+            onPlayMediaItem = { playedMediaIds += it },
+        )
+
+        player.setMediaItems(mutableListOf(pickedItem("picked")))
+        player.play()
+        player.play()
+
+        assertEquals(listOf("picked"), playedMediaIds)
+        assertEquals(1, playCount)
+    }
+
+    @Test
+    fun `a metadata refresh before play keeps the pick`() {
+        val playedMediaIds = mutableListOf<String>()
+        var playCount = 0
+        val player = PocketCastsForwardingPlayer(
+            wrappedPlayer = mockPlayer,
+            onPlay = { playCount++ },
+            onPlayMediaItem = { playedMediaIds += it },
+        )
+
+        player.setMediaItems(mutableListOf(pickedItem("picked")))
+        player.updateMetadata(createPodcastEpisode(uuid = "other"), podcast = null)
+        player.play()
+
+        assertEquals(listOf("picked"), playedMediaIds)
+        assertEquals(0, playCount)
+    }
+
+    @Test
+    fun `swapPlayer keeps the pick callback`() {
+        val playedMediaIds = mutableListOf<String>()
+        val player = PocketCastsForwardingPlayer(wrappedPlayer = mockPlayer, onPlayMediaItem = { playedMediaIds += it })
+
+        val swapped = player.swapPlayer(mock())
+        swapped.setMediaItems(mutableListOf(pickedItem("picked")))
+        swapped.play()
+
+        assertEquals(listOf("picked"), playedMediaIds)
+    }
+
+    @Test
+    fun `a pick made before swapPlayer is played by the swapped player`() {
+        val playedMediaIds = mutableListOf<String>()
+        val player = PocketCastsForwardingPlayer(wrappedPlayer = mockPlayer, onPlayMediaItem = { playedMediaIds += it })
+
+        player.setMediaItems(mutableListOf(pickedItem("picked")))
+        player.swapPlayer(mock()).play()
+
+        assertEquals(listOf("picked"), playedMediaIds)
+    }
+
+    @Test
+    fun `picking an item on an empty automotive session makes play available`() {
+        val forwarding = PocketCastsForwardingPlayer(SeedStatePlayer(Looper.getMainLooper()), isAutomotive = true)
+        assertFalse(forwarding.isCommandAvailable(Player.COMMAND_PLAY_PAUSE))
+
+        forwarding.setMediaItems(mutableListOf(pickedItem("picked")))
+
+        assertTrue(forwarding.isCommandAvailable(Player.COMMAND_PLAY_PAUSE))
+    }
+
+    private fun pickedItem(mediaId: String) = MediaItem.Builder()
+        .setMediaId(mediaId)
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(mediaId).build())
+        .build()
+
     private fun createPodcastEpisode(
         uuid: String = "test-uuid",
         title: String = "Test Episode",
