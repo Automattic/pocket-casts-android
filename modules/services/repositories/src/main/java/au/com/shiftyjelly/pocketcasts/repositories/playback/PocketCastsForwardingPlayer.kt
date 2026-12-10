@@ -79,6 +79,7 @@ class PocketCastsForwardingPlayer(
         return PocketCastsForwardingPlayer(newPlayer, onSkipForward, onSkipBack, onStop, onPlay, onPause, onSeekTo, onPlayMediaItem, playGuard, isAutomotive).also {
             it.currentMediaItem = this.currentMediaItem
             it.previousMediaId = this.previousMediaId
+            it.pendingMediaId = this.pendingMediaId
             it.isTransientLoss = this.isTransientLoss
         }
     }
