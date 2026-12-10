@@ -9,6 +9,8 @@
         ([#6515](https://github.com/Automattic/pocket-casts-android/pull/6515))
     *   Update a podcast's website link when the podcast's website changes
         ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
+    *   Fix the Classic widget's buttons being hard to see on dark or light wallpapers with dynamic colors on
+        ([#6520](https://github.com/Automattic/pocket-casts-android/pull/6520))
 
 8.27
 -----
