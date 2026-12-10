@@ -54,13 +54,13 @@ body to its `https://github.com/user-attachments/assets/...` URL. Check the vers
 on an older `gh`, ask the user to upgrade or to add the media by hand.
 
 1. Write the body to `body.md` in a scratch directory outside the working tree (the session's scratchpad,
-   or `/tmp`), so it can't be committed by accident. Put the screenshots in the same directory and
-   reference each one with Markdown syntax and a path relative to `body.md`:
-   `![Dark theme, before](dark-before.png)`. `gh` rewrites Markdown images only, not HTML `<img>` tags.
-   Markdown images inside table cells work.
+   or `/tmp`), so it can't be committed by accident. Leave the screenshots where they already are (for
+   example where a device test saved them): don't copy them. Reference each one with Markdown syntax and
+   its path relative to `body.md`'s directory: `![Dark theme, before](../device-test/shots/dark-before.png)`.
+   `gh` rewrites Markdown images only, not HTML `<img>` tags. Markdown images inside table cells work.
 2. For a fix, put the images in a table with one row per state and Before | After columns.
-3. Upload with the body, giving each file's full path:
-   `gh pr create --repo Automattic/pocket-casts-android ... --body-file <dir>/body.md --attach <dir>/dark-before.png --attach <dir>/dark-after.png`,
+3. Upload with the body, passing each screenshot's full path to `--attach`:
+   `gh pr create --repo Automattic/pocket-casts-android ... --body-file <dir>/body.md --attach <shots>/dark-before.png --attach <shots>/dark-after.png`,
    or the same flags on `gh pr edit --repo Automattic/pocket-casts-android <PR>` for an existing PR.
    Up to 50 files per command.
 4. Read the body back (`gh api repos/Automattic/pocket-casts-android/pulls/<PR> --jq .body`) and check
