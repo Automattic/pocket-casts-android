@@ -30,7 +30,9 @@ works (not just *what* files changed). Keep the whole description proportionate 
 size of the change: a small change needs little more than the opening sentence.
 - **Fixes**: Link the Linear/GitHub issue. If unknown, ask the user.
 - **Testing Instructions**: Concrete numbered steps someone can follow to verify.
-- **Screenshots**: Note whether screenshots are applicable. If UI changed, ask the user to add them.
+- **Screenshots**: Note whether screenshots are applicable. If UI changed and screenshots or
+recordings exist (for example from a device test in this session), attach them yourself: see
+[Attaching screenshots](#attaching-screenshots). Ask the user to add them only when there are none.
 - **Checklist**: Keep as-is for the author to check off.
 - **CHANGELOG**: If user-facing, remind the user to add a CHANGELOG.md entry.
 4. Add one of the following labels to the PR using `gh pr edit --add-label`:
@@ -44,6 +46,24 @@ size of the change: a small change needs little more than the opening sentence.
 5. Add an `[Area]` label that matches the changes. Run `gh label list --search "[Area]"` to find the best match, then apply with `gh pr edit --add-label`.
 6. Set the milestone to the current one (not past its due date). Run `gh api repos/Automattic/pocket-casts-android/milestones --jq '[.[] | select(.due_on) | select((.due_on | fromdateiso8601) >= now)] | sort_by(.due_on) | .[0].title'` to find it, then apply with `gh pr edit --milestone`.
 7. After creating the PR, output the PR URL.
+
+## Attaching screenshots
+
+`gh` 2.99.0 or later uploads images and videos with `--attach` and rewrites each local path in the
+body to its `https://github.com/user-attachments/assets/...` URL. Check the version with `gh --version`;
+on an older `gh`, ask the user to upgrade or to add the media by hand.
+
+1. Write the body to a file and reference each image with Markdown syntax and a path relative to that
+   file: `![Dark theme, before](dark-before.png)`. `gh` rewrites Markdown images only, not HTML `<img>`
+   tags. Markdown images inside table cells work.
+2. For a fix, put the images in a table with one row per state and Before | After columns.
+3. Upload with the body: `gh pr create ... --body-file body.md --attach dark-before.png --attach dark-after.png`,
+   or `gh pr edit <PR> --body-file body.md --attach ...` for an existing PR. Up to 50 files per command.
+4. Read the body back (`gh api repos/Automattic/pocket-casts-android/pulls/<PR> --jq .body`) and check
+   that every local path became a `user-attachments` URL. When some uploads fail, `gh` still updates the
+   PR but exits non-zero and leaves the failed paths in the body: run the same command again.
+
+Never commit screenshots to the repository to host them.
 
 ## Description Examples
 
