@@ -838,7 +838,10 @@ class MediaSessionManager(
         combine(
             settings.customMediaActionsVisibility.flow,
             settings.mediaControlItems.flow,
-        ) { visibility, items -> visibility to items }
+            settings.cachedSubscription.flow,
+            FeatureFlag.isEnabledFlow(Feature.MEDIA_ACTION_BOOKMARK),
+        ) { visibility, items, subscription, bookmarkEnabled -> listOf(visibility, items, subscription != null, bookmarkEnabled) }
+            .distinctUntilChanged()
             .onEach { withContext(Dispatchers.Main) { updateMedia3CustomLayout() } }
             .catch { Timber.e(it) }
             .launchIn(scope)
@@ -923,8 +926,7 @@ class MediaSessionManager(
                 )
             }
 
-            val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-            settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
+            settings.visibleMediaControls().forEach { mediaControl ->
                 buildCustomActionButton(mediaControl, currentEpisode)?.let(buttons::add)
             }
         }
@@ -1003,7 +1005,6 @@ class MediaSessionManager(
                     .setSessionCommand(SessionCommand(APP_ACTION_ADD_BOOKMARK, Bundle.EMPTY))
                     .setDisplayName(context.getString(LR.string.add_bookmark))
                     .setCustomIconResId(IR.drawable.ic_bookmark)
-                    .build()
         }
     }
 
@@ -1068,12 +1069,18 @@ class MediaSessionManager(
 
     private fun observeMediaNotificationControls() {
         scope.launch {
-            settings.mediaControlItems.flow.collect {
-                withContext(Dispatchers.Main) {
-                    val playbackStateCompat = getPlaybackStateCompat(playbackManager.playbackStateRelay.blockingFirst(), currentEpisode = playbackManager.getCurrentEpisode())
-                    updatePlaybackState(playbackStateCompat)
+            combine(
+                settings.mediaControlItems.flow,
+                settings.cachedSubscription.flow,
+                FeatureFlag.isEnabledFlow(Feature.MEDIA_ACTION_BOOKMARK),
+            ) { items, subscription, bookmarkEnabled -> Triple(items, subscription != null, bookmarkEnabled) }
+                .distinctUntilChanged()
+                .collect {
+                    withContext(Dispatchers.Main) {
+                        val playbackStateCompat = getPlaybackStateCompat(playbackManager.playbackStateRelay.blockingFirst(), currentEpisode = playbackManager.getCurrentEpisode())
+                        updatePlaybackState(playbackStateCompat)
+                    }
                 }
-            }
         }
     }
 
@@ -1322,8 +1329,7 @@ class MediaSessionManager(
             addCustomAction(stateBuilder, APP_ACTION_SKIP_FWD, "Skip forward", IR.drawable.media_skipforward)
         }
 
-        val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-        settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
+        settings.visibleMediaControls().forEach { mediaControl ->
             when (mediaControl) {
                 MediaNotificationControls.Archive -> addCustomAction(stateBuilder, APP_ACTION_ARCHIVE, "Archive", IR.drawable.ic_archive)
 
@@ -1416,11 +1422,12 @@ class MediaSessionManager(
             }
         }
 
-        private fun onAddBookmark() {
+        private fun onAddBookmark(fromMediaAction: Boolean = false) {
             logEvent("add bookmark")
             scope.launch(Dispatchers.Main) {
                 val isAndroidAuto = Util.isAndroidAutoConnectedFlow(context).first()
-                bookmarkHelper.handleAddBookmarkAction(context, isAndroidAuto)
+                // Serialized so a double tap finds the first bookmark instead of adding a duplicate.
+                commandMutex.withLock { bookmarkHelper.handleAddBookmarkAction(context, isAndroidAuto, fromMediaAction) }
             }
         }
 
@@ -1595,7 +1602,7 @@ class MediaSessionManager(
                     playbackManager.playNextInQueue()
                 }
 
-                APP_ACTION_ADD_BOOKMARK -> onAddBookmark()
+                APP_ACTION_ADD_BOOKMARK -> onAddBookmark(fromMediaAction = true)
             }
         }
 

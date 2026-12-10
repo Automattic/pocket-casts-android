@@ -148,7 +148,7 @@ internal class Media3SessionCallback(
 
             APP_ACTION_PLAY_NEXT -> launchCommandFuture("Play next") { playbackManager.playNextInQueue() }
 
-            APP_ACTION_ADD_BOOKMARK -> launchCommandFuture(tag = "Bookmark", context = Dispatchers.Main) { addBookmark() }
+            APP_ACTION_ADD_BOOKMARK -> launchCommandFuture(tag = "Bookmark", context = Dispatchers.Main) { addBookmark(fromMediaAction = true) }
 
             else -> Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
         }
@@ -345,9 +345,9 @@ internal class Media3SessionCallback(
         return future
     }
 
-    private suspend fun addBookmark() {
+    private suspend fun addBookmark(fromMediaAction: Boolean = false) {
         val isAutoConnected = Util.isAndroidAutoConnectedFlow(contextProvider()).first()
-        bookmarkHelper.handleAddBookmarkAction(contextProvider(), isAutoConnected)
+        bookmarkHelper.handleAddBookmarkAction(contextProvider(), isAutoConnected, fromMediaAction)
     }
 
     private fun handleMediaButtonAction(action: HeadphoneAction) {

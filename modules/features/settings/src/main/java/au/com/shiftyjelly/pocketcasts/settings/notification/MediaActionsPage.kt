@@ -52,6 +52,8 @@ fun MediaActionsPage(
             header = {
                 PageHeader(
                     customActionsVisibility = state.customActionsVisibility,
+                    isBookmarkEnabled = state.isBookmarkEnabled,
+                    chooseCount = state.chooseCount,
                     onShowCustomActionsChange = onShowCustomActionsChange,
                     nextPreviousTrackSkipButtons = state.nextPreviousTrackSkipButtons,
                     onNextPreviousTrackSkipButtonsChange = onNextPreviousTrackSkipButtonsChange,
@@ -60,7 +62,7 @@ fun MediaActionsPage(
             menuActions = state.actions,
             onChangeOrder = onActionsOrderChange,
             onMoveAction = onActionMove,
-            chooseCount = 3,
+            chooseCount = state.chooseCount,
             enabled = state.customActionsVisibility,
             otherActionsTitle = stringResource(LR.string.settings_other_media_actions),
             contentPadding = PaddingValues(top = 8.dp, bottom = bottomInset + 8.dp),
@@ -71,6 +73,8 @@ fun MediaActionsPage(
 @Composable
 private fun PageHeader(
     customActionsVisibility: Boolean,
+    isBookmarkEnabled: Boolean,
+    chooseCount: Int,
     nextPreviousTrackSkipButtons: Boolean,
     onShowCustomActionsChange: (Boolean) -> Unit,
     onNextPreviousTrackSkipButtonsChange: (Boolean) -> Unit,
@@ -79,6 +83,7 @@ private fun PageHeader(
     Column(modifier = modifier) {
         ShowCustomActionsSettings(
             customActionsVisibility = customActionsVisibility,
+            isBookmarkEnabled = isBookmarkEnabled,
             onShowCustomActionsChange = onShowCustomActionsChange,
         )
         PixelWatchSKipButtonsSetting(
@@ -88,7 +93,11 @@ private fun PageHeader(
         Spacer(Modifier.height(16.dp))
         SettingRow(
             primaryText = stringResource(LR.string.settings_media_actions_prioritize_title),
-            secondaryText = stringResource(LR.string.settings_media_actions_prioritize_subtitle),
+            secondaryText = if (isBookmarkEnabled) {
+                stringResource(LR.string.settings_media_actions_prioritize_subtitle_top_count, chooseCount)
+            } else {
+                stringResource(LR.string.settings_media_actions_prioritize_subtitle)
+            },
             indent = false,
             modifier = Modifier
                 .then(if (customActionsVisibility) Modifier else Modifier.alpha(0.4f))
@@ -101,12 +110,15 @@ private fun PageHeader(
 @Composable
 private fun ShowCustomActionsSettings(
     customActionsVisibility: Boolean,
+    isBookmarkEnabled: Boolean,
     onShowCustomActionsChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SettingRow(
         primaryText = stringResource(LR.string.settings_media_actions_show_title),
-        secondaryText = stringResource(LR.string.settings_media_actions_show_subtitle),
+        secondaryText = stringResource(
+            if (isBookmarkEnabled) LR.string.settings_media_actions_show_subtitle_automotive else LR.string.settings_media_actions_show_subtitle,
+        ),
         toggle = SettingRowToggle.Switch(checked = customActionsVisibility),
         indent = false,
         modifier = modifier
@@ -150,13 +162,16 @@ private fun MediaActionsPagePreview(@PreviewParameter(ThemePreviewParameterProvi
             bottomInset = 0.dp,
             state = State(
                 actions = listOf(
-                    MenuAction("1", LR.string.archive, R.drawable.ic_archive),
-                    MenuAction("2", LR.string.mark_as_played, R.drawable.ic_markasplayed),
-                    MenuAction("3", LR.string.play_next, R.drawable.ic_skip_next),
-                    MenuAction("4", LR.string.playback_speed, R.drawable.ic_speed_number),
-                    MenuAction("5", LR.string.star, R.drawable.ic_star),
+                    MenuAction("1", LR.string.playback_speed, R.drawable.ic_speed_number),
+                    MenuAction("2", LR.string.star, R.drawable.ic_star),
+                    MenuAction("3", LR.string.mark_as_played, R.drawable.ic_markasplayed),
+                    MenuAction("4", LR.string.add_bookmark, R.drawable.ic_bookmark, showPlusBadge = true),
+                    MenuAction("5", LR.string.play_next, R.drawable.ic_skip_next),
+                    MenuAction("6", LR.string.archive, R.drawable.ic_archive),
                 ),
                 customActionsVisibility = true,
+                chooseCount = 4,
+                isBookmarkEnabled = true,
             ),
             onBackPress = {},
             onShowCustomActionsChange = {},

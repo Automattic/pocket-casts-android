@@ -35,6 +35,7 @@ class BookmarkHelper(
     suspend fun handleAddBookmarkAction(
         context: Context,
         isAndroidAutoConnected: Boolean,
+        fromMediaAction: Boolean = false,
     ) {
         if (!shouldAllowAddBookmark()) return
         if (context.isAppForeground() &&
@@ -55,18 +56,23 @@ class BookmarkHelper(
                 timeSecs = timeInSecs,
             )
 
+            val source = bookmarkSource(
+                fromMediaAction = fromMediaAction,
+                isAutomotive = Util.isAutomotive(context),
+                isAndroidAutoConnected = isAndroidAutoConnected,
+            )
             val isNew = bookmark == null
             if (bookmark == null) {
                 bookmark = bookmarkManager.add(
                     episode = episode,
                     timeSecs = timeInSecs,
                     title = context.getString(LR.string.bookmark),
-                    creationSource = BookmarkSourceType.Headphones,
+                    creationSource = source.creationSource,
                 )
             }
 
             if (isNew && FeatureFlag.isEnabled(Feature.SMART_BOOKMARKS)) {
-                bookmarkManager.enrichBookmark(bookmark, SourceView.HEADPHONES.analyticsValue)
+                bookmarkManager.enrichBookmark(bookmark, source.sourceView.analyticsValue)
             }
             if (settings.headphoneControlsPlayBookmarkConfirmationSound.value) {
                 playbackManager.playBookmarkTone()
@@ -77,6 +83,22 @@ class BookmarkHelper(
     }
 
     private fun shouldAllowAddBookmark() = settings.cachedSubscription.value != null
+}
+
+internal data class BookmarkSource(
+    val creationSource: BookmarkSourceType,
+    val sourceView: SourceView,
+)
+
+internal fun bookmarkSource(
+    fromMediaAction: Boolean,
+    isAutomotive: Boolean,
+    isAndroidAutoConnected: Boolean,
+) = when {
+    !fromMediaAction -> BookmarkSource(BookmarkSourceType.Headphones, SourceView.HEADPHONES)
+    isAutomotive -> BookmarkSource(BookmarkSourceType.Automotive, SourceView.AUTOMOTIVE)
+    isAndroidAutoConnected -> BookmarkSource(BookmarkSourceType.AndroidAuto, SourceView.ANDROID_AUTO)
+    else -> BookmarkSource(BookmarkSourceType.Unknown, SourceView.NOTIFICATION)
 }
 
 private fun buildAndShowNotification(

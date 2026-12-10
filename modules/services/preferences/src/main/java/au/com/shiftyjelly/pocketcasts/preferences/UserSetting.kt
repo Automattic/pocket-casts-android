@@ -305,12 +305,7 @@ abstract class UserSetting<T>(
                 defaultValue
             } else {
                 val stored = strValue.split(",").mapNotNull(fromString)
-                if (addMissingDefaultValues) {
-                    val missing = defaultValue.filterNot { it in stored }
-                    if (missing.isEmpty()) stored else stored + missing
-                } else {
-                    stored
-                }
+                if (addMissingDefaultValues) insertMissingDefaults(stored, defaultValue) else stored
             }
         }
 
@@ -386,4 +381,14 @@ abstract class UserSetting<T>(
             }
         }
     }
+}
+
+/** Inserts each default missing from [stored] at its default position, so new options keep their intended slot. */
+internal fun <T> insertMissingDefaults(stored: List<T>, defaults: List<T>): List<T> {
+    if (defaults.all { it in stored }) return stored
+    val result = stored.toMutableList()
+    defaults.forEachIndexed { index, item ->
+        if (item !in result) result.add(index.coerceAtMost(result.size), item)
+    }
+    return result
 }
