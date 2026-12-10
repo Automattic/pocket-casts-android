@@ -218,9 +218,15 @@ class EpisodeFragment : BaseFragment() {
             setBackgroundThemeColor(UR.attr.primary_ui_01)
             setTextThemeColor(UR.attr.primary_text_01)
             setLinkThemeColor(UR.attr.primary_text_01)
-            setConvertTimesToLinks(viewModel.isCurrentlyPlayingEpisode())
         }
         return showNotesFormatter
+    }
+
+    // The episode is only known once the view model has loaded it, so decide here whether timestamps
+    // should seek rather than when the formatter is created
+    private fun formatShowNotes(showNotes: String): String? {
+        showNotesFormatter.setConvertTimesToLinks(viewModel.isCurrentlyPlayingEpisode())
+        return showNotesFormatter.format(showNotes)
     }
 
     @SuppressLint("MissingSuperCall") // False positive
@@ -448,7 +454,7 @@ class EpisodeFragment : BaseFragment() {
             when (showNotesState) {
                 is ShowNotesState.Loaded -> {
                     val showNotes = showNotesState.showNotes
-                    formattedNotes = showNotesFormatter.format(showNotes) ?: showNotes
+                    formattedNotes = formatShowNotes(showNotes) ?: showNotes
                     loadShowNotes(formattedNotes.orEmpty())
                 }
 
@@ -456,7 +462,7 @@ class EpisodeFragment : BaseFragment() {
                     if (formattedNotes.isNullOrEmpty()) {
                         val fallback = viewModel.episode?.episodeDescription
                         if (!fallback.isNullOrBlank()) {
-                            formattedNotes = showNotesFormatter.format(fallback) ?: fallback
+                            formattedNotes = formatShowNotes(fallback) ?: fallback
                         } else {
                             formattedNotes = ""
                         }
