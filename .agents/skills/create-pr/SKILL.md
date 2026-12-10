@@ -1,7 +1,7 @@
 ---
 name: create-pr
 description: Create a pull request
-allowed-tools: Read, Bash(which gh), Bash(git diff *), Bash(git log *), Bash(gh pr create --repo Automattic/pocket-casts-android *), Bash(gh pr edit --repo Automattic/pocket-casts-android *), Bash(gh label list --repo Automattic/pocket-casts-android *), Bash(gh api repos/Automattic/pocket-casts-android/*)
+allowed-tools: Read, Write, Bash(which gh), Bash(gh --version), Bash(git diff *), Bash(git log *), Bash(gh pr create --repo Automattic/pocket-casts-android *), Bash(gh pr edit --repo Automattic/pocket-casts-android *), Bash(gh label list --repo Automattic/pocket-casts-android *), Bash(gh api repos/Automattic/pocket-casts-android/*)
 ---
 
 # Create Pull Request
@@ -53,15 +53,22 @@ recordings exist (for example from a device test in this session), attach them y
 body to its `https://github.com/user-attachments/assets/...` URL. Check the version with `gh --version`;
 on an older `gh`, ask the user to upgrade or to add the media by hand.
 
-1. Write the body to a file and reference each image with Markdown syntax and a path relative to that
-   file: `![Dark theme, before](dark-before.png)`. `gh` rewrites Markdown images only, not HTML `<img>`
-   tags. Markdown images inside table cells work.
+1. Write the body to `body.md` in a scratch directory outside the working tree (the session's scratchpad,
+   or `/tmp`), so it can't be committed by accident. Put the screenshots in the same directory and
+   reference each one with Markdown syntax and a path relative to `body.md`:
+   `![Dark theme, before](dark-before.png)`. `gh` rewrites Markdown images only, not HTML `<img>` tags.
+   Markdown images inside table cells work.
 2. For a fix, put the images in a table with one row per state and Before | After columns.
-3. Upload with the body: `gh pr create ... --body-file body.md --attach dark-before.png --attach dark-after.png`,
-   or `gh pr edit <PR> --body-file body.md --attach ...` for an existing PR. Up to 50 files per command.
+3. Upload with the body, giving each file's full path:
+   `gh pr create --repo Automattic/pocket-casts-android ... --body-file <dir>/body.md --attach <dir>/dark-before.png --attach <dir>/dark-after.png`,
+   or the same flags on `gh pr edit --repo Automattic/pocket-casts-android <PR>` for an existing PR.
+   Up to 50 files per command.
 4. Read the body back (`gh api repos/Automattic/pocket-casts-android/pulls/<PR> --jq .body`) and check
    that every local path became a `user-attachments` URL. When some uploads fail, `gh` still updates the
-   PR but exits non-zero and leaves the failed paths in the body: run the same command again.
+   PR (or still creates it) but exits non-zero and leaves the failed paths in the body. Retry with
+   `gh pr edit --repo Automattic/pocket-casts-android <PR> --body-file <dir>/body.md --attach ...`,
+   also when the failure happened during `gh pr create`: the PR already exists, so running
+   `gh pr create` again fails.
 
 Never commit screenshots to the repository to host them.
 
