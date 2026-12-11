@@ -865,7 +865,10 @@ class MediaSessionManager(
         combine(
             settings.customMediaActionsVisibility.flow,
             settings.mediaControlItems.flow,
-        ) { visibility, items -> visibility to items }
+            settings.cachedSubscription.flow,
+            FeatureFlag.isEnabledFlow(Feature.MEDIA_ACTION_BOOKMARK),
+        ) { visibility, items, subscription, bookmarkEnabled -> listOf(visibility, items, subscription != null, bookmarkEnabled) }
+            .distinctUntilChanged()
             .onEach { withContext(Dispatchers.Main) { updateMedia3CustomLayout() } }
             .catch { Timber.e(it) }
             .launchIn(scope)
@@ -990,8 +993,7 @@ class MediaSessionManager(
                 )
             }
 
-            val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-            settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
+            settings.visibleMediaControls().forEach { mediaControl ->
                 buildCustomActionButton(mediaControl, currentEpisode)?.let(buttons::add)
             }
         }
@@ -1064,6 +1066,12 @@ class MediaSessionManager(
                     null
                 }
             }
+
+            MediaNotificationControls.Bookmark ->
+                CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+                    .setSessionCommand(SessionCommand(APP_ACTION_ADD_BOOKMARK, Bundle.EMPTY))
+                    .setDisplayName(context.getString(LR.string.add_bookmark))
+                    .setCustomIconResId(IR.drawable.ic_bookmark)
         }
     }
 
@@ -1129,12 +1137,18 @@ class MediaSessionManager(
 
     private fun observeMediaNotificationControls() {
         scope.launch {
-            settings.mediaControlItems.flow.collect {
-                withContext(Dispatchers.Main) {
-                    val playbackStateCompat = getPlaybackStateCompat(playbackManager.playbackStateRelay.blockingFirst(), currentEpisode = playbackManager.getCurrentEpisode())
-                    updatePlaybackState(playbackStateCompat)
+            combine(
+                settings.mediaControlItems.flow,
+                settings.cachedSubscription.flow,
+                FeatureFlag.isEnabledFlow(Feature.MEDIA_ACTION_BOOKMARK),
+            ) { items, subscription, bookmarkEnabled -> Triple(items, subscription != null, bookmarkEnabled) }
+                .distinctUntilChanged()
+                .collect {
+                    withContext(Dispatchers.Main) {
+                        val playbackStateCompat = getPlaybackStateCompat(playbackManager.playbackStateRelay.blockingFirst(), currentEpisode = playbackManager.getCurrentEpisode())
+                        updatePlaybackState(playbackStateCompat)
+                    }
                 }
-            }
         }
     }
 
@@ -1383,8 +1397,7 @@ class MediaSessionManager(
             addCustomAction(stateBuilder, APP_ACTION_SKIP_FWD, "Skip forward", IR.drawable.media_skipforward)
         }
 
-        val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-        settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
+        settings.visibleMediaControls().forEach { mediaControl ->
             when (mediaControl) {
                 MediaNotificationControls.Archive -> addCustomAction(stateBuilder, APP_ACTION_ARCHIVE, "Archive", IR.drawable.ic_archive)
 
@@ -1407,6 +1420,8 @@ class MediaSessionManager(
                         }
                     }
                 }
+
+                MediaNotificationControls.Bookmark -> addCustomAction(stateBuilder, APP_ACTION_ADD_BOOKMARK, "Add bookmark", IR.drawable.ic_bookmark)
             }
         }
     }
@@ -1475,14 +1490,12 @@ class MediaSessionManager(
             }
         }
 
-        private fun onAddBookmark() {
+        private fun onAddBookmark(fromMediaAction: Boolean = false) {
             logEvent("add bookmark")
-            val coroutineContext = CoroutineScope(Dispatchers.Main + Job())
-            coroutineContext.launch {
-                Util.isAndroidAutoConnectedFlow(context).collect {
-                    bookmarkHelper.handleAddBookmarkAction(context, it)
-                    coroutineContext.cancel()
-                }
+            scope.launch(Dispatchers.Main) {
+                val isAndroidAuto = Util.isAndroidAutoConnectedFlow(context).first()
+                // Serialized so a double tap finds the first bookmark instead of adding a duplicate.
+                commandMutex.withLock { bookmarkHelper.handleAddBookmarkAction(context, isAndroidAuto, fromMediaAction) }
             }
         }
 
@@ -1656,6 +1669,8 @@ class MediaSessionManager(
                 APP_ACTION_PLAY_NEXT -> enqueueCommand("custom action: play next") {
                     playbackManager.playNextInQueue()
                 }
+
+                APP_ACTION_ADD_BOOKMARK -> onAddBookmark(fromMediaAction = true)
             }
         }
 
@@ -1755,6 +1770,7 @@ internal const val APP_ACTION_MARK_AS_PLAYED = "markAsPlayed"
 internal const val APP_ACTION_CHANGE_SPEED = "changeSpeed"
 internal const val APP_ACTION_ARCHIVE = "archive"
 internal const val APP_ACTION_PLAY_NEXT = "playNext"
+internal const val APP_ACTION_ADD_BOOKMARK = "addBookmark"
 
 private val NOTHING_PLAYING: MediaMetadataCompat = MediaMetadataCompat.Builder()
     .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, "")

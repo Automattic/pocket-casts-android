@@ -293,6 +293,7 @@ abstract class UserSetting<T>(
         private val defaultValue: List<T>,
         private val fromString: (String) -> T?,
         private val toString: (T) -> String,
+        private val addMissingDefaultValues: Boolean = false,
     ) : UserSetting<List<T>>(
         sharedPrefKey = sharedPrefKey,
         sharedPrefs = sharedPrefs,
@@ -303,8 +304,8 @@ abstract class UserSetting<T>(
             return if (strValue.isNullOrEmpty()) {
                 defaultValue
             } else {
-                val commaSeparatedString = strValue.split(",")
-                commaSeparatedString.mapNotNull(fromString)
+                val stored = strValue.split(",").mapNotNull(fromString)
+                if (addMissingDefaultValues) insertMissingDefaults(stored, defaultValue) else stored
             }
         }
 
@@ -380,4 +381,14 @@ abstract class UserSetting<T>(
             }
         }
     }
+}
+
+/** Inserts each default missing from [stored] at its default position, so new options keep their intended slot. */
+internal fun <T> insertMissingDefaults(stored: List<T>, defaults: List<T>): List<T> {
+    if (defaults.all { it in stored }) return stored
+    val result = stored.toMutableList()
+    defaults.forEachIndexed { index, item ->
+        if (item !in result) result.add(index.coerceAtMost(result.size), item)
+    }
+    return result
 }

@@ -49,8 +49,7 @@ internal class Media3AutomotiveStrategy(
             )
         }
 
-        val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-        settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
+        settings.visibleMediaControls().forEach { mediaControl ->
             buildCustomActionButton(mediaControl, currentEpisode)?.let(buttons::add)
         }
 

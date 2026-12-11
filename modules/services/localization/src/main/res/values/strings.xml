@@ -1714,9 +1714,12 @@
     <string name="settings_manage_downloads_total">Total</string>
     <string name="settings_media_actions_prioritize_title">Prioritize your custom media actions</string>
     <string name="settings_media_actions_prioritize_subtitle">Your top actions will be available.</string>
+    <!-- %1$d is the number of actions shown in Android Auto, always more than one -->
+    <string name="settings_media_actions_prioritize_subtitle_top_count">Your top %1$d actions show in Android Auto and Android Automotive. Phone notifications show as many as fit, starting from the top.</string>
     <string name="settings_media_actions_customise">Customize media actions</string>
     <string name="settings_media_actions_show_title">Show custom media actions</string>
     <string name="settings_media_actions_show_subtitle">Show custom media actions in Android 13+ media notifications and Android Auto.</string>
+    <string name="settings_media_actions_show_subtitle_automotive">Show custom media actions in Android 13+ media notifications, Android Auto and Android Automotive.</string>
     <string name="settings_pixel_watch_title">Pixel Watch skip buttons</string>
     <string name="settings_pixel_watch_subtitle">Replace the custom skip buttons with standard next/previous track buttons that function as skip buttons, allowing compatibility with more devices.</string>
     <string name="settings_media_notification_controls">Media notification controls</string>
