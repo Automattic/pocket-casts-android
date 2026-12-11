@@ -7,6 +7,8 @@
         ([#6504](https://github.com/Automattic/pocket-casts-android/pull/6504))
     *   Fix the Add File screen showing the previous file's artwork when adding several files in one session
         ([#6515](https://github.com/Automattic/pocket-casts-android/pull/6515))
+    *   Open the sign in screens with Google sign in when tapping the signed out notification
+        ([#6525](https://github.com/Automattic/pocket-casts-android/pull/6525))
     *   Update a podcast's website link when the podcast's website changes
         ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
     *   Show Up Next on Android Automotive's playing screen so drivers can pick another episode from it
