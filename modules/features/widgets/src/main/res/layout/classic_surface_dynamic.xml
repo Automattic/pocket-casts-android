@@ -4,4 +4,5 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:alpha="0.85"
-    android:background="@color/widget_classic_dynamic_container" />
+    android:background="?colorPrimaryContainer"
+    android:theme="@style/Theme.Material3.DynamicColors.DayNight" />

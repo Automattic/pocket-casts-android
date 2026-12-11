@@ -3,6 +3,7 @@ package au.com.shiftyjelly.pocketcasts.widget.ui
 import android.graphics.Bitmap
 import android.util.TypedValue
 import android.widget.RemoteViews
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -108,10 +109,9 @@ private fun Content(
                 useDynamicColors = state.useDynamicColors,
                 modifier = GlanceModifier.padding(top = 4.dp, start = 2.dp),
             )
-            Image(
-                provider = ImageProvider(R.drawable.widget_classic_skip_backward),
-                colorFilter = ColorFilter.tint(LocalWidgetTheme.current.iconClassic),
-                contentDescription = null,
+            ControlIcon(
+                iconRes = R.drawable.widget_classic_skip_backward,
+                useDynamicColors = state.useDynamicColors,
             )
         }
         Box(
@@ -122,10 +122,9 @@ private fun Content(
                 .clickable(if (state.isPlaying) PausePlaybackAction.action(LocalSource.current) else ResumePlaybackAction.action(LocalSource.current))
                 .semantics { contentDescription = if (state.isPlaying) "Pause" else "Play" },
         ) {
-            Image(
-                provider = ImageProvider(if (state.isPlaying) R.drawable.widget_classic_pause else R.drawable.widget_classic_play),
-                colorFilter = ColorFilter.tint(LocalWidgetTheme.current.iconClassic),
-                contentDescription = null,
+            ControlIcon(
+                iconRes = if (state.isPlaying) R.drawable.widget_classic_pause else R.drawable.widget_classic_play,
+                useDynamicColors = state.useDynamicColors,
             )
         }
         Box(
@@ -141,12 +140,35 @@ private fun Content(
                 useDynamicColors = state.useDynamicColors,
                 modifier = GlanceModifier.padding(top = 4.dp, end = 2.dp),
             )
-            Image(
-                provider = ImageProvider(R.drawable.widget_classic_skip_forward),
-                colorFilter = ColorFilter.tint(LocalWidgetTheme.current.iconClassic),
-                contentDescription = null,
+            ControlIcon(
+                iconRes = R.drawable.widget_classic_skip_forward,
+                useDynamicColors = state.useDynamicColors,
             )
         }
+    }
+}
+
+@Composable
+private fun ControlIcon(
+    @DrawableRes iconRes: Int,
+    useDynamicColors: Boolean,
+) {
+    if (useDynamicColors) {
+        // Glance tints from its own colour set, which doesn't always match the Material theme the bar
+        // uses, so the icon is drawn from the same theme as the bar.
+        val remoteViews = RemoteViews(LocalContext.current.packageName, R.layout.classic_control_icon_dynamic).apply {
+            setImageViewResource(R.id.classicControlIcon, iconRes)
+        }
+        AndroidRemoteViews(
+            remoteViews = remoteViews,
+            modifier = GlanceModifier.wrapContentSize(),
+        )
+    } else {
+        Image(
+            provider = ImageProvider(iconRes),
+            colorFilter = ColorFilter.tint(LocalWidgetTheme.current.iconClassic),
+            contentDescription = null,
+        )
     }
 }
 
@@ -158,7 +180,7 @@ private fun SkipLabel(
 ) {
     if (useDynamicColors) {
         // The shared dynamic text layouts use a colour meant for the other widgets' backgrounds,
-        // so the Classic widget has its own that matches its bar.
+        // so the Classic widget has its own that matches its bar's colorPrimaryContainer.
         val remoteViews = RemoteViews(LocalContext.current.packageName, R.layout.classic_skip_label_dynamic).apply {
             setTextViewText(R.id.nonScalingText, seconds.toString())
             setTextViewTextSize(R.id.nonScalingText, TypedValue.COMPLEX_UNIT_DIP, SkipLabelTextSize.value)

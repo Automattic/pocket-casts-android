@@ -6,5 +6,6 @@
     android:layout_height="wrap_content"
     android:ellipsize="end"
     android:maxLines="1"
-    android:textColor="@color/widget_classic_dynamic_on_container"
-    android:textStyle="normal" />
+    android:textColor="?colorOnPrimaryContainer"
+    android:textStyle="normal"
+    android:theme="@style/Theme.Material3.DynamicColors.DayNight" />

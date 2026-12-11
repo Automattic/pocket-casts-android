@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="widget_classic_dynamic_container">@android:color/system_accent1_700</color>
-    <color name="widget_classic_dynamic_on_container">@android:color/system_accent1_100</color>
-</resources>
