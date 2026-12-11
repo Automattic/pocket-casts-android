@@ -53,6 +53,7 @@ import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.ui.theme.ThemeColor
+import au.com.shiftyjelly.pocketcasts.utils.FileUtil
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
 import coil3.Image
@@ -153,6 +154,9 @@ class AddFileActivity :
     var bitmap: Bitmap? by mutableStateOf(null)
 
     var player: ExoPlayer? = null
+
+    // Not the bare uuid: artwork loaders prefer "<episode uuid>-podcast_embedded_artwork.jpg" over the user's pick.
+    private val metadataCachePrefix = "add-file-$uuid"
     var length: Long? = null
     var sizeInBytes: Long? = null
 
@@ -466,6 +470,13 @@ class AddFileActivity :
     override fun onDestroy() {
         super.onDestroy()
         player?.release()
+        // Saving uses the bitmap already in memory, so the cached tag images are no longer needed.
+        val cacheDir = cacheDir
+        val prefix = metadataCachePrefix
+        launch(Dispatchers.IO) {
+            cacheDir.listFiles { file -> file.name.startsWith(prefix) }
+                ?.forEach { file -> FileUtil.deleteFileByPath(file.path) }
+        }
     }
 
     private fun saveFile() {
@@ -720,7 +731,7 @@ class AddFileActivity :
             .build()
         player.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
-                val episodeMetadata = EpisodeFileMetadata()
+                val episodeMetadata = EpisodeFileMetadata(filenamePrefix = metadataCachePrefix)
                 episodeMetadata.read(tracks, useEpisodeArtwork = true, this@AddFileActivity)
                 episodeMetadata.embeddedArtworkPath?.let {
                     val artworkUri = Uri.parse(it)

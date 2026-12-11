@@ -64,7 +64,6 @@ import io.reactivex.rxkotlin.Observables
 import io.reactivex.rxkotlin.addTo
 import io.reactivex.rxkotlin.subscribeBy
 import io.reactivex.schedulers.Schedulers
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -174,7 +173,6 @@ class MediaSessionManager(
     }
 
     val disposables = CompositeDisposable()
-    private val isObservingMedia3 = AtomicBoolean(false)
 
     // Recomputes the now playing artwork link once a late image is downloaded, as the link changes then.
     private val lateArtworkRefreshes = BehaviorRelay.createDefault(Unit)
@@ -184,6 +182,9 @@ class MediaSessionManager(
     @Volatile
     private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val commandMutex = Mutex()
+
+    @Volatile
+    private var hasStartedObserving = false
 
     @OptIn(UnstableApi::class)
     internal val actions = MediaSessionActions(
@@ -307,6 +308,9 @@ class MediaSessionManager(
         }
 
         if (needsMedia3Session) {
+            hasStartedObserving = true
+            observePlaylistRefresh()
+            observeArtworkChanges()
             observeForMedia3Updates()
         } else {
             connect()
@@ -341,8 +345,11 @@ class MediaSessionManager(
         if (!needsMedia3Session) return
         media3Service = service
         // Recreate scope in case release() was called previously (service restart).
-        if (scope.coroutineContext[Job]?.isActive != true) {
+        val wasReleased = scope.coroutineContext[Job]?.isActive != true
+        if (wasReleased) {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            // startObserving() can subscribe after release(), so drop those before observing again
+            disposables.clear()
         }
         val seedPlayer = SeedStatePlayer(Looper.getMainLooper())
         placeholderPlayer = seedPlayer
@@ -460,6 +467,11 @@ class MediaSessionManager(
 
         // Asynchronously enrich metadata with podcast name + artwork.
         forwardingPlayer?.let { replayMetadataToPlayer(it) }
+
+        // The Media3 observers live in scope and disposables, so release() stopped them
+        if (wasReleased && hasStartedObserving) {
+            observeForMedia3Updates()
+        }
     }
 
     /**
@@ -717,16 +729,61 @@ class MediaSessionManager(
         } ?: ForegroundStart.Unconfirmed
     }
 
-    /**
-     * Subscribes once per process, and later calls do nothing. Subscribe with [disposables] or [applicationScope],
-     * not [scope], which [release] cancels.
-     */
+    // Uses applicationScope so it outlives release() and is only started once
+    @OptIn(UnstableApi::class)
+    private fun observePlaylistRefresh() {
+        if (!isAutomotive) return
+        settings.refreshStateFlow
+            .filter { it is RefreshState.Success || it is RefreshState.Failed }
+            .onEach {
+                val session = media3Session ?: return@onEach
+                try {
+                    notifyPlaylistsChanged(session)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to notify playlist changes")
+                }
+            }
+            .launchIn(applicationScope)
+    }
+
+    // Uses applicationScope so it outlives release() and is only started once
+    @OptIn(UnstableApi::class)
+    private fun observeArtworkChanges() {
+        // Browse lists bake the artwork URI into each item, so reload what a car is showing when the choice changes.
+        settings.artworkConfiguration.flow
+            .map { it.useEpisodeArtwork }
+            .distinctUntilChanged()
+            .drop(1)
+            .onEach {
+                withContext(Dispatchers.Main) {
+                    val session = media3Session ?: return@withContext
+                    media3LibraryCallback?.notifySubscribedChildrenChanged(session)
+                }
+            }
+            .catch { Timber.e(it, "Failed to refresh browse lists after artwork setting change") }
+            .launchIn(applicationScope)
+
+        // An episode's artwork link changes once its image is downloaded. When an image arrives after the car stopped
+        // waiting for it, reload what the car shows, so it loads the image from the new link.
+        albumArtCache.lateDownloads
+            .onEach {
+                withContext(Dispatchers.Main) {
+                    val session = media3Session ?: return@withContext
+                    media3LibraryCallback?.notifySubscribedChildrenChanged(session)
+                }
+                // Only the car's now playing artwork uses these links.
+                if (isAutomotive) {
+                    lateArtworkRefreshes.accept(Unit)
+                }
+            }
+            .catch { Timber.e(it, "Failed to refresh car artwork after a late download") }
+            .launchIn(applicationScope)
+    }
+
     @OptIn(UnstableApi::class)
     private fun observeForMedia3Updates() {
-        // release() keeps these observers, so subscribing again would deliver every update twice.
-        if (!isObservingMedia3.compareAndSet(false, true)) {
-            return
-        }
         if (isAutomotive) {
             playbackManager.playbackStateRelay
                 .map { it.isError }
@@ -740,20 +797,6 @@ class MediaSessionManager(
                     onError = { Timber.e(it, "Error observing automotive active state") },
                 )
                 .addTo(disposables)
-
-            settings.refreshStateFlow
-                .filter { it is RefreshState.Success || it is RefreshState.Failed }
-                .onEach {
-                    val session = media3Session ?: return@onEach
-                    try {
-                        notifyPlaylistsChanged(session)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Timber.e(e, "Failed to notify playlist changes")
-                    }
-                }
-                .launchIn(applicationScope)
         }
 
         val episodeAndState = playbackManager.playbackStateRelay
@@ -875,7 +918,7 @@ class MediaSessionManager(
         ) { visibility, items -> visibility to items }
             .onEach { withContext(Dispatchers.Main) { updateMedia3CustomLayout() } }
             .catch { Timber.e(it) }
-            .launchIn(applicationScope)
+            .launchIn(scope)
 
         playbackManager.upNextQueue.changesObservable
             .observeOn(Schedulers.io())
@@ -886,36 +929,6 @@ class MediaSessionManager(
                 onError = { Timber.e(it, "Error observing Up Next changes") },
             )
             .addTo(disposables)
-
-        // Browse lists bake the artwork URI into each item, so reload what a car is showing when the choice changes.
-        settings.artworkConfiguration.flow
-            .map { it.useEpisodeArtwork }
-            .distinctUntilChanged()
-            .drop(1)
-            .onEach {
-                withContext(Dispatchers.Main) {
-                    val session = media3Session ?: return@withContext
-                    media3LibraryCallback?.notifySubscribedChildrenChanged(session)
-                }
-            }
-            .catch { Timber.e(it, "Failed to refresh browse lists after artwork setting change") }
-            .launchIn(applicationScope)
-
-        // An episode's artwork link changes once its image is downloaded. When an image arrives after the car stopped
-        // waiting for it, reload what the car shows, so it loads the image from the new link.
-        albumArtCache.lateDownloads
-            .onEach {
-                withContext(Dispatchers.Main) {
-                    val session = media3Session ?: return@withContext
-                    media3LibraryCallback?.notifySubscribedChildrenChanged(session)
-                }
-                // Only the car's now playing artwork uses these links.
-                if (isAutomotive) {
-                    lateArtworkRefreshes.accept(Unit)
-                }
-            }
-            .catch { Timber.e(it, "Failed to refresh car artwork after a late download") }
-            .launchIn(applicationScope)
     }
 
     @OptIn(UnstableApi::class)
@@ -1102,11 +1115,7 @@ class MediaSessionManager(
     }
 
     fun release() {
-        // The Media3 observers start once per process and skip updates while there is no session,
-        // so keep them subscribed for the session a restarted service creates.
-        if (!needsMedia3Session) {
-            disposables.clear()
-        }
+        disposables.clear()
         scope.cancel()
         if (needsMedia3Session) {
             lastAutomotiveButtons = emptyList()
