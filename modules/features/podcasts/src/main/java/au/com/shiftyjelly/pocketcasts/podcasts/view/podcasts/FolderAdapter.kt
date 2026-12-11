@@ -139,9 +139,9 @@ class FolderAdapter(
         notifyDataSetChanged()
     }
 
-    fun setFolderItems(items: List<FolderItem>) {
+    fun setFolderItems(items: List<FolderItem>, onCommitted: (() -> Unit)? = null) {
         applyBadgesToNewPodcasts(items.mapNotNull { (it as? FolderItem.Podcast)?.podcast })
-        submitList(items)
+        submitList(items, onCommitted?.let { Runnable(it) })
     }
 
     private fun applyBadgesToExistingPodcasts() {
