@@ -647,7 +647,10 @@ private fun WordHighlightEffect(
                 }
                 latestOnConsumePendingSeek()
             }
-            val word = clock.currentWord(timeline, fingerprintTimingManager, posMs, isOneOff = true)
+            // The state's position only refreshes once a second, so read the player, as the frame
+            // loop does. Otherwise a pause would look like a seek back.
+            val livePosMs = playbackManager.getCurrentEpisode()?.let { playbackManager.getCurrentTimeMs(it) } ?: posMs
+            val word = clock.currentWord(timeline, fingerprintTimingManager, livePosMs, isOneOff = true)
             latestOnHighlightChange(timeline.highlightFor(word))
         }
     }
