@@ -1,0 +1,131 @@
+package au.com.shiftyjelly.pocketcasts.transcripts.ui
+
+import kotlin.math.abs
+import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TranscriptWordClockTest {
+
+    private val clock = TranscriptWordClock()
+    private var nowMs = 0L
+    private var positionMs = 10_000L
+
+    /** Plays for [durationMs] in 16 ms frames and returns every time the clock gave. */
+    private fun play(durationMs: Long, measure: (positionMs: Long) -> Long?): List<Long?> {
+        val times = mutableListOf<Long?>()
+        var playedMs = 0L
+        while (playedMs < durationMs) {
+            nowMs += FRAME_MS
+            positionMs += FRAME_MS
+            playedMs += FRAME_MS
+            times += clock.update(nowMs, positionMs, measure(positionMs))
+        }
+        return times
+    }
+
+    @Test
+    fun `follows the player from the first measurement`() {
+        val times = play(1000) { it + 2000 }
+
+        assertEquals(positionMs + 2000, times.last())
+    }
+
+    @Test
+    fun `has no time before the first measurement`() {
+        val times = play(500) { null }
+
+        assertTrue(times.all { it == null })
+    }
+
+    @Test
+    fun `never steps back while measurements are noisy`() {
+        val random = Random(42)
+        val times = play(60_000) { it + 2000 + random.nextLong(-300, 300) }.filterNotNull()
+
+        times.zipWithNext().forEach { (previous, next) -> assertTrue("$next after $previous", next >= previous) }
+        assertTrue(abs(times.last() - (positionMs + 2000)) < 300)
+    }
+
+    @Test
+    fun `stays close to a mapping that wanders slowly`() {
+        // Anchors that are each a little off make the mapped time run fast, then slow.
+        val times = play(30_000) { it + 2000 + ((it / 1000) % 2) * 150 }.filterNotNull()
+
+        times.zipWithNext().forEach { (previous, next) -> assertTrue(next >= previous) }
+        assertTrue(abs(times.last() - (positionMs + 2000)) <= 200)
+    }
+
+    @Test
+    fun `ignores a single bad measurement`() {
+        play(1000) { it + 2000 }
+        val spike = play(FRAME_MS) { it + 30_000 }.single()
+        assertEquals(positionMs + 2000, spike)
+
+        val after = play(1000) { it + 2000 }
+        assertEquals(positionMs + 2000, after.last())
+    }
+
+    @Test
+    fun `takes a new offset once it holds`() {
+        play(1000) { it + 2000 }
+        val times = play(1000) { it - 30_000 }
+
+        assertEquals(positionMs - 30_000, times.last())
+        val jumpedAfterMs = times.indexOfFirst { it != null && it < positionMs } * FRAME_MS
+        assertTrue(jumpedAfterMs >= TranscriptWordClock.JUMP_CONFIRM_MS - FRAME_MS)
+    }
+
+    @Test
+    fun `carries on through a short gap in the mapping`() {
+        play(1000) { it + 2000 }
+        val gap = play(TranscriptWordClock.UNMATCHED_GRACE_MS - 100) { null }
+
+        assertEquals(positionMs + 2000, gap.last())
+    }
+
+    @Test
+    fun `stops after a long gap and measures afresh when the mapping is back`() {
+        play(1000) { it + 2000 }
+        val gap = play(TranscriptWordClock.UNMATCHED_GRACE_MS + 500) { null }
+        val back = play(FRAME_MS) { it - 60_000 }.single()
+
+        assertNull(gap.last())
+        assertEquals(positionMs - 60_000, back)
+    }
+
+    @Test
+    fun `holds rather than step back on a small correction`() {
+        play(1000) { it + 2000 }
+        val before = clock.update(nowMs, positionMs, positionMs + 2000)!!
+        val times = play(2000) { it + 1500 }.filterNotNull()
+
+        times.zipWithNext().forEach { (previous, next) -> assertTrue(next >= previous) }
+        assertTrue(times.first() >= before)
+        assertEquals(positionMs + 1500, times.last())
+    }
+
+    @Test
+    fun `goes back when the player seeks back`() {
+        play(5000) { it + 2000 }
+        positionMs -= 3000
+        val time = clock.update(nowMs + FRAME_MS, positionMs, positionMs + 2000)
+
+        assertEquals(positionMs + 2000, time)
+    }
+
+    @Test
+    fun `keeps the offset across a seek into audio the mapping hasn't reached`() {
+        play(1000) { it + 2000 }
+        positionMs += 60_000
+        val time = clock.update(nowMs + FRAME_MS, positionMs, null)
+
+        assertEquals(positionMs + 2000, time)
+    }
+
+    private companion object {
+        const val FRAME_MS = 16L
+    }
+}
