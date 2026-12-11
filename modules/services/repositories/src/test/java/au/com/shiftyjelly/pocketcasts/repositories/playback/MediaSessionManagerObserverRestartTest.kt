@@ -13,6 +13,7 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
+import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AlbumArtCache
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
@@ -27,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.rx2.asObservable
 import org.junit.After
@@ -53,6 +55,7 @@ class MediaSessionManagerObserverRestartTest {
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val playbackState = BehaviorRelay.createDefault(PlaybackState())
+    private val lateArtworkDownloads = MutableSharedFlow<Unit>()
     private val upNextChanges = MutableStateFlow<UpNextQueue.State>(UpNextQueue.State.Empty)
     private lateinit var manager: MediaSessionManager
     private lateinit var service: MediaLibraryService
@@ -106,6 +109,9 @@ class MediaSessionManagerObserverRestartTest {
             errorReporter = mock<PlaybackServiceErrorReporter>(),
             bookmarkManager = mock<BookmarkManager>(),
             browseTreeProvider = mock(),
+            albumArtCache = mock<AlbumArtCache> {
+                on { lateDownloads } doReturn lateArtworkDownloads
+            },
             applicationScope = applicationScope,
         )
         service = Robolectric.buildService(TestLibraryService::class.java).create().get()
@@ -129,6 +135,16 @@ class MediaSessionManagerObserverRestartTest {
         val player = manager.getMedia3Session()?.player as PocketCastsForwardingPlayer
         awaitMainThread { player.currentMediaItem.mediaId == "ep-1" }
         assertEquals("ep-1", player.currentMediaItem.mediaId)
+    }
+
+    @Test
+    fun `late artwork downloads are observed once after the session is released and created again`() {
+        manager.startObserving()
+        manager.createSession(service)
+        manager.release()
+        manager.createSession(service)
+
+        assertEquals(1, lateArtworkDownloads.subscriptionCount.value)
     }
 
     @Test

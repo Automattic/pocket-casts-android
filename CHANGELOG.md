@@ -1,5 +1,8 @@
 8.28
 -----
+*   New Features
+    *   Add a "Use episode artwork" setting to Android Automotive, so episodes with their own artwork show it in the car
+        ([#6305](https://github.com/Automattic/pocket-casts-android/issues/6305))
 *   Bug Fixes
     *   Stop showing a playback error when the player times out while being released
         ([#6503](https://github.com/Automattic/pocket-casts-android/pull/6503))

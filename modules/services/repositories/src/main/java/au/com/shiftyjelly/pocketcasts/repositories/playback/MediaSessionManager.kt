@@ -41,9 +41,9 @@ import au.com.shiftyjelly.pocketcasts.repositories.BuildConfig
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkHelper
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.extensions.getArtworkUrl
+import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AlbumArtCache
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AutoConverter
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.PackageValidator
-import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.asAlbumArtContentUri
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
@@ -56,6 +56,7 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import com.automattic.eventhorizon.EventHorizon
 import com.automattic.eventhorizon.PlaybackServiceType
+import com.jakewharton.rxrelay2.BehaviorRelay
 import io.reactivex.Observable
 import io.reactivex.android.schedulers.AndroidSchedulers
 import io.reactivex.disposables.CompositeDisposable
@@ -76,6 +77,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -84,6 +86,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.rx2.asFlow
 import kotlinx.coroutines.rx2.asObservable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -110,6 +113,7 @@ class MediaSessionManager(
     val errorReporter: PlaybackServiceErrorReporter,
     val bookmarkManager: BookmarkManager,
     val browseTreeProvider: BrowseTreeProvider,
+    private val albumArtCache: AlbumArtCache,
     private val applicationScope: CoroutineScope,
 ) {
     companion object {
@@ -175,6 +179,10 @@ class MediaSessionManager(
     }
 
     val disposables = CompositeDisposable()
+
+    // Recomputes the now playing and Up Next artwork links once a late image is downloaded, as they change then.
+    private val lateArtworkRefreshes = BehaviorRelay.createDefault(Unit)
+
     private val source = SourceView.MEDIA_BUTTON_BROADCAST_ACTION
 
     @Volatile
@@ -311,6 +319,7 @@ class MediaSessionManager(
         if (needsMedia3Session) {
             hasStartedObserving = true
             observePlaylistRefresh()
+            observeArtworkChanges()
             observeForMedia3Updates()
         } else {
             connect()
@@ -741,6 +750,40 @@ class MediaSessionManager(
             .launchIn(applicationScope)
     }
 
+    // Uses applicationScope so it outlives release() and is only started once
+    @OptIn(UnstableApi::class)
+    private fun observeArtworkChanges() {
+        // Browse lists bake the artwork URI into each item, so reload what a car is showing when the choice changes.
+        settings.artworkConfiguration.flow
+            .map { it.useEpisodeArtwork }
+            .distinctUntilChanged()
+            .drop(1)
+            .onEach {
+                withContext(Dispatchers.Main) {
+                    val session = media3Session ?: return@withContext
+                    media3LibraryCallback?.notifySubscribedChildrenChanged(session)
+                }
+            }
+            .catch { Timber.e(it, "Failed to refresh browse lists after artwork setting change") }
+            .launchIn(applicationScope)
+
+        // An episode's artwork link changes once its image is downloaded. When an image arrives after the car stopped
+        // waiting for it, reload what the car shows, so it loads the image from the new link.
+        albumArtCache.lateDownloads
+            .onEach {
+                withContext(Dispatchers.Main) {
+                    val session = media3Session ?: return@withContext
+                    media3LibraryCallback?.notifySubscribedChildrenChanged(session)
+                }
+                // Only the car's now playing and Up Next artwork use these links.
+                if (isAutomotive) {
+                    lateArtworkRefreshes.accept(Unit)
+                }
+            }
+            .catch { Timber.e(it, "Failed to refresh car artwork after a late download") }
+            .launchIn(applicationScope)
+    }
+
     @OptIn(UnstableApi::class)
     private fun observeForMedia3Updates() {
         if (isAutomotive) {
@@ -782,7 +825,12 @@ class MediaSessionManager(
         val artworkConfig = settings.artworkConfiguration.flow.asObservable()
         val showArtworkOnLockScreen = settings.showArtworkOnLockScreen.flow.asObservable()
 
-        Observables.combineLatest(episodeAndState, artworkConfig, showArtworkOnLockScreen) { episodeState, config, showArtwork ->
+        Observables.combineLatest(
+            episodeAndState,
+            artworkConfig,
+            showArtworkOnLockScreen,
+            lateArtworkRefreshes,
+        ) { episodeState, config, showArtwork, _ ->
             Triple(episodeState, config.useEpisodeArtwork, showArtwork)
         }
             .observeOn(Schedulers.io())
@@ -816,7 +864,15 @@ class MediaSessionManager(
                 } else {
                     null
                 }
-                Optional.of(MediaUpdateData(episode, podcast, state, showArtwork, useEpisodeArtwork, artworkData))
+                // Resolved off the main thread, because the car's artwork lookup checks for files on disk.
+                val artworkUri = if (showArtwork) {
+                    resolveAndWrapArtworkUri(episode, podcast, useEpisodeArtwork)
+                } else {
+                    null
+                }
+                Optional.of(
+                    MediaUpdateData(episode, podcast, state, showArtwork, useEpisodeArtwork, artworkData, artworkUri),
+                )
             }
             .observeOn(AndroidSchedulers.mainThread())
             .subscribeBy(
@@ -836,12 +892,15 @@ class MediaSessionManager(
                     if (isAutomotive) {
                         seedPlaceholder(player, data.episode)
                     }
-                    val wrappedUri = if (data.showArtwork) {
-                        resolveAndWrapArtworkUri(data.episode, data.podcast, data.useEpisodeArtwork)
-                    } else {
-                        null
-                    }
-                    player.updateMetadata(data.episode, data.podcast, data.showArtwork, data.useEpisodeArtwork, data.artworkData, artworkUri = wrappedUri, showRating = !isAutomotive)
+                    player.updateMetadata(
+                        data.episode,
+                        data.podcast,
+                        data.showArtwork,
+                        data.useEpisodeArtwork,
+                        data.artworkData,
+                        artworkUri = data.artworkUri,
+                        showRating = !isAutomotive,
+                    )
                     val transientLossChanged = player.isTransientLoss != data.state.transientLoss
                     player.isTransientLoss = data.state.transientLoss
                     updateMedia3CustomLayout()
@@ -885,7 +944,13 @@ class MediaSessionManager(
             .distinctUntilChanged()
         val useEpisodeArtwork = settings.artworkConfiguration.flow.map { it.useEpisodeArtwork }.distinctUntilChanged()
         val showArtwork = settings.showArtworkOnLockScreen.flow
-        combine(queueEpisodes, useEpisodeArtwork, showArtwork) { episodes, useEpisodeArtwork, showArtwork ->
+        combine(
+            queueEpisodes,
+            useEpisodeArtwork,
+            showArtwork,
+            // Rebuilt once a late image is downloaded, as the car's artwork links change then
+            lateArtworkRefreshes.asFlow(),
+        ) { episodes, useEpisodeArtwork, showArtwork, _ ->
             // Caught here rather than downstream so one failed build doesn't end queue updates for the session
             try {
                 buildQueueMediaItems(episodes, useEpisodeArtwork, showArtwork)
@@ -1068,15 +1133,25 @@ class MediaSessionManager(
     }
 
     /**
-     * Resolves an artwork URI for the given episode, wrapping it through
+     * Resolves an artwork URI for the given episode. On automotive the URI goes through
      * [AlbumArtContentProvider][au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AlbumArtContentProvider]
-     * on automotive so that AAOS can load it via a content:// scheme.
+     * so that AAOS can load it via a content:// scheme, matching the artwork shown in the browse lists
+     * (including embedded file artwork and the podcast artwork fallback).
      */
     private fun resolveAndWrapArtworkUri(
         episode: BaseEpisode,
         podcast: Podcast?,
         useEpisodeArtwork: Boolean = true,
     ): android.net.Uri? {
+        if (isAutomotive) {
+            return AutoConverter.getPodcastArtworkUri(
+                podcast,
+                episode,
+                context,
+                useEpisodeArtwork,
+                albumArtCache::isDownloaded,
+            )
+        }
         val url = when (episode) {
             is PodcastEpisode -> {
                 if (useEpisodeArtwork) {
@@ -1091,8 +1166,7 @@ class MediaSessionManager(
                 episode.artworkUrl?.takeIf { it.isNotBlank() }
             }
         } ?: return null
-        val uri = url.toUri()
-        return if (isAutomotive) uri.asAlbumArtContentUri(context) else uri
+        return url.toUri()
     }
 
     fun release() {
@@ -1263,7 +1337,13 @@ class MediaSessionManager(
                     val podcastUuid = if (episode is PodcastEpisode) episode.podcastUuid else null
                     val podcast = podcastUuid?.let { podcastManager.findPodcastByUuidBlocking(it) }
                     val podcastTitle = episode.displaySubtitle(podcast)
-                    val localUri = AutoConverter.getPodcastArtworkUri(podcast, episode, context, settings.artworkConfiguration.value.useEpisodeArtwork)
+                    val localUri = AutoConverter.getPodcastArtworkUri(
+                        podcast,
+                        episode,
+                        context,
+                        settings.artworkConfiguration.value.useEpisodeArtwork,
+                        albumArtCache::isDownloaded,
+                    )
                     val description = MediaDescriptionCompat.Builder()
                         .setDescription(episode.episodeDescription)
                         .setTitle(episode.title)
@@ -1361,7 +1441,13 @@ class MediaSessionManager(
         Timber.i("MediaSession metadata. Episode: ${episode.uuid} ${episode.title} Duration: ${episode.durationMs.toLong()}")
 
         if (settings.showArtworkOnLockScreen.value) {
-            val bitmapUri = AutoConverter.getPodcastArtworkUri(podcast, episode, context, useEpisodeArtwork)?.toString()
+            val bitmapUri = AutoConverter.getPodcastArtworkUri(
+                podcast,
+                episode,
+                context,
+                useEpisodeArtwork,
+                albumArtCache::isDownloaded,
+            )?.toString()
             nowPlayingBuilder = nowPlayingBuilder.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, bitmapUri)
             if (Util.isAutomotive(context)) nowPlayingBuilder = nowPlayingBuilder.putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI, bitmapUri)
 
@@ -1768,13 +1854,14 @@ private data class MediaUpdateData(
     val showArtwork: Boolean,
     val useEpisodeArtwork: Boolean,
     val artworkData: ByteArray?,
+    val artworkUri: android.net.Uri?,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is MediaUpdateData) return false
         return episode == other.episode && podcast == other.podcast && state == other.state &&
             showArtwork == other.showArtwork && useEpisodeArtwork == other.useEpisodeArtwork &&
-            artworkData.contentEquals(other.artworkData)
+            artworkData.contentEquals(other.artworkData) && artworkUri == other.artworkUri
     }
 
     override fun hashCode(): Int {
@@ -1784,6 +1871,7 @@ private data class MediaUpdateData(
         result = 31 * result + showArtwork.hashCode()
         result = 31 * result + useEpisodeArtwork.hashCode()
         result = 31 * result + (artworkData?.contentHashCode() ?: 0)
+        result = 31 * result + (artworkUri?.hashCode() ?: 0)
         return result
     }
 }
