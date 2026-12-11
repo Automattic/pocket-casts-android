@@ -81,19 +81,50 @@ class TranscriptWordClockTest {
     @Test
     fun `carries on through a short gap in the mapping`() {
         play(1000) { it + 2000 }
-        val gap = play(TranscriptWordClock.UNMATCHED_GRACE_MS - 100) { null }
+        val gap = play(TranscriptWordClock.CARRY_MS - 100) { null }
 
         assertEquals(positionMs + 2000, gap.last())
+    }
+
+    @Test
+    fun `holds the word through a longer gap instead of running on`() {
+        play(1000) { it + 2000 }
+        val gapStartMs = positionMs
+        val gap = play(TranscriptWordClock.UNMATCHED_GRACE_MS - 500) { null }
+
+        assertTrue(gap.all { it != null })
+        assertTrue(gap.last()!! <= gapStartMs + 2000 + TranscriptWordClock.CARRY_MS + FRAME_MS)
+    }
+
+    @Test
+    fun `picks up after an inserted ad without running ahead or stepping back`() {
+        play(2000) { it + 2000 }
+        val adStartMs = positionMs
+        val duringAd = play(8000) { null }
+        // After the ad the transcript carries on from where the ad started.
+        val afterAd = play(3000) { it - 8000 + 2000 }
+        val times = (duringAd + afterAd).filterNotNull()
+
+        assertTrue(duringAd.all { it != null && it <= adStartMs + 2000 + TranscriptWordClock.CARRY_MS + FRAME_MS })
+        times.zipWithNext().forEach { (previous, next) -> assertTrue("$next after $previous", next >= previous) }
+        assertEquals(positionMs - 8000 + 2000, afterAd.last())
+    }
+
+    @Test
+    fun `waits for the mapping to agree before the first highlight`() {
+        val times = play(TranscriptWordClock.JUMP_CONFIRM_MS - 100) { it + 2000 }
+
+        assertTrue(times.all { it == null })
     }
 
     @Test
     fun `stops after a long gap and measures afresh when the mapping is back`() {
         play(1000) { it + 2000 }
         val gap = play(TranscriptWordClock.UNMATCHED_GRACE_MS + 500) { null }
-        val back = play(FRAME_MS) { it - 60_000 }.single()
+        val back = play(TranscriptWordClock.JUMP_CONFIRM_MS + 100) { it - 60_000 }
 
         assertNull(gap.last())
-        assertEquals(positionMs - 60_000, back)
+        assertEquals(positionMs - 60_000, back.last())
     }
 
     @Test
@@ -117,12 +148,15 @@ class TranscriptWordClockTest {
     }
 
     @Test
-    fun `keeps the offset across a seek into audio the mapping hasn't reached`() {
+    fun `keeps going after a seek into audio the mapping hasn't reached`() {
         play(1000) { it + 2000 }
+        nowMs += FRAME_MS
         positionMs += 60_000
-        val time = clock.update(nowMs + FRAME_MS, positionMs, null)
+        val time = clock.update(nowMs, positionMs, null)
+        val later = play(5000) { null }
 
-        assertEquals(positionMs + 2000, time)
+        assertEquals(positionMs - 5008 + 2000, time)
+        assertEquals(positionMs + 2000, later.last())
     }
 
     private companion object {
