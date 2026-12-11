@@ -159,6 +159,30 @@ class TranscriptWordClockTest {
         assertEquals(positionMs + 2000, later.last())
     }
 
+    @Test
+    fun `a one-off update takes the measurement at once`() {
+        assertEquals(positionMs + 2000, clock.sync(nowMs, positionMs, positionMs + 2000))
+    }
+
+    @Test
+    fun `a one-off update lets go of a held word and takes a new offset`() {
+        play(1000) { it + 2000 }
+        play(TranscriptWordClock.CARRY_MS + 1000) { null }
+        nowMs += 60_000
+        positionMs += 20_000
+
+        assertEquals(positionMs - 30_000, clock.sync(nowMs, positionMs, positionMs - 30_000))
+        val playing = play(1000) { it - 30_000 }
+        assertEquals(positionMs - 30_000, playing.last())
+    }
+
+    @Test
+    fun `a one-off update without a measurement keeps the offset`() {
+        play(1000) { it + 2000 }
+
+        assertEquals(positionMs + 2000, clock.sync(nowMs, positionMs, null))
+    }
+
     private companion object {
         const val FRAME_MS = 16L
     }

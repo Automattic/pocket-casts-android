@@ -636,7 +636,8 @@ private fun WordHighlightEffect(
             }
         }
     } else {
-        // Paused: no frame loop, so update once for each position change, such as a seek.
+        // Paused: no frame loop, so update once for each position change, such as a seek, taking
+        // the mapping as it is.
         LaunchedEffect(timeline, playbackState?.positionMs) {
             val posMs = playbackState?.positionMs ?: return@LaunchedEffect
             val pending = latestPendingSeek
@@ -646,7 +647,7 @@ private fun WordHighlightEffect(
                 }
                 latestOnConsumePendingSeek()
             }
-            val word = clock.currentWord(timeline, fingerprintTimingManager, posMs)
+            val word = clock.currentWord(timeline, fingerprintTimingManager, posMs, isOneOff = true)
             latestOnHighlightChange(timeline.highlightFor(word))
         }
     }
@@ -656,10 +657,16 @@ private fun TranscriptWordClock.currentWord(
     timeline: TranscriptWordTimeline,
     fingerprintTimingManager: FingerprintTimingManager,
     posMs: Int,
+    isOneOff: Boolean = false,
 ): Int {
     val measuredMs = fingerprintTimingManager.matchedReferenceTime(forPlaybackTimeMs = posMs)?.let { (it * 1000).roundToLong() }
-    val timeMs = update(nowMs = SystemClock.uptimeMillis(), positionMs = posMs.toLong(), measuredMs = measuredMs) ?: return -1
-    return timeline.wordAt(timeMs)
+    val nowMs = SystemClock.uptimeMillis()
+    val timeMs = if (isOneOff) {
+        sync(nowMs = nowMs, positionMs = posMs.toLong(), measuredMs = measuredMs)
+    } else {
+        update(nowMs = nowMs, positionMs = posMs.toLong(), measuredMs = measuredMs)
+    }
+    return timeMs?.let(timeline::wordAt) ?: -1
 }
 
 private fun TranscriptWordTimeline.highlightFor(word: Int): HighlightState {

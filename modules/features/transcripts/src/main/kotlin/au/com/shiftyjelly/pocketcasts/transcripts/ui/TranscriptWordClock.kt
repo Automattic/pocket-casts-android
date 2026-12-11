@@ -92,6 +92,24 @@ internal class TranscriptWordClock(
         return outputMs
     }
 
+    /**
+     * A one-off update, such as while paused, when there won't be a stream of measurements to
+     * confirm against. Takes the measurement as it is.
+     */
+    fun sync(nowMs: Long, positionMs: Long, measuredMs: Long?): Long? {
+        lastNowMs = nowMs
+        lastPositionMs = positionMs
+        isHolding = false
+        isCarryingSeek = false
+        clearJump()
+        if (measuredMs != null) {
+            unmatchedSinceMs = null
+            offsetMs = (measuredMs - positionMs).toDouble()
+        }
+        lastOutputMs = offsetMs?.let { positionMs + it.roundToLong() }
+        return lastOutputMs
+    }
+
     private fun onUnmatched(nowMs: Long) {
         val since = unmatchedSinceMs ?: nowMs.also { unmatchedSinceMs = it }
         val unmatchedForMs = nowMs - since
