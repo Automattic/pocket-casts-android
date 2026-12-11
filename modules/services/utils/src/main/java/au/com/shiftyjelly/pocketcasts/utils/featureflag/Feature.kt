@@ -415,6 +415,20 @@ enum class Feature(
         addedOn = LocalDate.parse("2026-11-11"),
     ),
 
+    // Developer-only switch for screens converted to MVI (first: Auto Archive, PCDROID-889). Every converted screen
+    // reads this one flag; each screen stops reading it once its MVVM implementation is deleted, and the flag goes
+    // when the last one is. Not remotely controlled, so it can only be turned on from Beta Features in debug and
+    // prototype builds.
+    MVI_SCREENS(
+        key = "mvi_screens",
+        title = "Use MVI versions of converted screens",
+        defaultValue = false,
+        tier = FeatureTier.Free,
+        hasFirebaseRemoteFlag = false,
+        hasDevToggle = true,
+        addedOn = LocalDate.parse("2026-12-07"),
+    ),
+
     // Playback 2026, the yearly listening recap. Also the remote kill switch: turning it off hides every entry point.
     PLAYBACK_2026(
         key = "playback_2026",
