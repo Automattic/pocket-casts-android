@@ -408,7 +408,10 @@ internal fun transportPlayerCommands(isAutomotive: Boolean): Player.Commands = P
         Player.COMMAND_STOP,
         Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
         Player.COMMAND_GET_METADATA,
+        Player.COMMAND_GET_TIMELINE,
+        Player.COMMAND_SEEK_TO_MEDIA_ITEM,
     )
+    // Steering wheel buttons send next/previous; the slotted skip buttons already hide them on screen
     .addIf(Player.COMMAND_SEEK_TO_NEXT, isAutomotive)
     .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, isAutomotive)
     .build()
@@ -431,8 +434,8 @@ internal fun buildEpisodeMediaItem(
     episode: BaseEpisode,
     podcast: Podcast?,
     mediaId: String = episode.uuid,
+    artworkUri: Uri? = resolveArtworkUri(episode, podcast),
 ): MediaItem {
-    val artworkUri = resolveArtworkUri(episode, podcast)
     return MediaItem.Builder()
         .setMediaId(mediaId)
         .setMediaMetadata(

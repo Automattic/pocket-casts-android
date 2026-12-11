@@ -9,6 +9,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
@@ -28,7 +29,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.spy
@@ -164,7 +167,7 @@ class PocketCastsForwardingPlayerTest {
     }
 
     @Test
-    fun `available commands expose only core controls`() {
+    fun `available commands expose core controls and the queue`() {
         val commands = forwardingPlayer.availableCommands
 
         assertTrue(commands.contains(Player.COMMAND_PLAY_PAUSE))
@@ -175,6 +178,8 @@ class PocketCastsForwardingPlayerTest {
         assertTrue(commands.contains(Player.COMMAND_STOP))
         assertTrue(commands.contains(Player.COMMAND_GET_CURRENT_MEDIA_ITEM))
         assertTrue(commands.contains(Player.COMMAND_GET_METADATA))
+        assertTrue(commands.contains(Player.COMMAND_GET_TIMELINE))
+        assertTrue(commands.contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
         assertFalse(commands.contains(Player.COMMAND_SEEK_TO_NEXT))
         assertFalse(commands.contains(Player.COMMAND_SEEK_TO_PREVIOUS))
     }
@@ -198,6 +203,8 @@ class PocketCastsForwardingPlayerTest {
         assertTrue(commands.contains(Player.COMMAND_SET_MEDIA_ITEM))
         assertTrue(commands.contains(Player.COMMAND_GET_CURRENT_MEDIA_ITEM))
         assertTrue(commands.contains(Player.COMMAND_GET_METADATA))
+        assertFalse(commands.contains(Player.COMMAND_GET_TIMELINE))
+        assertFalse(commands.contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
     }
 
     @Test
@@ -620,6 +627,20 @@ class PocketCastsForwardingPlayerTest {
     }
 
     @Test
+    fun `seekTo the current media item delegates to onSeekTo callback`() {
+        var seekPosition: Long? = null
+        val player = PocketCastsForwardingPlayer(
+            wrappedPlayer = mockPlayer,
+            onSeekTo = { seekPosition = it },
+        )
+
+        player.seekTo(0, 99_000L)
+
+        assertEquals(99_000L, seekPosition)
+        verify(mockPlayer).seekTo(99_000L)
+    }
+
+    @Test
     fun `seekTo falls through when no onSeekTo callback`() {
         forwardingPlayer.seekTo(50_000L)
 
@@ -958,6 +979,256 @@ class PocketCastsForwardingPlayerTest {
         assertTrue(forwarding.isCommandAvailable(Player.COMMAND_PLAY_PAUSE))
     }
 
+    @Test
+    fun `re-picking the current episode keeps its full metadata`() {
+        forwardingPlayer.updateMetadata(createPodcastEpisode(uuid = "current", title = "Full title"), podcast = null)
+
+        forwardingPlayer.setMediaItems(mutableListOf(queueItem("upnext#current")))
+
+        assertEquals("current", forwardingPlayer.currentMediaItem.mediaId)
+        assertEquals("Full title", forwardingPlayer.mediaMetadata.title)
+    }
+
+    @Test
+    fun `timeline is empty when nothing is shown and the wrapped player is empty`() {
+        assertTrue(PocketCastsForwardingPlayer(fakePlayer(hasItem = false)).currentTimeline.isEmpty)
+    }
+
+    @Test
+    fun `updateQueue exposes the current episode followed by Up Next in the timeline`() {
+        forwardingPlayer.updateMetadata(createPodcastEpisode(uuid = "current"), podcast = null)
+
+        forwardingPlayer.updateQueue(listOf(queueItem("next-1"), queueItem("next-2")))
+
+        assertEquals(listOf("current", "next-1", "next-2"), forwardingPlayer.currentTimeline.mediaIds())
+        assertEquals(0, forwardingPlayer.currentMediaItemIndex)
+        assertEquals(3, forwardingPlayer.mediaItemCount)
+        assertEquals("next-2", forwardingPlayer.getMediaItemAt(2).mediaId)
+    }
+
+    @Test
+    fun `timeline shows the current episode alone when Up Next is empty`() {
+        forwardingPlayer.updateMetadata(createPodcastEpisode(uuid = "current"), podcast = null)
+
+        assertEquals(listOf("current"), forwardingPlayer.currentTimeline.mediaIds())
+    }
+
+    @Test
+    fun `queue title comes from the caller and survives a player swap`() {
+        val player = PocketCastsForwardingPlayer(mockPlayer, queueTitle = "À suivre")
+
+        assertEquals("À suivre", player.playlistMetadata.title)
+        player.swapPlayer(fakePlayer())
+        assertEquals("À suivre", player.playlistMetadata.title)
+    }
+
+    @Test
+    fun `updateQueue notifies listeners of the playlist change`() {
+        forwardingPlayer.updateMetadata(createPodcastEpisode(uuid = "current"), podcast = null)
+        val listener = mock<Player.Listener>()
+        forwardingPlayer.addListener(listener)
+
+        forwardingPlayer.updateQueue(listOf(queueItem("next-1")))
+
+        verify(listener).onTimelineChanged(any(), eq(Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED))
+    }
+
+    @Test
+    fun `updateQueue with an unchanged queue does not notify listeners`() {
+        forwardingPlayer.updateMetadata(createPodcastEpisode(uuid = "current"), podcast = null)
+        val listener = mock<Player.Listener>()
+        forwardingPlayer.addListener(listener)
+
+        forwardingPlayer.updateQueue(listOf(queueItem("next-1")))
+        forwardingPlayer.updateQueue(listOf(queueItem("next-1")))
+
+        verify(listener, times(1)).onTimelineChanged(any(), any())
+    }
+
+    @Test
+    fun `a new current episode re-publishes the queue timeline`() {
+        forwardingPlayer.updateMetadata(createPodcastEpisode(uuid = "previous"), podcast = null)
+        forwardingPlayer.updateQueue(listOf(queueItem("next-1")))
+        val listener = mock<Player.Listener>()
+        forwardingPlayer.addListener(listener)
+
+        forwardingPlayer.updateMetadata(createPodcastEpisode(uuid = "current"), podcast = null)
+
+        val timelines = argumentCaptor<Timeline>()
+        verify(listener).onTimelineChanged(timelines.capture(), eq(Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED))
+        assertEquals(listOf("current", "next-1"), timelines.firstValue.mediaIds())
+    }
+
+    @Test
+    fun `wrapped player state changes reach listeners with the queue kept`() {
+        forwardingPlayer.updateMetadata(createPodcastEpisode(uuid = "current"), podcast = null)
+        forwardingPlayer.updateQueue(listOf(queueItem("next-1")))
+        val listener = mock<Player.Listener>()
+        forwardingPlayer.addListener(listener)
+
+        (mockPlayer as FakeWrappedPlayer).startPlaying()
+        // Wrapped player events reach the forwarding player through onEvents, which Media3 posts to the looper
+        shadowOf(Looper.getMainLooper()).idle()
+
+        verify(listener).onIsPlayingChanged(true)
+        assertEquals(listOf("current", "next-1"), forwardingPlayer.currentTimeline.mediaIds())
+    }
+
+    @Test
+    fun `selecting a queue item skips to that episode`() {
+        val skippedTo = mutableListOf<String>()
+        val player = PocketCastsForwardingPlayer(mockPlayer, onSkipToQueueItem = { skippedTo += it })
+        player.updateMetadata(createPodcastEpisode(uuid = "current"), podcast = null)
+        player.updateQueue(listOf(queueItem("next-1"), queueItem("next-2")))
+
+        player.seekToDefaultPosition(2)
+        player.seekTo(1, 5_000L)
+
+        assertEquals(listOf("next-2", "next-1"), skippedTo)
+        verify(mockPlayer, never()).seekTo(any<Int>(), any<Long>())
+        verify(mockPlayer, never()).seekTo(any<Long>())
+    }
+
+    @Test
+    fun `selecting the current queue item does not skip or restart it`() {
+        val skippedTo = mutableListOf<String>()
+        val player = PocketCastsForwardingPlayer(mockPlayer, onSkipToQueueItem = { skippedTo += it })
+        player.updateMetadata(createPodcastEpisode(uuid = "current"), podcast = null)
+        player.updateQueue(listOf(queueItem("next-1")))
+
+        player.seekToDefaultPosition(0)
+
+        assertTrue(skippedTo.isEmpty())
+        verify(mockPlayer, never()).seekTo(any<Int>(), any<Long>())
+        verify(mockPlayer, never()).seekTo(any<Long>())
+    }
+
+    @Test
+    fun `selecting a queue item that is not shown does nothing`() {
+        val skippedTo = mutableListOf<String>()
+        val player = PocketCastsForwardingPlayer(mockPlayer, onSkipToQueueItem = { skippedTo += it })
+        player.updateQueue(listOf(queueItem("next-1")))
+        player.clearMetadata()
+
+        player.seekToDefaultPosition(1)
+
+        assertTrue(skippedTo.isEmpty())
+    }
+
+    @Test
+    fun `swapPlayer keeps the queue and skip callback`() {
+        val skippedTo = mutableListOf<String>()
+        val player = PocketCastsForwardingPlayer(mockPlayer, onSkipToQueueItem = { skippedTo += it })
+        player.updateMetadata(createPodcastEpisode(uuid = "current"), podcast = null)
+        player.updateQueue(listOf(queueItem("next-1")))
+
+        player.swapPlayer(fakePlayer())
+        player.seekToDefaultPosition(1)
+
+        assertEquals(2, player.currentTimeline.windowCount)
+        assertEquals(listOf("next-1"), skippedTo)
+    }
+
+    @Test
+    fun `automotive empty state hides the queue`() {
+        val forwarding = PocketCastsForwardingPlayer(fakePlayer(hasItem = false), isAutomotive = true)
+
+        forwarding.updateQueue(listOf(queueItem("next-1")))
+
+        assertTrue(forwarding.currentTimeline.isEmpty)
+    }
+
+    @Test
+    fun `automotive queue appears once the placeholder player is seeded`() {
+        val seedPlayer = SeedStatePlayer(Looper.getMainLooper())
+        val forwarding = PocketCastsForwardingPlayer(seedPlayer, isAutomotive = true)
+        forwarding.updateQueue(listOf(queueItem("next-1")))
+        assertTrue(forwarding.currentTimeline.isEmpty)
+
+        seedPlayer.seed(positionMs = 0)
+        forwarding.updateMetadata(createPodcastEpisode(uuid = "current"), podcast = null)
+
+        assertEquals(listOf("current", "next-1"), forwarding.currentTimeline.mediaIds())
+        assertTrue(forwarding.availableCommands.contains(Player.COMMAND_GET_TIMELINE))
+    }
+
+    @Test
+    fun `a stale queue that still lists the new current episode does not duplicate it`() {
+        val skippedTo = mutableListOf<String>()
+        val player = PocketCastsForwardingPlayer(mockPlayer, onSkipToQueueItem = { skippedTo += it })
+        player.updateQueue(listOf(queueItem("next-1"), queueItem("next-2")))
+
+        player.updateMetadata(createPodcastEpisode(uuid = "next-1"), podcast = null)
+
+        assertEquals(listOf("next-1", "next-2"), player.currentTimeline.mediaIds())
+        assertEquals(2, player.mediaItemCount)
+        assertEquals("next-2", player.getMediaItemAt(1).mediaId)
+        player.seekToDefaultPosition(1)
+        assertEquals(listOf("next-2"), skippedTo)
+    }
+
+    @Test
+    fun `a picked browse item that is also in Up Next is not listed twice`() {
+        forwardingPlayer.setMediaItems(mutableListOf(queueItem("upnext#next-1")))
+
+        forwardingPlayer.updateQueue(listOf(queueItem("next-1"), queueItem("next-2")))
+
+        assertEquals(listOf("upnext#next-1", "next-2"), forwardingPlayer.currentTimeline.mediaIds())
+    }
+
+    @Test
+    fun `Up Next listing an episode twice is shown once`() {
+        forwardingPlayer.updateMetadata(createPodcastEpisode(uuid = "current"), podcast = null)
+
+        forwardingPlayer.updateQueue(listOf(queueItem("next-1"), queueItem("next-1")))
+
+        assertEquals(listOf("current", "next-1"), forwardingPlayer.currentTimeline.mediaIds())
+    }
+
+    @Test
+    fun `play after selecting a queue item does not replay the episode it replaces`() {
+        val playedMediaIds = mutableListOf<String>()
+        var playCount = 0
+        val player = PocketCastsForwardingPlayer(
+            wrappedPlayer = mockPlayer,
+            onPlay = { playCount++ },
+            onPlayMediaItem = { playedMediaIds += it },
+            onSkipToQueueItem = {},
+        )
+        player.setMediaItems(mutableListOf(queueItem("current")))
+        player.updateQueue(listOf(queueItem("next-1")))
+
+        player.seekToDefaultPosition(1)
+        player.play()
+
+        assertTrue(playedMediaIds.isEmpty())
+        assertEquals(1, playCount)
+    }
+
+    @Test
+    fun `clearMetadata republishes the timeline without the old episode or queue`() {
+        forwardingPlayer.updateMetadata(createPodcastEpisode(uuid = "current"), podcast = null)
+        forwardingPlayer.updateQueue(listOf(queueItem("next-1")))
+        val listener = mock<Player.Listener>()
+        forwardingPlayer.addListener(listener)
+
+        forwardingPlayer.clearMetadata()
+
+        val timelines = argumentCaptor<Timeline>()
+        verify(listener).onTimelineChanged(timelines.capture(), eq(Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED))
+        assertEquals(listOf(MediaItem.DEFAULT_MEDIA_ID), timelines.firstValue.mediaIds())
+    }
+
+    private fun queueItem(uuid: String) = MediaItem.Builder()
+        .setMediaId(uuid)
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(uuid).setDurationMs(60_000L).build())
+        .build()
+
+    private fun Timeline.mediaIds(): List<String> {
+        val window = Timeline.Window()
+        return (0 until windowCount).map { getWindow(it, window).mediaItem.mediaId }
+    }
+
     private fun fakePlayer(
         hasItem: Boolean = true,
         durationMs: Long = C.TIME_UNSET,
@@ -1022,6 +1293,13 @@ private open class FakeWrappedPlayer(
     private val commands: Player.Commands,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
 
+    private var playing = false
+
+    fun startPlaying() {
+        playing = true
+        invalidateState()
+    }
+
     override fun getState(): State {
         val state = State.Builder()
             .setAvailableCommands(commands)
@@ -1031,6 +1309,7 @@ private open class FakeWrappedPlayer(
         return state
             .setPlaylist(listOf(MediaItemData.Builder("wrapped").setMediaItem(MediaItem.EMPTY).setDurationUs(durationUs).build()))
             .setPlaybackState(STATE_READY)
+            .setPlayWhenReady(playing, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .build()
     }
 

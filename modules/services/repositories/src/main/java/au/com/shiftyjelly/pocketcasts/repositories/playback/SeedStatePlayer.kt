@@ -38,9 +38,10 @@ internal class SeedStatePlayer(
 
     /**
      * Transitions the player to [STATE_READY] with a single placeholder item
-     * at the given position. Call on the main thread.
+     * at the given position. Repeat calls at the same position are ignored. Call on the main thread.
      */
     fun seed(positionMs: Long) {
+        if (seeded && this.positionMs == positionMs) return
         seeded = true
         this.positionMs = positionMs
         invalidateState()
