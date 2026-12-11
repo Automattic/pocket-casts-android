@@ -50,6 +50,13 @@ class TranscriptWordInterpolatorTest {
         assertEquals(1 + LONG_PAUSE_WEIGHT, TranscriptWordInterpolator.weight("right.\""), 0.0)
     }
 
+    @Test
+    fun `standalone marks only weigh their pause`() {
+        assertEquals(SHORT_PAUSE_WEIGHT, TranscriptWordInterpolator.weight("\u2014"), 0.0)
+        assertEquals(LONG_PAUSE_WEIGHT, TranscriptWordInterpolator.weight("\u2026"), 0.0)
+        assertEquals(SHORT_PAUSE_WEIGHT, TranscriptWordInterpolator.weight("-"), 0.0)
+    }
+
     // --- words ---
 
     @Test

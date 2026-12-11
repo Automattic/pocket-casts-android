@@ -100,13 +100,17 @@ internal object TranscriptWordInterpolator {
 
     /** How long [word] takes to say, in syllables, with the pause after any trailing punctuation. */
     fun weight(word: String): Double {
-        val spoken = syllableCount(word).toDouble()
+        // A standalone mark such as "—" isn't spoken: it only stands for the pause it makes.
+        val isSpoken = word.any { it.isLetter() || it.isDigit() }
+        val spoken = if (isSpoken) syllableCount(word).toDouble() else 0.0
+        // Never zero, so every token gets some time and the weights can't all sum to zero.
+        val unpunctuated = if (isSpoken) spoken else SHORT_PAUSE_WEIGHT
         // Look past closing quotes and brackets: `said."` still ends a sentence.
-        val last = word.trimEnd(*ClosingMarks).lastOrNull() ?: return spoken
+        val last = word.trimEnd(*ClosingMarks).lastOrNull() ?: return unpunctuated
         return when (last) {
             in LongPauseMarks -> spoken + LONG_PAUSE_WEIGHT
             in ShortPauseMarks -> spoken + SHORT_PAUSE_WEIGHT
-            else -> spoken
+            else -> unpunctuated
         }
     }
 
