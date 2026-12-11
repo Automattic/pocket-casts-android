@@ -92,6 +92,17 @@ fun TranscriptPage(
         }
     }
 
+    // With word highlight on, split each cue's time between its words so the fill can follow speech.
+    val isWordFillEnabled = FeatureFlag.isEnabled(Feature.TRANSCRIPT_WORD_HIGHLIGHT)
+    val loadedTextTranscript = (uiState.transcriptState as? TranscriptState.Loaded)?.transcript as? Transcript.Text
+    val textTranscript = remember(loadedTextTranscript, isWordFillEnabled) {
+        if (isWordFillEnabled && loadedTextTranscript != null) {
+            loadedTextTranscript.copy(entries = TranscriptWordInterpolator.interpolate(loadedTextTranscript.entries))
+        } else {
+            loadedTextTranscript
+        }
+    }
+
     var highlightState by remember { mutableStateOf(HighlightState()) }
     var hasInitiallyScrolled by remember { mutableStateOf(false) }
     var isAutoScrollSuppressed by remember { mutableStateOf(false) }
@@ -183,6 +194,8 @@ fun TranscriptPage(
 
                 TranscriptContent(
                     uiState = uiState,
+                    textTranscript = textTranscript,
+                    fillPlayedWords = isWordFillEnabled,
                     listState = listState,
                     theme = theme,
                     onClickReload = onClickReload,
@@ -234,6 +247,7 @@ fun TranscriptPage(
 
     HighlightEffect(
         uiState = uiState,
+        transcript = textTranscript,
         fingerprintTimingManager = fingerprintTimingManager,
         playbackManager = playbackManager,
         pendingSeek = pendingSeek,
@@ -304,6 +318,8 @@ private fun TranscriptMessageEffect(viewModel: TranscriptViewModel?) {
 @Composable
 private fun TranscriptContent(
     uiState: UiState,
+    textTranscript: Transcript.Text?,
+    fillPlayedWords: Boolean,
     listState: LazyListState,
     theme: TranscriptTheme,
     onClickReload: () -> Unit,
@@ -324,7 +340,8 @@ private fun TranscriptContent(
         is TranscriptState.Loaded -> when (val transcript = transcriptState.transcript) {
             is Transcript.Text -> {
                 TranscriptLines(
-                    transcript = transcript,
+                    transcript = textTranscript ?: transcript,
+                    fillPlayedWords = fillPlayedWords,
                     isContentObscured = uiState.isPaywallVisible,
                     searchState = uiState.searchState,
                     highlightState = highlightState,
@@ -382,6 +399,7 @@ private fun ScrollToItemEffect(
 @Composable
 private fun HighlightEffect(
     uiState: UiState,
+    transcript: Transcript.Text?,
     fingerprintTimingManager: FingerprintTimingManager?,
     playbackManager: PlaybackManager?,
     pendingSeek: PendingTapSeek?,
@@ -390,7 +408,7 @@ private fun HighlightEffect(
 ) {
     if (fingerprintTimingManager == null || playbackManager == null) return
 
-    val transcript = (uiState.transcriptState as? TranscriptState.Loaded)?.transcript as? Transcript.Text ?: return
+    if (transcript == null) return
     val isSyncedActive = uiState.isSyncedActive
     val latestOnHighlightChanged by rememberUpdatedState(onHighlightChange)
     val latestPendingSeek by rememberUpdatedState(pendingSeek)

@@ -63,6 +63,7 @@ internal fun TranscriptLines(
     modifier: Modifier = Modifier,
     isContentObscured: Boolean = false,
     highlightState: HighlightState = HighlightState(),
+    fillPlayedWords: Boolean = false,
     onEntryClick: ((TranscriptEntry, Int) -> Unit)? = null,
     state: LazyListState = rememberLazyListState(),
     theme: TranscriptTheme = TranscriptTheme.default(MaterialTheme.theme.colors),
@@ -117,6 +118,7 @@ internal fun TranscriptLines(
                             entry = entry,
                             searchState = searchState,
                             highlightState = highlightState,
+                            fillPlayedWords = fillPlayedWords,
                             theme = theme,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -173,6 +175,7 @@ private fun TranscriptLine(
     entry: TranscriptEntry,
     searchState: SearchState,
     highlightState: HighlightState,
+    fillPlayedWords: Boolean,
     theme: TranscriptTheme,
     modifier: Modifier = Modifier,
 ) {
@@ -205,9 +208,11 @@ private fun TranscriptLine(
         text = buildAnnotatedString {
             append(entryText)
             if (highlightWord != null) {
+                // Karaoke style: either fill everything read so far, through the current word, or
+                // light only the current word.
                 addStyle(
                     SpanStyle(color = theme.highlightText),
-                    highlightWord.charOffsetStart,
+                    if (fillPlayedWords) 0 else highlightWord.charOffsetStart,
                     highlightWord.charOffsetEnd,
                 )
             }
