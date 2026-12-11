@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,9 @@ import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
@@ -615,39 +619,43 @@ private fun WordFillScrollEffect(
     onScroll: () -> Unit,
     onScrollStart: () -> Unit,
 ) {
+    val latestHighlightIndex by rememberUpdatedState(highlightIndex)
+    val latestCurrentWordLine by rememberUpdatedState(currentWordLine)
+    val latestAnimate by rememberUpdatedState(animate)
     val latestOnScroll by rememberUpdatedState(onScroll)
     val latestOnScrollStart by rememberUpdatedState(onScrollStart)
-    val fontScale = LocalDensity.current.fontScale
-    // The last offset scrolled to, so the list only moves when the target does. Forgotten on a
-    // wholesale change, such as a new transcript, a search, a text size change or a manual scroll.
-    val lastTarget = remember(resetKey, isSearching, fontScale, isAutoScrollSuppressed) { arrayOfNulls<ScrollTarget>(1) }
-    if (highlightIndex == null || !isPlaying || isSearching || isAutoScrollSuppressed) return
+    if (!isPlaying || isSearching || isAutoScrollSuppressed) return
 
-    val lineBottomPx = currentWordLine?.takeIf { it.entryIndex == highlightIndex }?.bottomPx
-    LaunchedEffect(highlightIndex, lineBottomPx, lastTarget) {
-        // The list starts with a header item, so entries sit one item further down.
-        val itemIndex = highlightIndex + 1
-        if (itemIndex >= listState.layoutInfo.totalItemsCount) return@LaunchedEffect
-        val viewportHeight = listState.layoutInfo.viewportSize.height
-        val paragraphTop = viewportHeight * PARAGRAPH_TOP_ANCHOR
-        val itemTop = if (lineBottomPx != null) {
-            minOf(paragraphTop, viewportHeight * READING_LINE_LIMIT - lineBottomPx)
-        } else {
-            paragraphTop
-        }
-        val target = ScrollTarget(itemIndex, -itemTop.roundToInt())
-        val previous = lastTarget[0]
-        if (previous != null && previous.itemIndex == target.itemIndex && abs(previous.offsetPx - target.offsetPx) <= 1) {
-            return@LaunchedEffect
-        }
-        lastTarget[0] = target
-        latestOnScrollStart()
-        if (animate) {
-            listState.animateScrollToItem(target.itemIndex, target.offsetPx)
-        } else {
-            listState.scrollToItem(target.itemIndex, target.offsetPx)
-        }
-        latestOnScroll()
+    val fontScale = LocalDensity.current.fontScale
+    // Restarted on a wholesale change, such as a new transcript, a search, a text size change or
+    // the end of a manual scroll, so the paragraph is pinned again from wherever the list is.
+    LaunchedEffect(listState, resetKey, fontScale) {
+        snapshotFlow {
+            val entryIndex = latestHighlightIndex ?: return@snapshotFlow null
+            val viewportHeight = listState.layoutInfo.viewportSize.height
+            if (viewportHeight <= 0) return@snapshotFlow null
+            val paragraphTop = viewportHeight * PARAGRAPH_TOP_ANCHOR
+            val lineBottomPx = latestCurrentWordLine?.takeIf { it.entryIndex == entryIndex }?.bottomPx
+            val itemTop = if (lineBottomPx != null) {
+                minOf(paragraphTop, viewportHeight * READING_LINE_LIMIT - lineBottomPx)
+            } else {
+                paragraphTop
+            }
+            // The list starts with a header item, so entries sit one item further down.
+            ScrollTarget(itemIndex = entryIndex + 1, offsetPx = -itemTop.roundToInt())
+        }.filterNotNull()
+            .distinctUntilChanged { old, new -> old.itemIndex == new.itemIndex && abs(old.offsetPx - new.offsetPx) <= 1 }
+            // Only a new target interrupts a running scroll, so the list always gets where it's going.
+            .collectLatest { target ->
+                if (target.itemIndex >= listState.layoutInfo.totalItemsCount) return@collectLatest
+                latestOnScrollStart()
+                if (latestAnimate) {
+                    listState.animateScrollToItem(target.itemIndex, target.offsetPx)
+                } else {
+                    listState.scrollToItem(target.itemIndex, target.offsetPx)
+                }
+                latestOnScroll()
+            }
     }
 }
 
