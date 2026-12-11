@@ -117,7 +117,9 @@ internal class TranscriptWordClock(
         const val JUMP_THRESHOLD_MS = 400L
         const val JUMP_CONFIRM_MS = 500L
         const val SMOOTHING_MS = 1_500L
-        const val UNMATCHED_GRACE_MS = 4_000L
+        // The live fingerprint match can miss several windows in a row, such as over music or
+        // crosstalk, so keep going through long holes. Inserted ads usually run longer than this.
+        const val UNMATCHED_GRACE_MS = 12_000L
         const val MAX_HOLD_MS = 1_000L
         const val SEEK_JUMP_MS = 1_000L
         const val MAX_STEP_MS = 250L
