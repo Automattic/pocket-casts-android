@@ -9,6 +9,8 @@
         ([#6515](https://github.com/Automattic/pocket-casts-android/pull/6515))
     *   Update a podcast's website link when the podcast's website changes
         ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
+    *   Use the dark theme on the Chapters tab of an Up Next episode when Use Dark Up Next Theme is on
+        ([#6522](https://github.com/Automattic/pocket-casts-android/pull/6522))
 
 8.27
 -----
