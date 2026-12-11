@@ -418,23 +418,4 @@ class TranscriptCueHelperTest {
         assertFalse(TranscriptCueHelper.hasReachedTappedRow(HighlightOutcome.Clear, tappedIndex = 5))
         assertFalse(TranscriptCueHelper.hasReachedTappedRow(HighlightOutcome.Keep, tappedIndex = 5))
     }
-
-    // --- ForwardOnlyTime ---
-
-    @Test
-    fun `forward only time holds small steps back`() {
-        val time = ForwardOnlyTime(toleranceMs = 750)
-        assertEquals(1_000L, time.next(1_000))
-        assertEquals(1_000L, time.next(900))
-        assertEquals(1_000L, time.next(250))
-        assertEquals(1_100L, time.next(1_100))
-    }
-
-    @Test
-    fun `forward only time lets a seek back through`() {
-        val time = ForwardOnlyTime(toleranceMs = 750)
-        assertEquals(10_000L, time.next(10_000))
-        assertEquals(5_000L, time.next(5_000))
-        assertEquals(5_100L, time.next(5_100))
-    }
 }

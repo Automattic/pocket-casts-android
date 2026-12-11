@@ -167,27 +167,3 @@ internal object TranscriptCueHelper {
 
     const val SEEK_SETTLE_TOLERANCE_MS = 1500
 }
-
-/**
- * Keeps a playing reference time from stepping back by a little. The fingerprint mapping is
- * refined as new matches arrive, and the playback position isn't perfectly smooth, so the time
- * can wobble back by a few hundred milliseconds. Larger steps back, such as a seek, go through.
- */
-internal class ForwardOnlyTime(
-    private val toleranceMs: Long = BACKWARD_TOLERANCE_MS,
-) {
-    private var latestMs: Long? = null
-
-    fun next(timeMs: Long): Long {
-        val latest = latestMs
-        if (latest != null && timeMs < latest && latest - timeMs <= toleranceMs) {
-            return latest
-        }
-        latestMs = timeMs
-        return timeMs
-    }
-
-    companion object {
-        const val BACKWARD_TOLERANCE_MS = 750L
-    }
-}

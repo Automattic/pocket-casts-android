@@ -97,24 +97,19 @@ fun TranscriptPage(
         }
     }
 
-    // With word highlight on, split each cue's time between its words so the fill can follow speech.
-    val isWordFillEnabled = FeatureFlag.isEnabled(Feature.TRANSCRIPT_WORD_HIGHLIGHT)
-    val loadedTextTranscript = (uiState.transcriptState as? TranscriptState.Loaded)?.transcript as? Transcript.Text
-    val textTranscript = remember(loadedTextTranscript, isWordFillEnabled) {
-        if (isWordFillEnabled && loadedTextTranscript != null) {
-            loadedTextTranscript.copy(entries = TranscriptWordInterpolator.interpolate(loadedTextTranscript.entries))
+    // Generated transcripts can light each word as it's spoken, from a timeline of estimated word times.
+    val isWordHighlightEnabled = FeatureFlag.isEnabled(Feature.TRANSCRIPT_WORD_HIGHLIGHT)
+    val loadedTranscript = (uiState.transcriptState as? TranscriptState.Loaded)?.transcript as? Transcript.Text
+    val wordTimeline = remember(loadedTranscript, isWordHighlightEnabled) {
+        if (isWordHighlightEnabled && loadedTranscript != null && loadedTranscript.isGenerated) {
+            TranscriptWordTimeline.build(loadedTranscript.entries).takeIf { it.size > 0 }
         } else {
-            loadedTextTranscript
+            null
         }
     }
 
     var highlightState by remember { mutableStateOf(HighlightState()) }
     var currentWordLine by remember { mutableStateOf<CurrentWordLine?>(null) }
-    // Until when an automatic follow scroll counts as running, in uptime milliseconds.
-    val followScrollUntilMs = remember { longArrayOf(0L) }
-    val isFollowScrolling = remember(listState) {
-        { listState.isScrollInProgress || SystemClock.uptimeMillis() < followScrollUntilMs[0] }
-    }
     var hasInitiallyScrolled by remember { mutableStateOf(false) }
     var isAutoScrollSuppressed by remember { mutableStateOf(false) }
     var pendingSeek by remember { mutableStateOf<PendingTapSeek?>(null) }
@@ -155,7 +150,7 @@ fun TranscriptPage(
                         { entry, index ->
                             val applySeek = { seekTarget: Int ->
                                 // Hold the tapped row lit until fingerprinting catches up to the seek.
-                                highlightState = HighlightState(entryIndex = index)
+                                highlightState = wordTimeline?.highlightAtEntryStart(index) ?: HighlightState(entryIndex = index)
                                 pendingSeek = PendingTapSeek(positionMs = seekTarget, entryIndex = index)
                                 if (!isPlaying) {
                                     forceScrollIndex = index
@@ -168,7 +163,7 @@ fun TranscriptPage(
                                     // Light the row as immediate feedback while the bounded resolve runs.
                                     // The null-target hold keeps the frame loop from overwriting it.
                                     val previousHighlight = highlightState
-                                    highlightState = HighlightState(entryIndex = index)
+                                    highlightState = wordTimeline?.highlightAtEntryStart(index) ?: HighlightState(entryIndex = index)
                                     pendingSeek = PendingTapSeek(positionMs = null, entryIndex = index)
                                     tapScope.launch {
                                         var seekTarget: Int? = null
@@ -205,14 +200,11 @@ fun TranscriptPage(
 
                 TranscriptContent(
                     uiState = uiState,
-                    textTranscript = textTranscript,
-                    fillPlayedWords = isWordFillEnabled,
-                    onCurrentWordLineBottom = { currentWordLine = it },
-                    isFollowScrolling = isFollowScrolling,
                     listState = listState,
                     theme = theme,
                     onClickReload = onClickReload,
                     highlightState = highlightState,
+                    onCurrentWordLine = { currentWordLine = it },
                     onEntryClick = tapToSeekHandler,
                     onHighlightText = onHighlightText,
                     onBookmarkText = onBookmarkText,
@@ -258,32 +250,41 @@ fun TranscriptPage(
         listState = listState,
     )
 
-    HighlightEffect(
-        uiState = uiState,
-        transcript = textTranscript,
-        fingerprintTimingManager = fingerprintTimingManager,
-        playbackManager = playbackManager,
-        pendingSeek = pendingSeek,
-        onConsumePendingSeek = { pendingSeek = null },
-        onHighlightChange = { highlightState = it },
-    )
-
-    if (isWordFillEnabled) {
-        WordFillScrollEffect(
-            highlightIndex = highlightState.entryIndex,
+    if (wordTimeline != null) {
+        WordHighlightEffect(
+            timeline = wordTimeline,
+            isSyncedActive = uiState.isSyncedActive,
+            fingerprintTimingManager = fingerprintTimingManager,
+            playbackManager = playbackManager,
+            pendingSeek = pendingSeek,
+            onConsumePendingSeek = { pendingSeek = null },
+            onHighlightChange = { highlightState = it },
+        )
+        WordFollowScrollEffect(
+            entryIndex = highlightState.entryIndex,
             currentWordLine = currentWordLine,
-            resetKey = textTranscript?.entries,
+            resetKey = wordTimeline,
             listState = listState,
             isSearching = isSearching,
             isPlaying = isPlaying,
             isAutoScrollSuppressed = isAutoScrollSuppressed,
             animate = hasInitiallyScrolled,
             onScroll = { hasInitiallyScrolled = true },
-            onScrollStart = { followScrollUntilMs[0] = SystemClock.uptimeMillis() + FOLLOW_SCROLL_DURATION_MS },
+        )
+    } else {
+        HighlightEffect(
+            uiState = uiState,
+            fingerprintTimingManager = fingerprintTimingManager,
+            playbackManager = playbackManager,
+            pendingSeek = pendingSeek,
+            onConsumePendingSeek = { pendingSeek = null },
+            onHighlightChange = { highlightState = it },
         )
     }
+
     AutoScrollEffect(
-        highlightIndex = highlightState.entryIndex.takeUnless { isWordFillEnabled },
+        // The word highlight follows the reading line itself. Taps while paused still scroll here.
+        highlightIndex = highlightState.entryIndex.takeIf { wordTimeline == null },
         listState = listState,
         isSearching = isSearching,
         isPlaying = isPlaying,
@@ -345,16 +346,13 @@ private fun TranscriptMessageEffect(viewModel: TranscriptViewModel?) {
 @Composable
 private fun TranscriptContent(
     uiState: UiState,
-    textTranscript: Transcript.Text?,
-    fillPlayedWords: Boolean,
-    onCurrentWordLineBottom: (CurrentWordLine) -> Unit,
-    isFollowScrolling: () -> Boolean,
     listState: LazyListState,
     theme: TranscriptTheme,
     onClickReload: () -> Unit,
     onHighlightText: (() -> Unit)?,
     modifier: Modifier = Modifier,
     highlightState: HighlightState = HighlightState(),
+    onCurrentWordLine: ((CurrentWordLine) -> Unit)? = null,
     onEntryClick: ((TranscriptEntry, Int) -> Unit)? = null,
     onBookmarkText: ((String) -> Unit)? = null,
 ) {
@@ -369,13 +367,11 @@ private fun TranscriptContent(
         is TranscriptState.Loaded -> when (val transcript = transcriptState.transcript) {
             is Transcript.Text -> {
                 TranscriptLines(
-                    transcript = textTranscript ?: transcript,
-                    fillPlayedWords = fillPlayedWords,
-                    onCurrentWordLineBottom = onCurrentWordLineBottom,
-                    isFollowScrolling = isFollowScrolling,
+                    transcript = transcript,
                     isContentObscured = uiState.isPaywallVisible,
                     searchState = uiState.searchState,
                     highlightState = highlightState,
+                    onCurrentWordLine = onCurrentWordLine,
                     onEntryClick = onEntryClick,
                     state = listState,
                     theme = theme,
@@ -430,7 +426,6 @@ private fun ScrollToItemEffect(
 @Composable
 private fun HighlightEffect(
     uiState: UiState,
-    transcript: Transcript.Text?,
     fingerprintTimingManager: FingerprintTimingManager?,
     playbackManager: PlaybackManager?,
     pendingSeek: PendingTapSeek?,
@@ -439,7 +434,7 @@ private fun HighlightEffect(
 ) {
     if (fingerprintTimingManager == null || playbackManager == null) return
 
-    if (transcript == null) return
+    val transcript = (uiState.transcriptState as? TranscriptState.Loaded)?.transcript as? Transcript.Text ?: return
     val isSyncedActive = uiState.isSyncedActive
     val latestOnHighlightChanged by rememberUpdatedState(onHighlightChange)
     val latestPendingSeek by rememberUpdatedState(pendingSeek)
@@ -460,10 +455,6 @@ private fun HighlightEffect(
     if (isPlaying && isSyncedActive) {
         LaunchedEffect(transcript.entries) {
             cueIndexHolder[0] = 0
-            // The word fill steps word by word, so hold the reference time steady against the small
-            // backward steps the fingerprint mapping makes as it refines, which would light a word,
-            // unlight it and light it again.
-            val forwardOnlyTime = if (FeatureFlag.isEnabled(Feature.TRANSCRIPT_WORD_HIGHLIGHT)) ForwardOnlyTime() else null
             var wasHighlighting = false
             var settledForSeek: Int? = null
             if (latestPendingSeek == null) {
@@ -477,7 +468,7 @@ private fun HighlightEffect(
                 } else {
                     playbackState?.positionMs ?: continue
                 }
-                val outcome = resolveHighlight(transcript.entries, posMs, fingerprintTimingManager, cueIndexHolder[0], forwardOnlyTime)
+                val outcome = resolveHighlight(transcript.entries, posMs, fingerprintTimingManager, cueIndexHolder[0])
 
                 val pending = latestPendingSeek
                 if (pending != null) {
@@ -556,15 +547,186 @@ private fun resolveHighlight(
     posMs: Int,
     fingerprintTimingManager: FingerprintTimingManager,
     cachedIndex: Int,
-    forwardOnlyTime: ForwardOnlyTime? = null,
 ): HighlightOutcome {
     val refTime = fingerprintTimingManager.matchedReferenceTime(forPlaybackTimeMs = posMs)
         ?: return HighlightOutcome.Clear
     // Round, not truncate: truncating lands before a cue boundary and resolves to the prior cue.
-    val rawRefTimeMs = (refTime * 1000).roundToLong()
-    val refTimeMs = forwardOnlyTime?.next(rawRefTimeMs) ?: rawRefTimeMs
+    val refTimeMs = (refTime * 1000).roundToLong()
     return TranscriptCueHelper.resolveHighlight(entries, refTimeMs, cachedIndex)
 }
+
+/**
+ * Lights the transcript word by word. Every frame it reads the player position, turns it into
+ * transcript time with [TranscriptWordClock] and looks the word up in [timeline]. The state only
+ * changes when the word does.
+ */
+@Composable
+private fun WordHighlightEffect(
+    timeline: TranscriptWordTimeline,
+    isSyncedActive: Boolean,
+    fingerprintTimingManager: FingerprintTimingManager?,
+    playbackManager: PlaybackManager?,
+    pendingSeek: PendingTapSeek?,
+    onConsumePendingSeek: () -> Unit,
+    onHighlightChange: (HighlightState) -> Unit,
+) {
+    if (fingerprintTimingManager == null || playbackManager == null) return
+
+    val latestOnHighlightChange by rememberUpdatedState(onHighlightChange)
+    val latestPendingSeek by rememberUpdatedState(pendingSeek)
+    val latestOnConsumePendingSeek by rememberUpdatedState(onConsumePendingSeek)
+
+    val playbackState by remember(playbackManager) {
+        playbackManager.playbackStateFlow
+    }.collectAsState(initial = null)
+    val isPlaying = playbackState?.isPlaying == true
+
+    // Kept across pauses, so the offset it has measured isn't lost.
+    val clock = remember(timeline) { TranscriptWordClock() }
+
+    // A new transcript makes any held tap stale.
+    LaunchedEffect(timeline) {
+        latestOnConsumePendingSeek()
+    }
+
+    if (!isSyncedActive) {
+        LaunchedEffect(Unit) { latestOnHighlightChange(HighlightState()) }
+        return
+    }
+
+    if (isPlaying) {
+        LaunchedEffect(timeline) {
+            val episode = playbackManager.getCurrentEpisode()
+            var shownWord: Int? = null
+            var settledForSeek: Int? = null
+            while (true) {
+                withFrameNanos { }
+                val posMs = if (episode != null) {
+                    playbackManager.getCurrentTimeMs(episode)
+                } else {
+                    playbackState?.positionMs ?: continue
+                }
+                val word = clock.currentWord(timeline, fingerprintTimingManager, posMs)
+
+                val pending = latestPendingSeek
+                if (pending != null) {
+                    // Keep the tapped entry lit until the seek has landed and the words reach it.
+                    val targetMs = pending.positionMs
+                    if (targetMs != null && settledForSeek != targetMs && TranscriptCueHelper.isSeekSettled(posMs, targetMs)) {
+                        settledForSeek = targetMs
+                    }
+                    val isSettled = targetMs != null && settledForSeek == targetMs
+                    val hasReachedEntry = word >= 0 && timeline.entryIndex(word) >= pending.entryIndex
+                    if (isSettled && hasReachedEntry) {
+                        latestOnConsumePendingSeek()
+                        settledForSeek = null
+                    } else {
+                        shownWord = null
+                        continue
+                    }
+                }
+
+                if (word != shownWord) {
+                    shownWord = word
+                    latestOnHighlightChange(timeline.highlightFor(word))
+                }
+            }
+        }
+    } else {
+        // Paused: no frame loop, so update once for each position change, such as a seek.
+        LaunchedEffect(timeline, playbackState?.positionMs) {
+            val posMs = playbackState?.positionMs ?: return@LaunchedEffect
+            val pending = latestPendingSeek
+            if (pending != null) {
+                if (!TranscriptCueHelper.isHeldTapStale(posMs, pending.positionMs)) {
+                    return@LaunchedEffect
+                }
+                latestOnConsumePendingSeek()
+            }
+            val word = clock.currentWord(timeline, fingerprintTimingManager, posMs)
+            latestOnHighlightChange(timeline.highlightFor(word))
+        }
+    }
+}
+
+private fun TranscriptWordClock.currentWord(
+    timeline: TranscriptWordTimeline,
+    fingerprintTimingManager: FingerprintTimingManager,
+    posMs: Int,
+): Int {
+    val measuredMs = fingerprintTimingManager.matchedReferenceTime(forPlaybackTimeMs = posMs)?.let { (it * 1000).roundToLong() }
+    val timeMs = update(nowMs = SystemClock.uptimeMillis(), positionMs = posMs.toLong(), measuredMs = measuredMs) ?: return -1
+    return timeline.wordAt(timeMs)
+}
+
+private fun TranscriptWordTimeline.highlightFor(word: Int): HighlightState {
+    if (word < 0) return HighlightState()
+    return HighlightState(entryIndex = entryIndex(word), litCharCount = charEnd(word))
+}
+
+private fun TranscriptWordTimeline.highlightAtEntryStart(entryIndex: Int): HighlightState? {
+    val word = firstWordOf(entryIndex).takeIf { it >= 0 } ?: return null
+    return highlightFor(word)
+}
+
+/**
+ * Keeps the entry being read with its top [ENTRY_TOP_ANCHOR] of the way down the list. An entry
+ * too tall for that scrolls line by line, so the line being read never sits lower than
+ * [READING_LINE_LIMIT] of the way down.
+ */
+@Composable
+private fun WordFollowScrollEffect(
+    entryIndex: Int?,
+    currentWordLine: CurrentWordLine?,
+    resetKey: Any,
+    listState: LazyListState,
+    isSearching: Boolean,
+    isPlaying: Boolean,
+    isAutoScrollSuppressed: Boolean,
+    animate: Boolean,
+    onScroll: () -> Unit,
+) {
+    val latestEntryIndex by rememberUpdatedState(entryIndex)
+    val latestCurrentWordLine by rememberUpdatedState(currentWordLine)
+    val latestAnimate by rememberUpdatedState(animate)
+    val latestOnScroll by rememberUpdatedState(onScroll)
+    if (!isPlaying || isSearching || isAutoScrollSuppressed) return
+
+    // Starts again after a search or a manual scroll, to bring the reading line back into place.
+    LaunchedEffect(listState, resetKey) {
+        snapshotFlow {
+            val index = latestEntryIndex ?: return@snapshotFlow null
+            val viewportHeight = listState.layoutInfo.viewportSize.height
+            if (viewportHeight <= 0) return@snapshotFlow null
+            val entryTop = viewportHeight * ENTRY_TOP_ANCHOR
+            val lineBottom = latestCurrentWordLine?.takeIf { it.entryIndex == index }?.bottomPx
+            val top = if (lineBottom != null) minOf(entryTop, viewportHeight * READING_LINE_LIMIT - lineBottom) else entryTop
+            // The first item of the list is a header, so an entry's item is one further down.
+            ScrollTarget(itemIndex = index + 1, offsetPx = -top.roundToInt())
+        }.filterNotNull()
+            .distinctUntilChanged { old, new -> old.itemIndex == new.itemIndex && abs(old.offsetPx - new.offsetPx) <= 1 }
+            .collectLatest { target ->
+                if (target.itemIndex >= listState.layoutInfo.totalItemsCount) return@collectLatest
+                if (latestAnimate) {
+                    listState.animateScrollToItem(target.itemIndex, target.offsetPx)
+                } else {
+                    listState.scrollToItem(target.itemIndex, target.offsetPx)
+                }
+                latestOnScroll()
+            }
+    }
+}
+
+private data class ScrollTarget(
+    val itemIndex: Int,
+    val offsetPx: Int,
+)
+
+// Where the top of the entry being read sits, as a fraction of the list's height.
+private const val ENTRY_TOP_ANCHOR = 0.15f
+
+// The lowest the line being read may sit in a tall entry, as a fraction of the list's height.
+private const val READING_LINE_LIMIT = 0.65f
 
 @Composable
 private fun AutoScrollEffect(
@@ -606,81 +768,6 @@ private fun AutoScrollEffect(
     }
 }
 
-/**
- * Keeps the paragraph being read pinned with its top [PARAGRAPH_TOP_ANCHOR] of the way down the
- * view, and only scrolls when the fill moves into the next paragraph. A paragraph taller than the
- * screen scrolls line by line instead, so the line being read never goes below
- * [READING_LINE_LIMIT] of the view.
- */
-@Composable
-private fun WordFillScrollEffect(
-    highlightIndex: Int?,
-    currentWordLine: CurrentWordLine?,
-    resetKey: Any?,
-    listState: LazyListState,
-    isSearching: Boolean,
-    isPlaying: Boolean,
-    isAutoScrollSuppressed: Boolean,
-    animate: Boolean,
-    onScroll: () -> Unit,
-    onScrollStart: () -> Unit,
-) {
-    val latestHighlightIndex by rememberUpdatedState(highlightIndex)
-    val latestCurrentWordLine by rememberUpdatedState(currentWordLine)
-    val latestAnimate by rememberUpdatedState(animate)
-    val latestOnScroll by rememberUpdatedState(onScroll)
-    val latestOnScrollStart by rememberUpdatedState(onScrollStart)
-    if (!isPlaying || isSearching || isAutoScrollSuppressed) return
-
-    val fontScale = LocalDensity.current.fontScale
-    // Restarted on a wholesale change, such as a new transcript, a search, a text size change or
-    // the end of a manual scroll, so the paragraph is pinned again from wherever the list is.
-    LaunchedEffect(listState, resetKey, fontScale) {
-        snapshotFlow {
-            val entryIndex = latestHighlightIndex ?: return@snapshotFlow null
-            val viewportHeight = listState.layoutInfo.viewportSize.height
-            if (viewportHeight <= 0) return@snapshotFlow null
-            val paragraphTop = viewportHeight * PARAGRAPH_TOP_ANCHOR
-            val lineBottomPx = latestCurrentWordLine?.takeIf { it.entryIndex == entryIndex }?.bottomPx
-            val itemTop = if (lineBottomPx != null) {
-                minOf(paragraphTop, viewportHeight * READING_LINE_LIMIT - lineBottomPx)
-            } else {
-                paragraphTop
-            }
-            // The list starts with a header item, so entries sit one item further down.
-            ScrollTarget(itemIndex = entryIndex + 1, offsetPx = -itemTop.roundToInt())
-        }.filterNotNull()
-            .distinctUntilChanged { old, new -> old.itemIndex == new.itemIndex && abs(old.offsetPx - new.offsetPx) <= 1 }
-            // Only a new target interrupts a running scroll, so the list always gets where it's going.
-            .collectLatest { target ->
-                if (target.itemIndex >= listState.layoutInfo.totalItemsCount) return@collectLatest
-                latestOnScrollStart()
-                if (latestAnimate) {
-                    listState.animateScrollToItem(target.itemIndex, target.offsetPx)
-                } else {
-                    listState.scrollToItem(target.itemIndex, target.offsetPx)
-                }
-                latestOnScroll()
-            }
-    }
-}
-
-private data class ScrollTarget(
-    val itemIndex: Int,
-    val offsetPx: Int,
-)
-
-// How long an automatic follow scroll counts as running after it starts, so the fill doesn't fade
-// while the list slides. Matches iOS.
-private const val FOLLOW_SCROLL_DURATION_MS = 350L
-
-// Where the top of the paragraph being read sits, as a fraction of the view height.
-private const val PARAGRAPH_TOP_ANCHOR = 0.15f
-
-// How far down the view the line being read may go before a long paragraph scrolls to follow it,
-// clear of the fade at the bottom.
-private const val READING_LINE_LIMIT = 0.65f
-
 @Composable
 private fun UserScrollDetectionEffect(
     listState: LazyListState,
@@ -717,6 +804,8 @@ private fun UserScrollDetectionEffect(
 internal data class HighlightState(
     val entryIndex: Int? = null,
     val wordIndex: Int? = null,
+    // With the word highlight, the entry is lit from its start up to this character.
+    val litCharCount: Int? = null,
 )
 
 internal data class PendingTapSeek(
