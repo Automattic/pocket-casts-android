@@ -460,6 +460,10 @@ private fun HighlightEffect(
     if (isPlaying && isSyncedActive) {
         LaunchedEffect(transcript.entries) {
             cueIndexHolder[0] = 0
+            // The word fill steps word by word, so hold the reference time steady against the small
+            // backward steps the fingerprint mapping makes as it refines, which would light a word,
+            // unlight it and light it again.
+            val forwardOnlyTime = if (FeatureFlag.isEnabled(Feature.TRANSCRIPT_WORD_HIGHLIGHT)) ForwardOnlyTime() else null
             var wasHighlighting = false
             var settledForSeek: Int? = null
             if (latestPendingSeek == null) {
@@ -473,7 +477,7 @@ private fun HighlightEffect(
                 } else {
                     playbackState?.positionMs ?: continue
                 }
-                val outcome = resolveHighlight(transcript.entries, posMs, fingerprintTimingManager, cueIndexHolder[0])
+                val outcome = resolveHighlight(transcript.entries, posMs, fingerprintTimingManager, cueIndexHolder[0], forwardOnlyTime)
 
                 val pending = latestPendingSeek
                 if (pending != null) {
@@ -552,11 +556,13 @@ private fun resolveHighlight(
     posMs: Int,
     fingerprintTimingManager: FingerprintTimingManager,
     cachedIndex: Int,
+    forwardOnlyTime: ForwardOnlyTime? = null,
 ): HighlightOutcome {
     val refTime = fingerprintTimingManager.matchedReferenceTime(forPlaybackTimeMs = posMs)
         ?: return HighlightOutcome.Clear
     // Round, not truncate: truncating lands before a cue boundary and resolves to the prior cue.
-    val refTimeMs = (refTime * 1000).roundToLong()
+    val rawRefTimeMs = (refTime * 1000).roundToLong()
+    val refTimeMs = forwardOnlyTime?.next(rawRefTimeMs) ?: rawRefTimeMs
     return TranscriptCueHelper.resolveHighlight(entries, refTimeMs, cachedIndex)
 }
 
