@@ -94,10 +94,16 @@ internal class TranscriptWordClock(
 
     /**
      * A one-off update, such as while paused, when there won't be a stream of measurements to
-     * confirm against. Takes the measurement as it is.
+     * confirm against. When the player has moved, such as after a seek, it takes the measurement
+     * as it is. Otherwise, such as on pausing, it keeps the time it has.
      */
     fun sync(nowMs: Long, positionMs: Long, measuredMs: Long?): Long? {
         lastNowMs = nowMs
+        val previousPositionMs = lastPositionMs
+        val previousOutputMs = lastOutputMs
+        if (previousOutputMs != null && previousPositionMs != null && abs(positionMs - previousPositionMs) <= SEEK_JUMP_MS) {
+            return previousOutputMs
+        }
         lastPositionMs = positionMs
         isHolding = false
         isCarryingSeek = false

@@ -179,8 +179,29 @@ class TranscriptWordClockTest {
     @Test
     fun `a one-off update without a measurement keeps the offset`() {
         play(1000) { it + 2000 }
+        nowMs += 1000
+        positionMs += 5000
 
         assertEquals(positionMs + 2000, clock.sync(nowMs, positionMs, null))
+    }
+
+    @Test
+    fun `pausing keeps the word it holds`() {
+        play(1000) { it + 2000 }
+        val held = play(TranscriptWordClock.CARRY_MS + 3000) { null }.last()
+        nowMs += 100
+
+        assertEquals(held, clock.sync(nowMs, positionMs, null))
+        val resumed = play(1000) { null }
+        assertTrue(resumed.all { it == held })
+    }
+
+    @Test
+    fun `pausing doesn't step back`() {
+        play(1000) { it + 2000 }
+        val before = play(FRAME_MS) { it + 2000 }.single()
+
+        assertEquals(before, clock.sync(nowMs + 100, positionMs, positionMs + 1200))
     }
 
     private companion object {
