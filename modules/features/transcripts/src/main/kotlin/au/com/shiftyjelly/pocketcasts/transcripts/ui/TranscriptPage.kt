@@ -3,7 +3,10 @@ package au.com.shiftyjelly.pocketcasts.transcripts.ui
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -707,10 +710,24 @@ private fun WordFollowScrollEffect(
             .distinctUntilChanged { old, new -> old.itemIndex == new.itemIndex && abs(old.offsetPx - new.offsetPx) <= 1 }
             .collectLatest { target ->
                 if (target.itemIndex >= listState.layoutInfo.totalItemsCount) return@collectLatest
-                if (latestAnimate) {
-                    listState.animateScrollToItem(target.itemIndex, target.offsetPx)
-                } else {
-                    listState.scrollToItem(target.itemIndex, target.offsetPx)
+                val visibleItem = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target.itemIndex }
+                when {
+                    !latestAnimate -> {
+                        listState.scrollToItem(target.itemIndex, target.offsetPx)
+                    }
+
+                    visibleItem != null -> {
+                        // Ease in and out over a fixed time, rather than the default scroll
+                        // animation, which starts fast and stops sharply.
+                        listState.animateScrollBy(
+                            value = (visibleItem.offset + target.offsetPx).toFloat(),
+                            animationSpec = tween(durationMillis = FOLLOW_SCROLL_DURATION_MS, easing = FollowScrollEasing),
+                        )
+                    }
+
+                    else -> {
+                        listState.animateScrollToItem(target.itemIndex, target.offsetPx)
+                    }
                 }
                 latestOnScroll()
             }
@@ -724,6 +741,10 @@ private data class ScrollTarget(
 
 // Where the top of the entry being read sits, as a fraction of the list's height.
 private const val ENTRY_TOP_ANCHOR = 0.15f
+
+// A follow scroll eases in and out over about a third of a second.
+private const val FOLLOW_SCROLL_DURATION_MS = 350
+private val FollowScrollEasing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
 // The lowest the line being read may sit in a tall entry, as a fraction of the list's height.
 private const val READING_LINE_LIMIT = 0.65f
