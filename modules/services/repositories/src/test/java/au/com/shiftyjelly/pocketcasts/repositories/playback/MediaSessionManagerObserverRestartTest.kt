@@ -1,6 +1,7 @@
 package au.com.shiftyjelly.pocketcasts.repositories.playback
 
 import android.content.ComponentName
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Looper
@@ -22,13 +23,14 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import com.automattic.eventhorizon.EventHorizon
 import com.jakewharton.rxrelay2.BehaviorRelay
 import io.reactivex.Flowable
-import io.reactivex.Observable
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.rx2.asObservable
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -37,10 +39,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.spy
+import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @RunWith(RobolectricTestRunner::class)
 class MediaSessionManagerObserverRestartTest {
@@ -51,6 +56,7 @@ class MediaSessionManagerObserverRestartTest {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val playbackState = BehaviorRelay.createDefault(PlaybackState())
     private val lateArtworkDownloads = MutableSharedFlow<Unit>()
+    private val upNextChanges = MutableStateFlow<UpNextQueue.State>(UpNextQueue.State.Empty)
     private lateinit var manager: MediaSessionManager
     private lateinit var service: MediaLibraryService
 
@@ -58,14 +64,19 @@ class MediaSessionManagerObserverRestartTest {
     fun setUp() {
         FeatureFlag.setEnabled(Feature.MEDIA3_SESSION, true)
         // The phone session's tap target is the app's launch activity
-        val context = RuntimeEnvironment.getApplication()
+        val application = RuntimeEnvironment.getApplication()
+        val resources = spy(application.resources).also { doReturn("Up Next").whenever(it).getString(LR.string.up_next) }
+        val context = object : ContextWrapper(application) {
+            override fun getResources() = resources
+        }
         val launcher = ComponentName(context, "Launcher")
         shadowOf(context.packageManager).apply {
             addActivityIfNotPresent(launcher)
             addIntentFilterForActivity(launcher, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
         }
         val upNextQueue = mock<UpNextQueue> {
-            on { changesObservable } doReturn Observable.never()
+            on { changesFlow } doReturn upNextChanges
+            on { changesObservable } doReturn upNextChanges.asObservable()
         }
         val playbackManager = mock<PlaybackManager> {
             on { playbackStateRelay } doReturn playbackState
@@ -135,6 +146,40 @@ class MediaSessionManagerObserverRestartTest {
 
         assertEquals(1, lateArtworkDownloads.subscriptionCount.value)
     }
+
+    @Test
+    fun `queue changes reach the session after it is released and created again`() {
+        manager.startObserving()
+        manager.createSession(service)
+        manager.release()
+        manager.createSession(service)
+
+        upNextChanges.value = loadedQueue()
+
+        val player = manager.getMedia3Session()?.player as PocketCastsForwardingPlayer
+        awaitMainThread { player.upNextItems.size == 2 }
+        assertEquals(listOf("next-1", "next-2"), player.upNextItems.map { it.mediaId })
+    }
+
+    @Test
+    fun `queue observed before the session exists is shown once it is created`() {
+        manager.startObserving()
+        upNextChanges.value = loadedQueue()
+        // Lets the observer handle the queue while there is no session to receive it
+        awaitMainThread(attempts = 30) { false }
+
+        manager.createSession(service)
+
+        val player = manager.getMedia3Session()?.player as PocketCastsForwardingPlayer
+        awaitMainThread { player.upNextItems.size == 2 }
+        assertEquals(listOf("next-1", "next-2"), player.upNextItems.map { it.mediaId })
+    }
+
+    private fun loadedQueue() = UpNextQueue.State.Loaded(
+        episode = episode("current"),
+        podcast = null,
+        queue = listOf(episode("next-1"), episode("next-2")),
+    )
 
     private fun awaitMainThread(attempts: Int = 200, condition: () -> Boolean) {
         repeat(attempts) {

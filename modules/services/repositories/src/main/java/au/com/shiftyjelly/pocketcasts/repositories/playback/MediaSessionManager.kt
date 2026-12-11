@@ -79,7 +79,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -117,6 +119,9 @@ class MediaSessionManager(
         const val EXTRA_TRANSIENT = "pocketcasts_transient_loss"
         const val ACTION_NOT_SUPPORTED = "action_not_supported"
         const val ACTION_START_PLAYBACK_FOREGROUND = "au.com.shiftyjelly.pocketcasts.action.START_PLAYBACK_FOREGROUND"
+
+        // shortcut: Media3 loads artwork per queue item so the queue is capped, raise it for deeper queues in the car
+        private const val MEDIA3_QUEUE_MAX_ITEMS = 100
 
         // These manufacturers have issues when the skip to next/previous track are missing from the media session.
         private val MANUFACTURERS_TO_HIDE_CUSTOM_SKIP_BUTTONS = listOf("mercedes-benz")
@@ -185,6 +190,9 @@ class MediaSessionManager(
 
     @Volatile
     private var hasStartedObserving = false
+
+    // Kept so a session created after the queue was observed still shows it, since the observer only emits on change
+    private var latestQueueItems: List<MediaItem> = emptyList()
 
     @OptIn(UnstableApi::class)
     internal val actions = MediaSessionActions(
@@ -396,6 +404,7 @@ class MediaSessionManager(
                     }
                 }
             },
+            onSkipToQueueItem = ::playQueueItem,
             playGuard = {
                 if (Util.isAutomotive(context) && !settings.automotiveConnectedToMediaSession()) {
                     LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Auto start playback ignored just after automotive app restart.")
@@ -405,7 +414,8 @@ class MediaSessionManager(
                 }
             },
             isAutomotive = isAutomotive,
-        )
+            queueTitle = context.getString(LR.string.up_next),
+        ).also { it.updateQueue(latestQueueItems) }
 
         media3Callback = Media3SessionCallback(
             playbackManager = playbackManager,
@@ -462,8 +472,8 @@ class MediaSessionManager(
         // Synchronously seed the SeedStatePlayer so the timeline is non-empty and AAOS
         // shows a Now Playing screen immediately on cold start.
         val episode = playbackManager.getCurrentEpisode()
-        if (episode != null && placeholderPlayer != null) {
-            seedPlayer.seed(episode.playedUpToMs.toLong())
+        if (episode != null) {
+            forwardingPlayer?.let { seedPlaceholder(it, episode) }
         }
 
         // Asynchronously enrich metadata with podcast name + artwork.
@@ -505,6 +515,18 @@ class MediaSessionManager(
 
     private fun playMediaItem(mediaId: String) {
         media3Callback?.playMediaId(mediaId, media3RequestSource())
+    }
+
+    private fun playQueueItem(episodeUuid: String) {
+        val sourceView = media3RequestSource()
+        scope.launch { commandMutex.withLock { playbackManager.playNowSuspend(episodeUuid, sourceView = sourceView) } }
+    }
+
+    // A non-empty timeline lets AAOS show Now Playing and the Up Next queue for a paused episode before playback starts
+    @OptIn(UnstableApi::class)
+    @MainThread
+    private fun seedPlaceholder(player: PocketCastsForwardingPlayer, episode: BaseEpisode) {
+        (player.wrappedPlayer as? SeedStatePlayer)?.seed(episode.playedUpToMs.toLong())
     }
 
     @OptIn(UnstableApi::class)
@@ -865,6 +887,10 @@ class MediaSessionManager(
                         }
                         return@subscribeBy
                     }
+                    // An episode can arrive after the session was created empty, e.g. Up Next syncing in after sign-in
+                    if (isAutomotive) {
+                        seedPlaceholder(player, data.episode)
+                    }
                     player.updateMetadata(
                         data.episode,
                         data.podcast,
@@ -911,6 +937,46 @@ class MediaSessionManager(
                 onError = { Timber.e(it, "Error observing Up Next changes") },
             )
             .addTo(disposables)
+
+        val queueEpisodes = playbackManager.upNextQueue.changesFlow
+            .map { state -> (state as? UpNextQueue.State.Loaded)?.queue?.take(MEDIA3_QUEUE_MAX_ITEMS).orEmpty() }
+            .distinctUntilChanged()
+        val useEpisodeArtwork = settings.artworkConfiguration.flow.map { it.useEpisodeArtwork }.distinctUntilChanged()
+        val showArtwork = settings.showArtworkOnLockScreen.flow
+        combine(queueEpisodes, useEpisodeArtwork, showArtwork) { episodes, useEpisodeArtwork, showArtwork ->
+            // Caught here rather than downstream so one failed build doesn't end queue updates for the session
+            try {
+                buildQueueMediaItems(episodes, useEpisodeArtwork, showArtwork)
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to build the Up Next queue for the Media3 session")
+                null
+            }
+        }
+            .filterNotNull()
+            .flowOn(Dispatchers.IO)
+            .onEach { items ->
+                withContext(Dispatchers.Main) {
+                    latestQueueItems = items
+                    forwardingPlayer?.updateQueue(items)
+                }
+            }
+            .catch { Timber.e(it, "Error observing Up Next queue for the Media3 session") }
+            .launchIn(scope)
+    }
+
+    private fun buildQueueMediaItems(
+        episodes: List<BaseEpisode>,
+        useEpisodeArtwork: Boolean,
+        showArtwork: Boolean,
+    ): List<MediaItem> {
+        val podcastsByUuid = mutableMapOf<String, Podcast?>()
+        return episodes.map { episode ->
+            val podcast = (episode as? PodcastEpisode)?.podcastUuid?.let { podcastUuid ->
+                podcastsByUuid.getOrPut(podcastUuid) { podcastManager.findPodcastByUuidBlocking(podcastUuid) }
+            }
+            val artworkUri = if (showArtwork) resolveAndWrapArtworkUri(episode, podcast, useEpisodeArtwork) else null
+            buildEpisodeMediaItem(episode, podcast, artworkUri = artworkUri)
+        }
     }
 
     @OptIn(UnstableApi::class)
