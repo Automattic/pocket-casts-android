@@ -1,6 +1,8 @@
 8.28
 -----
 *   Bug Fixes
+    *   Show the storage location in Storage & data use in the current device language
+        ([#6523](https://github.com/Automattic/pocket-casts-android/pull/6523))
     *   Stop showing a playback error when the player times out while being released
         ([#6503](https://github.com/Automattic/pocket-casts-android/pull/6503))
     *   Fix the app freezing when opening Up Next from the full screen player with a very large Up Next
@@ -9,8 +11,6 @@
         ([#6515](https://github.com/Automattic/pocket-casts-android/pull/6515))
     *   Update a podcast's website link when the podcast's website changes
         ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
-    *   Show the storage location in Storage & data use in the current device language
-        ([#6523](https://github.com/Automattic/pocket-casts-android/pull/6523))
 
 8.27
 -----
