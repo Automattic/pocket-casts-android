@@ -18,6 +18,7 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.extensions.getArtworkUrl
+import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AutoMediaId
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
@@ -25,8 +26,8 @@ import com.google.common.util.concurrent.ListenableFuture
  * Bridges the app's playback layer to Media3's [Player] interface.
  *
  * Wraps an ExoPlayer (from [SimplePlayer.exoPlayer]) and enriches it with
- * episode metadata so that a Media3 MediaSession can read the current media item
- * directly from the player. Media3 derives every listener event from the
+ * episode metadata and the Up Next queue so that a Media3 MediaSession can read
+ * them directly from the player. Media3 derives every listener event from the
  * [State] built in [getState], so changes only need to call [invalidateState].
  *
  * This player must only be accessed on the main thread, consistent with
@@ -45,9 +46,13 @@ class PocketCastsForwardingPlayer(
     private val onPause: (() -> Unit)? = null,
     private val onSeekTo: ((Long) -> Unit)? = null,
     private val onPlayMediaItem: ((String) -> Unit)? = null,
+    private val onSkipToQueueItem: ((String) -> Unit)? = null,
     internal val playGuard: (() -> Boolean) = { true },
     private val isAutomotive: Boolean = false,
+    queueTitle: CharSequence? = null,
 ) : ForwardingSimpleBasePlayer(wrappedPlayer) {
+
+    private val queueMetadata = MediaMetadata.Builder().setTitle(queueTitle).build()
 
     private val transportCommands = transportPlayerCommands(isAutomotive)
 
@@ -62,6 +67,19 @@ class PocketCastsForwardingPlayer(
 
     internal var currentMediaItem: MediaItem = MediaItem.EMPTY
         private set
+
+    // Up Next after the current episode, published after it in the playlist so Media3 shows them as the queue
+    internal var upNextItems: List<MediaItem> = emptyList()
+        private set
+
+    // Drops the current episode while Up Next still lists it (e.g. a picked item), so playlist uids stay unique
+    private val queuedItems: List<MediaItem>
+        get() {
+            // A picked item keeps its browse id (source#uuid) while Up Next items use the bare uuid
+            val currentEpisodeId = AutoMediaId.fromMediaId(currentMediaItem.mediaId).episodeId
+            // Up Next can hold an episode twice, and Media3 rejects a playlist with duplicate uids
+            return upNextItems.filterNot { it.mediaId == currentEpisodeId }.distinctBy { it.mediaId }
+        }
 
     // The item a controller picked with setMediaItems, which the next play() starts instead of resuming
     private var pendingMediaId: String? = null
@@ -78,7 +96,7 @@ class PocketCastsForwardingPlayer(
         invalidateState()
     }
 
-    /** Wraps [newPlayer] in place of the current one, keeping the metadata and transient loss state. */
+    /** Wraps [newPlayer] in place of the current one, keeping the metadata, queue and transient loss state. */
     @MainThread
     fun swapPlayer(newPlayer: Player, playerHandlesTransport: Boolean = false) {
         this.playerHandlesTransport = playerHandlesTransport
@@ -133,6 +151,14 @@ class PocketCastsForwardingPlayer(
         invalidateState()
     }
 
+    /** Replaces the Up Next episodes shown after the current one in the session queue. */
+    @MainThread
+    fun updateQueue(items: List<MediaItem>) {
+        if (items == upNextItems) return
+        upNextItems = items
+        invalidateState()
+    }
+
     /**
      * Clears metadata when nothing is playing, so the session doesn't show stale info.
      */
@@ -149,23 +175,35 @@ class PocketCastsForwardingPlayer(
     override fun getState(): State {
         val state = super.getState().buildUpon()
             .setAvailableCommands(if (isEmptyState) EMPTY_STATE_COMMANDS else transportCommands)
-        if (isEmptyState || (currentMediaItem.mediaId.isEmpty() && player.currentTimeline.isEmpty)) {
+            .setPlaylistMetadata(queueMetadata)
+        val items = playlistItems()
+        if (items.isEmpty()) {
             // Keeps a title such as "Nothing playing", which an empty playlist would otherwise drop
             return state.setPlaylist(Timeline.EMPTY, Tracks.EMPTY, currentMediaItem.mediaMetadata).build()
         }
-        // The wrapped player's own item carries no metadata, so the playlist is the current item
-        val item = MediaItemData.Builder(currentMediaItem.mediaId)
-            .setMediaItem(currentMediaItem)
-            .setMediaMetadata(currentMediaItem.mediaMetadata)
-            .setDurationUs(durationUs())
-            .setIsSeekable(true)
-            .build()
-        return state.setPlaylist(listOf(item)).setCurrentMediaItemIndex(0).build()
+        val playlist = items.mapIndexed { index, item ->
+            MediaItemData.Builder(item.mediaId)
+                .setMediaItem(item)
+                .setMediaMetadata(item.mediaMetadata)
+                .setDurationUs(durationUs(item, isCurrent = index == 0))
+                .setIsSeekable(true)
+                .build()
+        }
+        return state.setPlaylist(playlist).setCurrentMediaItemIndex(0).build()
     }
 
-    private fun durationUs(): Long {
-        val durationMs = player.duration.takeIf { it != C.TIME_UNSET }
-            ?: currentMediaItem.mediaMetadata.durationMs?.takeIf { it > 0 }
+    // The current item followed by Up Next, as the wrapped player's own item carries no metadata
+    private fun playlistItems(): List<MediaItem> = when {
+        isEmptyState -> emptyList()
+        currentMediaItem.mediaId.isNotEmpty() -> listOf(currentMediaItem) + queuedItems
+        player.currentTimeline.isEmpty -> emptyList()
+        else -> listOf(currentMediaItem)
+    }
+
+    private fun durationUs(item: MediaItem, isCurrent: Boolean): Long {
+        val playerDurationMs = if (isCurrent) player.duration else C.TIME_UNSET
+        val durationMs = playerDurationMs.takeIf { it != C.TIME_UNSET }
+            ?: item.mediaMetadata.durationMs?.takeIf { it > 0 }
             ?: return C.TIME_UNSET
         return Util.msToUs(durationMs)
     }
@@ -208,6 +246,13 @@ class PocketCastsForwardingPlayer(
 
             Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM -> seekInCurrentItem(positionMs)
 
+            Player.COMMAND_SEEK_TO_MEDIA_ITEM -> when {
+                mediaItemIndex != currentMediaItemIndex -> skipToQueueItem(mediaItemIndex)
+
+                // Legacy controllers such as AAOS select the current queue item this way; it is already playing
+                positionMs != C.TIME_UNSET -> seekInCurrentItem(positionMs)
+            }
+
             else -> return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
         }
         return Futures.immediateVoidFuture()
@@ -216,6 +261,12 @@ class PocketCastsForwardingPlayer(
     private fun seekInCurrentItem(positionMs: Long) {
         transport(onSeekTo)?.invoke(positionMs)
         player.seekTo(positionMs)
+    }
+
+    private fun skipToQueueItem(mediaItemIndex: Int) {
+        val mediaId = playlistItems().getOrNull(mediaItemIndex)?.mediaId ?: return
+        pendingMediaId = null
+        onSkipToQueueItem?.invoke(mediaId)
     }
 
     // A controller picked an item: Media3 resolved it in onAddMediaItems and follows this with play()
@@ -227,7 +278,10 @@ class PocketCastsForwardingPlayer(
         val item = mediaItems.firstOrNull() ?: return Futures.immediateVoidFuture()
         // Media3 drops the play() after a pick unless PLAY_PAUSE is available, which an empty AAOS session lacks
         if (isEmptyState) (player as? SeedStatePlayer)?.seed(positionMs = 0)
-        currentMediaItem = item
+        // Re-picking the current episode keeps its full metadata, as resuming it triggers nothing that restores it
+        if (AutoMediaId.fromMediaId(item.mediaId).episodeId != currentMediaItem.mediaId) {
+            currentMediaItem = item
+        }
         pendingMediaId = item.mediaId
         return Futures.immediateVoidFuture()
     }
