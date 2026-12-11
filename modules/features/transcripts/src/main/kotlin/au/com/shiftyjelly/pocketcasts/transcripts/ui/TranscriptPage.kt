@@ -106,6 +106,11 @@ fun TranscriptPage(
 
     var highlightState by remember { mutableStateOf(HighlightState()) }
     var currentWordLine by remember { mutableStateOf<CurrentWordLine?>(null) }
+    // Until when an automatic follow scroll counts as running, in uptime milliseconds.
+    val followScrollUntilMs = remember { longArrayOf(0L) }
+    val isFollowScrolling = remember(listState) {
+        { listState.isScrollInProgress || SystemClock.uptimeMillis() < followScrollUntilMs[0] }
+    }
     var hasInitiallyScrolled by remember { mutableStateOf(false) }
     var isAutoScrollSuppressed by remember { mutableStateOf(false) }
     var pendingSeek by remember { mutableStateOf<PendingTapSeek?>(null) }
@@ -199,6 +204,7 @@ fun TranscriptPage(
                     textTranscript = textTranscript,
                     fillPlayedWords = isWordFillEnabled,
                     onCurrentWordLineBottom = { currentWordLine = it },
+                    isFollowScrolling = isFollowScrolling,
                     listState = listState,
                     theme = theme,
                     onClickReload = onClickReload,
@@ -269,6 +275,7 @@ fun TranscriptPage(
             isAutoScrollSuppressed = isAutoScrollSuppressed,
             animate = hasInitiallyScrolled,
             onScroll = { hasInitiallyScrolled = true },
+            onScrollStart = { followScrollUntilMs[0] = SystemClock.uptimeMillis() + FOLLOW_SCROLL_DURATION_MS },
         )
     }
     AutoScrollEffect(
@@ -337,6 +344,7 @@ private fun TranscriptContent(
     textTranscript: Transcript.Text?,
     fillPlayedWords: Boolean,
     onCurrentWordLineBottom: (CurrentWordLine) -> Unit,
+    isFollowScrolling: () -> Boolean,
     listState: LazyListState,
     theme: TranscriptTheme,
     onClickReload: () -> Unit,
@@ -360,6 +368,7 @@ private fun TranscriptContent(
                     transcript = textTranscript ?: transcript,
                     fillPlayedWords = fillPlayedWords,
                     onCurrentWordLineBottom = onCurrentWordLineBottom,
+                    isFollowScrolling = isFollowScrolling,
                     isContentObscured = uiState.isPaywallVisible,
                     searchState = uiState.searchState,
                     highlightState = highlightState,
@@ -604,8 +613,10 @@ private fun WordFillScrollEffect(
     isAutoScrollSuppressed: Boolean,
     animate: Boolean,
     onScroll: () -> Unit,
+    onScrollStart: () -> Unit,
 ) {
     val latestOnScroll by rememberUpdatedState(onScroll)
+    val latestOnScrollStart by rememberUpdatedState(onScrollStart)
     val fontScale = LocalDensity.current.fontScale
     // The last offset scrolled to, so the list only moves when the target does. Forgotten on a
     // wholesale change, such as a new transcript, a search, a text size change or a manual scroll.
@@ -630,6 +641,7 @@ private fun WordFillScrollEffect(
             return@LaunchedEffect
         }
         lastTarget[0] = target
+        latestOnScrollStart()
         if (animate) {
             listState.animateScrollToItem(target.itemIndex, target.offsetPx)
         } else {
@@ -643,6 +655,10 @@ private data class ScrollTarget(
     val itemIndex: Int,
     val offsetPx: Int,
 )
+
+// How long an automatic follow scroll counts as running after it starts, so the fill doesn't fade
+// while the list slides. Matches iOS.
+private const val FOLLOW_SCROLL_DURATION_MS = 350L
 
 // Where the top of the paragraph being read sits, as a fraction of the view height.
 private const val PARAGRAPH_TOP_ANCHOR = 0.15f

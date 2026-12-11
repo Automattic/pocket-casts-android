@@ -1,6 +1,9 @@
 package au.com.shiftyjelly.pocketcasts.transcripts.ui
 
 import android.os.Build
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,16 +26,22 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -71,6 +80,7 @@ internal fun TranscriptLines(
     highlightState: HighlightState = HighlightState(),
     fillPlayedWords: Boolean = false,
     onCurrentWordLineBottom: ((CurrentWordLine) -> Unit)? = null,
+    isFollowScrolling: () -> Boolean = { false },
     onEntryClick: ((TranscriptEntry, Int) -> Unit)? = null,
     state: LazyListState = rememberLazyListState(),
     theme: TranscriptTheme = TranscriptTheme.default(MaterialTheme.theme.colors),
@@ -127,6 +137,7 @@ internal fun TranscriptLines(
                             highlightState = highlightState,
                             fillPlayedWords = fillPlayedWords,
                             onCurrentWordLineBottom = onCurrentWordLineBottom,
+                            isFollowScrolling = isFollowScrolling,
                             theme = theme,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -185,6 +196,7 @@ private fun TranscriptLine(
     highlightState: HighlightState,
     fillPlayedWords: Boolean,
     onCurrentWordLineBottom: ((CurrentWordLine) -> Unit)?,
+    isFollowScrolling: () -> Boolean,
     theme: TranscriptTheme,
     modifier: Modifier = Modifier,
 ) {
@@ -215,7 +227,10 @@ private fun TranscriptLine(
 
     // With the fill on, the paragraph being read is lit from its start through the current word,
     // and every other paragraph is left in the normal text color.
-    val fillEnd = if (fillPlayedWords) highlightWord?.charOffsetEnd ?: 0 else 0
+    val fill = rememberWordFill(
+        target = if (fillPlayedWords) highlightWord?.charOffsetEnd ?: 0 else 0,
+        isFollowScrolling = isFollowScrolling,
+    )
 
     var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     if (fillPlayedWords && highlightWord != null && onCurrentWordLineBottom != null) {
@@ -234,9 +249,7 @@ private fun TranscriptLine(
         text = buildAnnotatedString {
             append(entryText)
             if (fillPlayedWords) {
-                if (fillEnd in 1..entryText.length) {
-                    addStyle(SpanStyle(color = theme.highlightText), 0, fillEnd)
-                }
+                fill.applyTo(this, entryText.length, normalColor = theme.primaryText, fillColor = theme.highlightText)
             } else if (highlightWord != null) {
                 addStyle(
                     SpanStyle(color = theme.highlightText),
@@ -269,6 +282,74 @@ internal data class CurrentWordLine(
     val entryIndex: Int,
     val bottomPx: Float,
 )
+
+/**
+ * The lit part of a paragraph, `[0, end)`. When `end` moves, the characters between the old and
+ * the new end cross-fade: newly spoken words fade into the fill color, and a finished paragraph
+ * fades back out.
+ */
+@Stable
+private class WordFill(end: Int) {
+    var from by mutableIntStateOf(end)
+    var to by mutableIntStateOf(end)
+    val progress = Animatable(1f)
+
+    fun applyTo(
+        builder: AnnotatedString.Builder,
+        length: Int,
+        normalColor: Color,
+        fillColor: Color,
+    ) {
+        val solidEnd = minOf(from, to).coerceIn(0, length)
+        val fadeEnd = maxOf(from, to).coerceIn(0, length)
+        if (solidEnd > 0) {
+            builder.addStyle(SpanStyle(color = fillColor), 0, solidEnd)
+        }
+        if (fadeEnd > solidEnd) {
+            val isFilling = to > from
+            val color = lerp(
+                start = if (isFilling) normalColor else fillColor,
+                stop = if (isFilling) fillColor else normalColor,
+                fraction = progress.value,
+            )
+            builder.addStyle(SpanStyle(color = color), solidEnd, fadeEnd)
+        }
+    }
+}
+
+/**
+ * Fades each change of the fill, except while the list is scrolling: on a paragraph change or a
+ * line scroll the colors switch at once, so the scroll is the only motion. Same rule as iOS.
+ */
+@Composable
+private fun rememberWordFill(
+    target: Int,
+    isFollowScrolling: () -> Boolean,
+): WordFill {
+    val fill = remember { WordFill(target) }
+    val latestIsFollowScrolling by rememberUpdatedState(isFollowScrolling)
+    LaunchedEffect(target) {
+        if (target == fill.to) return@LaunchedEffect
+        // Start from where the last change was heading, so a quick change never steps back.
+        fill.from = fill.to
+        fill.to = target
+        fill.progress.snapTo(0f)
+        // The follow scroll for this word starts a frame or two after the word changes, once
+        // the line it sits on is known. Wait for it so a scroll that's about to start counts.
+        repeat(FOLLOW_SCROLL_SETTLE_FRAMES) { withFrameNanos { } }
+        if (latestIsFollowScrolling()) {
+            fill.progress.snapTo(1f)
+        } else {
+            fill.progress.animateTo(1f, tween(durationMillis = FILL_FADE_DURATION_MS, easing = LinearEasing))
+        }
+        fill.from = target
+    }
+    return fill
+}
+
+// Shorter than a typical word, so the fill never trails the speech.
+private const val FILL_FADE_DURATION_MS = 200
+private const val FOLLOW_SCROLL_SETTLE_FRAMES = 2
 
 private fun Modifier.obsureContent(): Modifier {
     return if (Build.VERSION.SDK_INT >= 31) {
