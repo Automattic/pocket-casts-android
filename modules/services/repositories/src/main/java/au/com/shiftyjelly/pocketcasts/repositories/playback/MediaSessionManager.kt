@@ -86,6 +86,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.rx2.asFlow
 import kotlinx.coroutines.rx2.asObservable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -179,7 +180,7 @@ class MediaSessionManager(
 
     val disposables = CompositeDisposable()
 
-    // Recomputes the now playing artwork link once a late image is downloaded, as the link changes then.
+    // Recomputes the now playing and Up Next artwork links once a late image is downloaded, as they change then.
     private val lateArtworkRefreshes = BehaviorRelay.createDefault(Unit)
 
     private val source = SourceView.MEDIA_BUTTON_BROADCAST_ACTION
@@ -774,7 +775,7 @@ class MediaSessionManager(
                     val session = media3Session ?: return@withContext
                     media3LibraryCallback?.notifySubscribedChildrenChanged(session)
                 }
-                // Only the car's now playing artwork uses these links.
+                // Only the car's now playing and Up Next artwork use these links.
                 if (isAutomotive) {
                     lateArtworkRefreshes.accept(Unit)
                 }
@@ -943,7 +944,13 @@ class MediaSessionManager(
             .distinctUntilChanged()
         val useEpisodeArtwork = settings.artworkConfiguration.flow.map { it.useEpisodeArtwork }.distinctUntilChanged()
         val showArtwork = settings.showArtworkOnLockScreen.flow
-        combine(queueEpisodes, useEpisodeArtwork, showArtwork) { episodes, useEpisodeArtwork, showArtwork ->
+        combine(
+            queueEpisodes,
+            useEpisodeArtwork,
+            showArtwork,
+            // Rebuilt once a late image is downloaded, as the car's artwork links change then
+            lateArtworkRefreshes.asFlow(),
+        ) { episodes, useEpisodeArtwork, showArtwork, _ ->
             // Caught here rather than downstream so one failed build doesn't end queue updates for the session
             try {
                 buildQueueMediaItems(episodes, useEpisodeArtwork, showArtwork)
