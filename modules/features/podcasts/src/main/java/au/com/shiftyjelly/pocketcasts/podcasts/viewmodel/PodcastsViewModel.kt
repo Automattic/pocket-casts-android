@@ -97,12 +97,14 @@ class PodcastsViewModel @AssistedInject constructor(
     }
 
     private fun observeUiState(): Flow<UiState> {
-        val podcastsFlow = settings.podcastsSortType.flow
+        // Emit the sort type with the podcasts loaded for it, so a sort change never pairs with the previous list
+        val sortedPodcastsFlow = settings.podcastsSortType.flow
             .flatMapLatest { sortType ->
-                when (sortType) {
+                val podcasts = when (sortType) {
                     PodcastsSortType.RECENTLY_PLAYED -> podcastManager.observePodcastsBySortedRecentlyPlayed()
                     else -> podcastManager.observePodcastsSortedByLatestEpisode()
                 }
+                podcasts.map { sortType to it }
             }
 
         val foldersFlow: Flow<List<FolderItem.Folder>> = folderManager.observeFolders()
@@ -134,12 +136,11 @@ class PodcastsViewModel @AssistedInject constructor(
             }
 
         return combine(
-            podcastsFlow,
+            sortedPodcastsFlow,
             foldersFlow,
-            settings.podcastsSortType.flow,
             userManager.getSignInState().asFlow(),
             hiddenPodcastUuidsFlow,
-        ) { podcasts, folders, sortType, signInState, hiddenPodcastUuids ->
+        ) { (sortType, podcasts), folders, signInState, hiddenPodcastUuids ->
             withContext(Dispatchers.Default) {
                 buildUiState(podcasts, folders, sortType, signInState, hiddenPodcastUuids)
             }
@@ -168,11 +169,13 @@ class PodcastsViewModel @AssistedInject constructor(
                 signInState = signInState,
             )
         }
+        val folder = folders.find { it.uuid == folderUuid }?.folder
         return UiState(
             items = items,
             unfilteredItems = unfilteredItems,
-            folder = folders.find { it.uuid == folderUuid }?.folder,
+            folder = folder,
             isSignedInAsPlusOrPatron = signInState.isSignedInAsPlusOrPatron,
+            sortType = folder?.podcastsSortType ?: sortType,
         )
     }
 
@@ -372,6 +375,7 @@ class PodcastsViewModel @AssistedInject constructor(
         val unfilteredItems: List<FolderItem> = items,
         val folder: Folder? = null,
         val isSignedInAsPlusOrPatron: Boolean = false,
+        val sortType: PodcastsSortType? = null,
     ) {
         val hasHiddenPodcasts = items != unfilteredItems
     }
