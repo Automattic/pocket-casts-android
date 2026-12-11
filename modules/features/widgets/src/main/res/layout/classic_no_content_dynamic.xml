@@ -6,6 +6,5 @@
     android:layout_height="wrap_content"
     android:alpha="0.4"
     android:src="@drawable/widget_classic_nothing_loaded"
-    android:theme="@style/Theme.Material3.DynamicColors.DayNight"
-    android:tint="?attr/colorOnPrimaryContainer"
+    android:tint="@color/widget_classic_dynamic_on_container"
     tools:ignore="ContentDescription,UseAppTint" />

@@ -1,6 +1,7 @@
 package au.com.shiftyjelly.pocketcasts.widget.ui
 
 import android.graphics.Bitmap
+import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +18,7 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Row
@@ -101,11 +103,9 @@ private fun Content(
                 .clickable(SkipBackAction.action(LocalSource.current))
                 .semantics { contentDescription = "Skip back ${state.skipBackwardSeconds} seconds" },
         ) {
-            NonScalingText(
-                text = state.skipBackwardSeconds.toString(),
-                textSize = 12.dp,
+            SkipLabel(
+                seconds = state.skipBackwardSeconds,
                 useDynamicColors = state.useDynamicColors,
-                nonDynamicTextColor = Color.White,
                 modifier = GlanceModifier.padding(top = 4.dp, start = 2.dp),
             )
             Image(
@@ -136,11 +136,9 @@ private fun Content(
                 .clickable(SkipForwardAction.action(LocalSource.current))
                 .semantics { contentDescription = "Skip forward ${state.skipForwardSeconds} seconds" },
         ) {
-            NonScalingText(
-                text = state.skipForwardSeconds.toString(),
-                textSize = 12.dp,
+            SkipLabel(
+                seconds = state.skipForwardSeconds,
                 useDynamicColors = state.useDynamicColors,
-                nonDynamicTextColor = Color.White,
                 modifier = GlanceModifier.padding(top = 4.dp, end = 2.dp),
             )
             Image(
@@ -151,6 +149,36 @@ private fun Content(
         }
     }
 }
+
+@Composable
+private fun SkipLabel(
+    seconds: Int,
+    useDynamicColors: Boolean,
+    modifier: GlanceModifier = GlanceModifier,
+) {
+    if (useDynamicColors) {
+        // The shared dynamic text layouts use a colour meant for the other widgets' backgrounds,
+        // so the Classic widget has its own that matches its bar.
+        val remoteViews = RemoteViews(LocalContext.current.packageName, R.layout.classic_skip_label_dynamic).apply {
+            setTextViewText(R.id.nonScalingText, seconds.toString())
+            setTextViewTextSize(R.id.nonScalingText, TypedValue.COMPLEX_UNIT_DIP, SkipLabelTextSize.value)
+        }
+        AndroidRemoteViews(
+            remoteViews = remoteViews,
+            modifier = modifier.wrapContentSize(),
+        )
+    } else {
+        NonScalingText(
+            text = seconds.toString(),
+            textSize = SkipLabelTextSize,
+            useDynamicColors = false,
+            nonDynamicTextColor = Color.White,
+            modifier = modifier,
+        )
+    }
+}
+
+private val SkipLabelTextSize = 12.dp
 
 @Composable
 private fun Cover(
@@ -164,7 +192,11 @@ private fun Cover(
     if (episode != null) {
         val context = LocalContext.current
         LaunchedEffect(episode.uuid, useEpisodeArtwork) {
-            val requestFactory = PocketCastsImageRequestFactory(context).smallSize()
+            val requestFactory = PocketCastsImageRequestFactory(
+                context,
+                // Before Android 12 widgets can't clip views, so round the bitmap itself.
+                cornerRadius = if (isSystemCornerRadiusSupported) 0 else CoverCornerRadius.value.toInt(),
+            ).smallSize()
             val request = requestFactory.create(episode.toBaseEpisode(), useEpisodeArtwork)
             val image = context.imageLoader.execute(request).image
             episodeBitmap = withContext(Dispatchers.Default) { image?.toBitmap() }
@@ -173,15 +205,23 @@ private fun Cover(
 
     val bitmap = episodeBitmap
     if (bitmap != null) {
-        Image(
-            provider = ImageProvider(bitmap),
-            contentDescription = null,
+        Box(
             modifier = GlanceModifier
                 .size(72.dp)
                 .padding(8.dp),
-        )
+        ) {
+            Image(
+                provider = ImageProvider(bitmap),
+                contentDescription = null,
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .applyIf(isSystemCornerRadiusSupported) { it.cornerRadius(CoverCornerRadius) },
+            )
+        }
     }
 }
+
+private val CoverCornerRadius = 6.dp
 
 @Composable
 private fun NoContent(
