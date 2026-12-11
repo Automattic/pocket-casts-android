@@ -45,6 +45,7 @@ import au.com.shiftyjelly.pocketcasts.transcripts.UiState
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchCoordinates
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.milliseconds
@@ -104,6 +105,7 @@ fun TranscriptPage(
     }
 
     var highlightState by remember { mutableStateOf(HighlightState()) }
+    var currentWordLine by remember { mutableStateOf<CurrentWordLine?>(null) }
     var hasInitiallyScrolled by remember { mutableStateOf(false) }
     var isAutoScrollSuppressed by remember { mutableStateOf(false) }
     var pendingSeek by remember { mutableStateOf<PendingTapSeek?>(null) }
@@ -196,6 +198,7 @@ fun TranscriptPage(
                     uiState = uiState,
                     textTranscript = textTranscript,
                     fillPlayedWords = isWordFillEnabled,
+                    onCurrentWordLineBottom = { currentWordLine = it },
                     listState = listState,
                     theme = theme,
                     onClickReload = onClickReload,
@@ -255,8 +258,21 @@ fun TranscriptPage(
         onHighlightChange = { highlightState = it },
     )
 
+    if (isWordFillEnabled) {
+        WordFillScrollEffect(
+            highlightIndex = highlightState.entryIndex,
+            currentWordLine = currentWordLine,
+            resetKey = textTranscript?.entries,
+            listState = listState,
+            isSearching = isSearching,
+            isPlaying = isPlaying,
+            isAutoScrollSuppressed = isAutoScrollSuppressed,
+            animate = hasInitiallyScrolled,
+            onScroll = { hasInitiallyScrolled = true },
+        )
+    }
     AutoScrollEffect(
-        highlightIndex = highlightState.entryIndex,
+        highlightIndex = highlightState.entryIndex.takeUnless { isWordFillEnabled },
         listState = listState,
         isSearching = isSearching,
         isPlaying = isPlaying,
@@ -320,6 +336,7 @@ private fun TranscriptContent(
     uiState: UiState,
     textTranscript: Transcript.Text?,
     fillPlayedWords: Boolean,
+    onCurrentWordLineBottom: (CurrentWordLine) -> Unit,
     listState: LazyListState,
     theme: TranscriptTheme,
     onClickReload: () -> Unit,
@@ -342,6 +359,7 @@ private fun TranscriptContent(
                 TranscriptLines(
                     transcript = textTranscript ?: transcript,
                     fillPlayedWords = fillPlayedWords,
+                    onCurrentWordLineBottom = onCurrentWordLineBottom,
                     isContentObscured = uiState.isPaywallVisible,
                     searchState = uiState.searchState,
                     highlightState = highlightState,
@@ -568,6 +586,70 @@ private fun AutoScrollEffect(
         }
     }
 }
+
+/**
+ * Keeps the paragraph being read pinned with its top [PARAGRAPH_TOP_ANCHOR] of the way down the
+ * view, and only scrolls when the fill moves into the next paragraph. A paragraph taller than the
+ * screen scrolls line by line instead, so the line being read never goes below
+ * [READING_LINE_LIMIT] of the view.
+ */
+@Composable
+private fun WordFillScrollEffect(
+    highlightIndex: Int?,
+    currentWordLine: CurrentWordLine?,
+    resetKey: Any?,
+    listState: LazyListState,
+    isSearching: Boolean,
+    isPlaying: Boolean,
+    isAutoScrollSuppressed: Boolean,
+    animate: Boolean,
+    onScroll: () -> Unit,
+) {
+    val latestOnScroll by rememberUpdatedState(onScroll)
+    val fontScale = LocalDensity.current.fontScale
+    // The last offset scrolled to, so the list only moves when the target does. Forgotten on a
+    // wholesale change, such as a new transcript, a search, a text size change or a manual scroll.
+    val lastTarget = remember(resetKey, isSearching, fontScale, isAutoScrollSuppressed) { arrayOfNulls<ScrollTarget>(1) }
+    if (highlightIndex == null || !isPlaying || isSearching || isAutoScrollSuppressed) return
+
+    val lineBottomPx = currentWordLine?.takeIf { it.entryIndex == highlightIndex }?.bottomPx
+    LaunchedEffect(highlightIndex, lineBottomPx, lastTarget) {
+        // The list starts with a header item, so entries sit one item further down.
+        val itemIndex = highlightIndex + 1
+        if (itemIndex >= listState.layoutInfo.totalItemsCount) return@LaunchedEffect
+        val viewportHeight = listState.layoutInfo.viewportSize.height
+        val paragraphTop = viewportHeight * PARAGRAPH_TOP_ANCHOR
+        val itemTop = if (lineBottomPx != null) {
+            minOf(paragraphTop, viewportHeight * READING_LINE_LIMIT - lineBottomPx)
+        } else {
+            paragraphTop
+        }
+        val target = ScrollTarget(itemIndex, -itemTop.roundToInt())
+        val previous = lastTarget[0]
+        if (previous != null && previous.itemIndex == target.itemIndex && abs(previous.offsetPx - target.offsetPx) <= 1) {
+            return@LaunchedEffect
+        }
+        lastTarget[0] = target
+        if (animate) {
+            listState.animateScrollToItem(target.itemIndex, target.offsetPx)
+        } else {
+            listState.scrollToItem(target.itemIndex, target.offsetPx)
+        }
+        latestOnScroll()
+    }
+}
+
+private data class ScrollTarget(
+    val itemIndex: Int,
+    val offsetPx: Int,
+)
+
+// Where the top of the paragraph being read sits, as a fraction of the view height.
+private const val PARAGRAPH_TOP_ANCHOR = 0.15f
+
+// How far down the view the line being read may go before a long paragraph scrolls to follow it,
+// clear of the fade at the bottom.
+private const val READING_LINE_LIMIT = 0.65f
 
 @Composable
 private fun UserScrollDetectionEffect(

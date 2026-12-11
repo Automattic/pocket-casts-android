@@ -22,13 +22,19 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +70,7 @@ internal fun TranscriptLines(
     isContentObscured: Boolean = false,
     highlightState: HighlightState = HighlightState(),
     fillPlayedWords: Boolean = false,
+    onCurrentWordLineBottom: ((CurrentWordLine) -> Unit)? = null,
     onEntryClick: ((TranscriptEntry, Int) -> Unit)? = null,
     state: LazyListState = rememberLazyListState(),
     theme: TranscriptTheme = TranscriptTheme.default(MaterialTheme.theme.colors),
@@ -119,6 +126,7 @@ internal fun TranscriptLines(
                             searchState = searchState,
                             highlightState = highlightState,
                             fillPlayedWords = fillPlayedWords,
+                            onCurrentWordLineBottom = onCurrentWordLineBottom,
                             theme = theme,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -176,6 +184,7 @@ private fun TranscriptLine(
     searchState: SearchState,
     highlightState: HighlightState,
     fillPlayedWords: Boolean,
+    onCurrentWordLineBottom: ((CurrentWordLine) -> Unit)?,
     theme: TranscriptTheme,
     modifier: Modifier = Modifier,
 ) {
@@ -202,17 +211,36 @@ private fun TranscriptLine(
     } else {
         null
     }
-    val textColor = if (isEntryHighlighted && highlightWord == null) theme.highlightText else theme.primaryText
+    val textColor = if (isEntryHighlighted && highlightWord == null && !fillPlayedWords) theme.highlightText else theme.primaryText
+
+    // With the fill on, the paragraph being read is lit from its start through the current word,
+    // and every other paragraph is left in the normal text color.
+    val fillEnd = if (fillPlayedWords) highlightWord?.charOffsetEnd ?: 0 else 0
+
+    var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    if (fillPlayedWords && highlightWord != null && onCurrentWordLineBottom != null) {
+        val layout = textLayout
+        if (layout != null && highlightWord.charOffsetEnd <= layout.layoutInput.text.length) {
+            val line = layout.getLineForOffset((highlightWord.charOffsetEnd - 1).coerceAtLeast(0))
+            val currentLine = CurrentWordLine(entryIndex = entryIndex, bottomPx = layout.getLineBottom(line))
+            val latestOnCurrentWordLineBottom by rememberUpdatedState(onCurrentWordLineBottom)
+            LaunchedEffect(currentLine) {
+                latestOnCurrentWordLineBottom(currentLine)
+            }
+        }
+    }
 
     Text(
         text = buildAnnotatedString {
             append(entryText)
-            if (highlightWord != null) {
-                // Karaoke style: either fill everything read so far, through the current word, or
-                // light only the current word.
+            if (fillPlayedWords) {
+                if (fillEnd in 1..entryText.length) {
+                    addStyle(SpanStyle(color = theme.highlightText), 0, fillEnd)
+                }
+            } else if (highlightWord != null) {
                 addStyle(
                     SpanStyle(color = theme.highlightText),
-                    if (fillPlayedWords) 0 else highlightWord.charOffsetStart,
+                    highlightWord.charOffsetStart,
                     highlightWord.charOffsetEnd,
                 )
             }
@@ -228,9 +256,19 @@ private fun TranscriptLine(
         },
         style = entry.textStyle(),
         color = textColor,
+        onTextLayout = { textLayout = it },
         modifier = modifier,
     )
 }
+
+/**
+ * Where the line holding the word being spoken ends, measured from the top of its entry, so a
+ * paragraph taller than the screen can scroll to follow it.
+ */
+internal data class CurrentWordLine(
+    val entryIndex: Int,
+    val bottomPx: Float,
+)
 
 private fun Modifier.obsureContent(): Modifier {
     return if (Build.VERSION.SDK_INT >= 31) {
