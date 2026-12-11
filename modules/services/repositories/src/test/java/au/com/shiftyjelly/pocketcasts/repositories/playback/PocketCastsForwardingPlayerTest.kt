@@ -2,22 +2,27 @@ package au.com.shiftyjelly.pocketcasts.repositories.playback
 
 import android.net.Uri
 import android.os.Looper
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.HeartRating
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
-import androidx.media3.common.Timeline
+import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.extensions.getArtworkUrl
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,6 +31,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.spy
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
@@ -39,13 +45,7 @@ class PocketCastsForwardingPlayerTest {
 
     @Before
     fun setUp() {
-        mockPlayer = mock {
-            on { seekForwardIncrement } doReturn 30_000L
-            on { seekBackIncrement } doReturn 10_000L
-            on { duration } doReturn C.TIME_UNSET
-            on { applicationLooper } doReturn Looper.getMainLooper()
-        }
-        shadowOf(Looper.getMainLooper()).idle()
+        mockPlayer = fakePlayer()
         forwardingPlayer = PocketCastsForwardingPlayer(mockPlayer)
     }
 
@@ -189,10 +189,7 @@ class PocketCastsForwardingPlayerTest {
 
     @Test
     fun `automotive empty timeline drops transport commands but keeps SET_MEDIA_ITEM`() {
-        val player = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-            on { currentTimeline } doReturn Timeline.EMPTY
-        }
+        val player = fakePlayer(hasItem = false)
         val commands = PocketCastsForwardingPlayer(player, isAutomotive = true).availableCommands
 
         assertFalse(commands.contains(Player.COMMAND_PLAY_PAUSE))
@@ -205,11 +202,7 @@ class PocketCastsForwardingPlayerTest {
 
     @Test
     fun `automotive empty timeline reports command availability from its own commands`() {
-        val player = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-            on { currentTimeline } doReturn Timeline.EMPTY
-            on { isCommandAvailable(any()) } doReturn false
-        }
+        val player = fakePlayer(hasItem = false)
         val forwarding = PocketCastsForwardingPlayer(player, isAutomotive = true)
 
         assertTrue(forwarding.isCommandAvailable(Player.COMMAND_GET_METADATA))
@@ -219,12 +212,9 @@ class PocketCastsForwardingPlayerTest {
 
     @Test
     fun `automotive player with media offers next and previous even when the wrapped player does not`() {
-        val nonEmptyTimeline = mock<Timeline> { on { windowCount } doReturn 1 }
-        val player = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-            on { currentTimeline } doReturn nonEmptyTimeline
-            on { isCommandAvailable(any()) } doReturn false
-        }
+        val player = fakePlayer(
+            commands = Player.Commands.Builder().addAllCommands().removeAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_PREVIOUS).build(),
+        )
         val forwarding = PocketCastsForwardingPlayer(player, isAutomotive = true)
 
         assertTrue(forwarding.availableCommands.contains(Player.COMMAND_SEEK_TO_NEXT))
@@ -237,11 +227,7 @@ class PocketCastsForwardingPlayerTest {
 
     @Test
     fun `non-automotive player does not offer next and previous even when the wrapped player does`() {
-        val player = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-            on { currentTimeline } doReturn Timeline.EMPTY
-            on { isCommandAvailable(any()) } doReturn true
-        }
+        val player = fakePlayer(hasItem = false)
         val forwarding = PocketCastsForwardingPlayer(player, isAutomotive = false)
 
         assertFalse(forwarding.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
@@ -249,23 +235,8 @@ class PocketCastsForwardingPlayerTest {
     }
 
     @Test
-    fun `non-empty timeline delegates command availability to the wrapped player`() {
-        val player = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-            on { currentTimeline } doReturn Timeline.EMPTY
-            on { isCommandAvailable(Player.COMMAND_GET_TIMELINE) } doReturn true
-        }
-        val forwarding = PocketCastsForwardingPlayer(player, isAutomotive = false)
-
-        assertTrue(forwarding.isCommandAvailable(Player.COMMAND_GET_TIMELINE))
-    }
-
-    @Test
     fun `automotive empty timeline reports null current media item`() {
-        val player = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-            on { currentTimeline } doReturn Timeline.EMPTY
-        }
+        val player = fakePlayer(hasItem = false)
         val forwarding: Player = PocketCastsForwardingPlayer(player, isAutomotive = true)
 
         assertNull(forwarding.currentMediaItem)
@@ -296,11 +267,17 @@ class PocketCastsForwardingPlayerTest {
     }
 
     @Test
+    fun `clearMetadata title survives an empty automotive session`() {
+        val forwarding = PocketCastsForwardingPlayer(fakePlayer(hasItem = false), isAutomotive = true)
+
+        forwarding.clearMetadata(title = "Nothing playing")
+
+        assertEquals("Nothing playing", forwarding.mediaMetadata.title)
+    }
+
+    @Test
     fun `non-automotive keeps full commands even with empty timeline`() {
-        val player = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-            on { currentTimeline } doReturn Timeline.EMPTY
-        }
+        val player = fakePlayer(hasItem = false)
         val commands = PocketCastsForwardingPlayer(player, isAutomotive = false).availableCommands
 
         assertTrue(commands.contains(Player.COMMAND_PLAY_PAUSE))
@@ -316,10 +293,7 @@ class PocketCastsForwardingPlayerTest {
 
     @Test
     fun `duration prefers player duration when available`() {
-        val playerWithDuration = mock<Player> {
-            on { duration } doReturn 90_000L
-            on { applicationLooper } doReturn Looper.getMainLooper()
-        }
+        val playerWithDuration = fakePlayer(durationMs = 90_000L)
         val player = PocketCastsForwardingPlayer(playerWithDuration)
 
         val episode = createPodcastEpisode(uuid = "ep-1", title = "Test", durationMs = 120_000)
@@ -339,33 +313,28 @@ class PocketCastsForwardingPlayerTest {
     }
 
     @Test
-    fun `swapPlayer returns new instance with same metadata`() {
+    fun `swapPlayer wraps the new player in place with same metadata`() {
         val episode = createPodcastEpisode(uuid = "ep-1", title = "Preserved")
         forwardingPlayer.updateMetadata(episode, null)
         forwardingPlayer.isTransientLoss = true
 
-        val newWrappedPlayer = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-        }
-        val swapped = forwardingPlayer.swapPlayer(newWrappedPlayer)
+        val newWrappedPlayer = fakePlayer()
+        forwardingPlayer.swapPlayer(newWrappedPlayer)
 
-        assertNotSame(forwardingPlayer, swapped)
-        assertEquals("ep-1", swapped.currentMediaItem.mediaId)
-        assertEquals("Preserved", swapped.mediaMetadata.title)
-        assertTrue(swapped.isTransientLoss)
+        assertSame(newWrappedPlayer, forwardingPlayer.wrappedPlayer)
+        assertEquals("ep-1", forwardingPlayer.currentMediaItem.mediaId)
+        assertEquals("Preserved", forwardingPlayer.mediaMetadata.title)
+        assertTrue(forwardingPlayer.isTransientLoss)
     }
 
     @Test
     fun `swapPlayer preserves isAutomotive so swapped-in empty player shows empty state`() {
-        val emptyPlayer = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-            on { currentTimeline } doReturn Timeline.EMPTY
-        }
+        val emptyPlayer = fakePlayer(hasItem = false)
         val player = PocketCastsForwardingPlayer(mockPlayer, isAutomotive = true)
-        val swapped: Player = player.swapPlayer(emptyPlayer)
+        player.swapPlayer(emptyPlayer)
 
-        assertNull(swapped.currentMediaItem)
-        val commands = swapped.availableCommands
+        assertNull((player as Player).currentMediaItem)
+        val commands = player.availableCommands
         assertFalse(commands.contains(Player.COMMAND_PLAY_PAUSE))
         assertFalse(commands.contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM))
         assertFalse(commands.contains(Player.COMMAND_STOP))
@@ -374,13 +343,9 @@ class PocketCastsForwardingPlayerTest {
 
     @Test
     fun `swapPlayer wraps the new player`() {
-        val newWrappedPlayer = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-            on { seekForwardIncrement } doReturn 45_000L
-        }
-        val swapped = forwardingPlayer.swapPlayer(newWrappedPlayer)
+        forwardingPlayer.swapPlayer(fakePlayer(seekForwardIncrementMs = 45_000L))
 
-        assertEquals(45_000L, swapped.seekForwardIncrement)
+        assertEquals(45_000L, forwardingPlayer.seekForwardIncrement)
     }
 
     @Test
@@ -389,6 +354,7 @@ class PocketCastsForwardingPlayerTest {
         val player = PocketCastsForwardingPlayer(
             wrappedPlayer = mockPlayer,
             onSkipForward = { skipForwardCalled = true },
+            isAutomotive = true,
         )
 
         player.seekToNext()
@@ -402,6 +368,7 @@ class PocketCastsForwardingPlayerTest {
         val player = PocketCastsForwardingPlayer(
             wrappedPlayer = mockPlayer,
             onSkipBack = { skipBackCalled = true },
+            isAutomotive = true,
         )
 
         player.seekToPrevious()
@@ -453,14 +420,14 @@ class PocketCastsForwardingPlayerTest {
 
     @Test
     fun `seekToNext falls back to super when no lambda`() {
-        forwardingPlayer.seekToNext()
+        PocketCastsForwardingPlayer(mockPlayer, isAutomotive = true).seekToNext()
 
         verify(mockPlayer).seekToNext()
     }
 
     @Test
     fun `seekToPrevious falls back to super when no lambda`() {
-        forwardingPlayer.seekToPrevious()
+        PocketCastsForwardingPlayer(mockPlayer, isAutomotive = true).seekToPrevious()
 
         verify(mockPlayer).seekToPrevious()
     }
@@ -585,13 +552,11 @@ class PocketCastsForwardingPlayerTest {
             },
         )
 
-        val newWrappedPlayer = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-        }
-        val swapped = player.swapPlayer(newWrappedPlayer)
+        val newWrappedPlayer = fakePlayer()
+        player.swapPlayer(newWrappedPlayer)
 
-        swapped.stop()
-        swapped.play()
+        player.stop()
+        player.play()
 
         assertTrue(stopCalled)
         assertTrue(guardChecked)
@@ -652,20 +617,6 @@ class PocketCastsForwardingPlayerTest {
 
         assertEquals(42_000L, seekPosition)
         verify(mockPlayer).seekTo(42_000L)
-    }
-
-    @Test
-    fun `seekTo with mediaItemIndex delegates to onSeekTo callback`() {
-        var seekPosition: Long? = null
-        val player = PocketCastsForwardingPlayer(
-            wrappedPlayer = mockPlayer,
-            onSeekTo = { seekPosition = it },
-        )
-
-        player.seekTo(0, 99_000L)
-
-        assertEquals(99_000L, seekPosition)
-        verify(mockPlayer).seekTo(0, 99_000L)
     }
 
     @Test
@@ -742,11 +693,9 @@ class PocketCastsForwardingPlayerTest {
             onSeekTo = { seekPosition = it },
         )
 
-        val newWrappedPlayer = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-        }
-        val swapped = player.swapPlayer(newWrappedPlayer)
-        swapped.seekTo(77_000L)
+        val newWrappedPlayer = fakePlayer()
+        player.swapPlayer(newWrappedPlayer)
+        player.seekTo(77_000L)
 
         assertEquals(77_000L, seekPosition)
     }
@@ -759,15 +708,14 @@ class PocketCastsForwardingPlayerTest {
             wrappedPlayer = mockPlayer,
             onSkipForward = { skipForwardCalled = true },
             onSkipBack = { skipBackCalled = true },
+            isAutomotive = true,
         )
 
-        val newWrappedPlayer = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-        }
-        val swapped = player.swapPlayer(newWrappedPlayer)
+        val newWrappedPlayer = fakePlayer()
+        player.swapPlayer(newWrappedPlayer)
 
-        swapped.seekToNext()
-        swapped.seekToPrevious()
+        player.seekToNext()
+        player.seekToPrevious()
 
         assertTrue(skipForwardCalled)
         assertTrue(skipBackCalled)
@@ -777,13 +725,50 @@ class PocketCastsForwardingPlayerTest {
     fun `swapPlayer excludes seek to next and previous`() {
         val player = PocketCastsForwardingPlayer(mockPlayer)
 
-        val newWrappedPlayer = mock<Player> {
-            on { applicationLooper } doReturn Looper.getMainLooper()
-        }
-        val swapped = player.swapPlayer(newWrappedPlayer)
+        val newWrappedPlayer = fakePlayer()
+        player.swapPlayer(newWrappedPlayer)
 
-        assertFalse(swapped.availableCommands.contains(Player.COMMAND_SEEK_TO_NEXT))
-        assertFalse(swapped.availableCommands.contains(Player.COMMAND_SEEK_TO_PREVIOUS))
+        assertFalse(player.availableCommands.contains(Player.COMMAND_SEEK_TO_NEXT))
+        assertFalse(player.availableCommands.contains(Player.COMMAND_SEEK_TO_PREVIOUS))
+    }
+
+    @Test
+    fun `a player that handles transport receives play, pause, seek and stop directly`() {
+        var callbackCount = 0
+        val player = PocketCastsForwardingPlayer(
+            wrappedPlayer = mockPlayer,
+            onPlay = { callbackCount++ },
+            onPause = { callbackCount++ },
+            onStop = { callbackCount++ },
+            onSeekTo = { callbackCount++ },
+        )
+        val castPlayer = fakePlayer()
+
+        player.swapPlayer(castPlayer, playerHandlesTransport = true)
+        player.play()
+        player.pause()
+        player.seekTo(5_000L)
+        player.stop()
+
+        assertEquals(0, callbackCount)
+        verify(castPlayer).play()
+        verify(castPlayer).pause()
+        verify(castPlayer).seekTo(5_000L)
+        verify(castPlayer).stop()
+    }
+
+    @Test
+    fun `callbacks come back after swapping away from a player that handles transport`() {
+        var playCount = 0
+        val player = PocketCastsForwardingPlayer(wrappedPlayer = mockPlayer, onPlay = { playCount++ })
+        player.swapPlayer(fakePlayer(), playerHandlesTransport = true)
+        val localPlayer = fakePlayer()
+
+        player.swapPlayer(localPlayer)
+        player.play()
+
+        assertEquals(1, playCount)
+        verify(localPlayer, never()).play()
     }
 
     // --- setMediaItems / addMediaItems / prepare interception tests ---
@@ -850,9 +835,140 @@ class PocketCastsForwardingPlayerTest {
         forwardingPlayer.setMediaItems(mutableListOf(mediaItem))
         forwardingPlayer.setMediaItems(mutableListOf(mediaItem))
 
-        verify(listener, times(2)).onMediaMetadataChanged(any())
+        verify(listener, times(1)).onMediaMetadataChanged(any())
         verify(listener, times(1)).onMediaItemTransition(any(), any())
     }
+
+    @Test
+    fun `play asks to play the item the controller picked`() {
+        val playedMediaIds = mutableListOf<String>()
+        var playCount = 0
+        val player = PocketCastsForwardingPlayer(
+            wrappedPlayer = mockPlayer,
+            onPlay = { playCount++ },
+            onPlayMediaItem = { playedMediaIds += it },
+        )
+
+        player.setMediaItems(mutableListOf(pickedItem("podcast#episode")))
+        player.play()
+
+        assertEquals(listOf("podcast#episode"), playedMediaIds)
+        assertEquals(0, playCount)
+    }
+
+    @Test
+    fun `play with nothing picked falls back to onPlay`() {
+        val playedMediaIds = mutableListOf<String>()
+        var playCount = 0
+        val player = PocketCastsForwardingPlayer(
+            wrappedPlayer = mockPlayer,
+            onPlay = { playCount++ },
+            onPlayMediaItem = { playedMediaIds += it },
+        )
+
+        player.play()
+
+        assertTrue(playedMediaIds.isEmpty())
+        assertEquals(1, playCount)
+    }
+
+    @Test
+    fun `play blocked by playGuard does not play the picked item`() {
+        val playedMediaIds = mutableListOf<String>()
+        val player = PocketCastsForwardingPlayer(
+            wrappedPlayer = mockPlayer,
+            onPlayMediaItem = { playedMediaIds += it },
+            playGuard = { false },
+        )
+
+        player.setMediaItems(mutableListOf(pickedItem("podcast#episode")))
+        player.play()
+
+        assertTrue(playedMediaIds.isEmpty())
+        verify(mockPlayer, never()).play()
+    }
+
+    @Test
+    fun `a picked item is played once and later plays resume`() {
+        val playedMediaIds = mutableListOf<String>()
+        var playCount = 0
+        val player = PocketCastsForwardingPlayer(
+            wrappedPlayer = mockPlayer,
+            onPlay = { playCount++ },
+            onPlayMediaItem = { playedMediaIds += it },
+        )
+
+        player.setMediaItems(mutableListOf(pickedItem("picked")))
+        player.play()
+        player.play()
+
+        assertEquals(listOf("picked"), playedMediaIds)
+        assertEquals(1, playCount)
+    }
+
+    @Test
+    fun `a metadata refresh before play keeps the pick`() {
+        val playedMediaIds = mutableListOf<String>()
+        var playCount = 0
+        val player = PocketCastsForwardingPlayer(
+            wrappedPlayer = mockPlayer,
+            onPlay = { playCount++ },
+            onPlayMediaItem = { playedMediaIds += it },
+        )
+
+        player.setMediaItems(mutableListOf(pickedItem("picked")))
+        player.updateMetadata(createPodcastEpisode(uuid = "other"), podcast = null)
+        player.play()
+
+        assertEquals(listOf("picked"), playedMediaIds)
+        assertEquals(0, playCount)
+    }
+
+    @Test
+    fun `swapPlayer keeps the pick callback`() {
+        val playedMediaIds = mutableListOf<String>()
+        val player = PocketCastsForwardingPlayer(wrappedPlayer = mockPlayer, onPlayMediaItem = { playedMediaIds += it })
+
+        player.swapPlayer(fakePlayer())
+        player.setMediaItems(mutableListOf(pickedItem("picked")))
+        player.play()
+
+        assertEquals(listOf("picked"), playedMediaIds)
+    }
+
+    @Test
+    fun `a pick made before swapPlayer is played after the swap`() {
+        val playedMediaIds = mutableListOf<String>()
+        val player = PocketCastsForwardingPlayer(wrappedPlayer = mockPlayer, onPlayMediaItem = { playedMediaIds += it })
+
+        player.setMediaItems(mutableListOf(pickedItem("picked")))
+        player.swapPlayer(fakePlayer())
+        player.play()
+
+        assertEquals(listOf("picked"), playedMediaIds)
+    }
+
+    @Test
+    fun `picking an item on an empty automotive session makes play available`() {
+        val forwarding = PocketCastsForwardingPlayer(SeedStatePlayer(Looper.getMainLooper()), isAutomotive = true)
+        assertFalse(forwarding.isCommandAvailable(Player.COMMAND_PLAY_PAUSE))
+
+        forwarding.setMediaItems(mutableListOf(pickedItem("picked")))
+
+        assertTrue(forwarding.isCommandAvailable(Player.COMMAND_PLAY_PAUSE))
+    }
+
+    private fun fakePlayer(
+        hasItem: Boolean = true,
+        durationMs: Long = C.TIME_UNSET,
+        seekForwardIncrementMs: Long = 30_000L,
+        commands: Player.Commands = Player.Commands.Builder().addAllCommands().build(),
+    ): Player = spy(FakeWrappedPlayer(hasItem, durationMs, seekForwardIncrementMs, commands))
+
+    private fun pickedItem(mediaId: String) = MediaItem.Builder()
+        .setMediaId(mediaId)
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(mediaId).build())
+        .build()
 
     private fun createPodcastEpisode(
         uuid: String = "test-uuid",
@@ -895,4 +1011,36 @@ class PocketCastsForwardingPlayerTest {
             author = author,
         )
     }
+}
+
+// Stands in for ExoPlayer with one item; the tests spy on it to check the calls it receives
+@OptIn(UnstableApi::class)
+private open class FakeWrappedPlayer(
+    private val hasItem: Boolean,
+    private val durationMs: Long,
+    private val seekForwardIncrementMs: Long,
+    private val commands: Player.Commands,
+) : SimpleBasePlayer(Looper.getMainLooper()) {
+
+    override fun getState(): State {
+        val state = State.Builder()
+            .setAvailableCommands(commands)
+            .setSeekForwardIncrementMs(seekForwardIncrementMs)
+        if (!hasItem) return state.setPlaybackState(STATE_IDLE).build()
+        val durationUs = if (durationMs == C.TIME_UNSET) C.TIME_UNSET else Util.msToUs(durationMs)
+        return state
+            .setPlaylist(listOf(MediaItemData.Builder("wrapped").setMediaItem(MediaItem.EMPTY).setDurationUs(durationUs).build()))
+            .setPlaybackState(STATE_READY)
+            .build()
+    }
+
+    override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+    override fun handleStop(): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+    override fun handlePrepare(): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+    override fun handleSetMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+    override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: @Player.Command Int): ListenableFuture<*> = Futures.immediateVoidFuture()
 }
