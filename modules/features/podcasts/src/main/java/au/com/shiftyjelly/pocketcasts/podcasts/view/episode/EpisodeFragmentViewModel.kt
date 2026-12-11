@@ -80,6 +80,9 @@ class EpisodeFragmentViewModel @Inject constructor(
     val isPlaying: LiveData<Boolean> = playbackManager.playbackStateLive.map {
         it.episodeUuid == episode?.uuid && it.isPlaying
     }
+    val currentEpisodeUuid: LiveData<String> = playbackManager.playbackStateLive
+        .map { it.episodeUuid }
+        .distinctUntilChanged()
 
     var episode: PodcastEpisode? = null
     var podcast: Podcast? = null

@@ -9,6 +9,8 @@
         ([#6515](https://github.com/Automattic/pocket-casts-android/pull/6515))
     *   Update a podcast's website link when the podcast's website changes
         ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
+    *   Fix tapping timestamp links in show notes not jumping to that time
+        ([#6518](https://github.com/Automattic/pocket-casts-android/pull/6518))
     *   Show Up Next on Android Automotive's playing screen so drivers can pick another episode from it
         ([#6512](https://github.com/Automattic/pocket-casts-android/pull/6512))
 

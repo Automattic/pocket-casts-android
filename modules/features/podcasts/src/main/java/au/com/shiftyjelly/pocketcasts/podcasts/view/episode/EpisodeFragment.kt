@@ -162,6 +162,8 @@ class EpisodeFragment : BaseFragment() {
 
     private var webView: WebView? = null
     private var formattedNotes: String? = null
+    private var unformattedNotes: String? = null
+    private var notesHaveTimeLinks = false
     private lateinit var showNotesFormatter: ShowNotesFormatter
 
     private val args get() = requireArguments().requireParcelable<EpisodeFragmentArgs>(NEW_INSTANCE_ARG)
@@ -218,9 +220,18 @@ class EpisodeFragment : BaseFragment() {
             setBackgroundThemeColor(UR.attr.primary_ui_01)
             setTextThemeColor(UR.attr.primary_text_01)
             setLinkThemeColor(UR.attr.primary_text_01)
-            setConvertTimesToLinks(viewModel.isCurrentlyPlayingEpisode())
         }
         return showNotesFormatter
+    }
+
+    // The episode is only known once the view model has loaded it, so decide here whether timestamps
+    // should seek rather than when the formatter is created
+    private fun formatShowNotes(showNotes: String): String? {
+        val isCurrentEpisode = viewModel.isCurrentlyPlayingEpisode()
+        unformattedNotes = showNotes
+        notesHaveTimeLinks = isCurrentEpisode
+        showNotesFormatter.setConvertTimesToLinks(isCurrentEpisode)
+        return showNotesFormatter.format(showNotes)
     }
 
     @SuppressLint("MissingSuperCall") // False positive
@@ -448,7 +459,7 @@ class EpisodeFragment : BaseFragment() {
             when (showNotesState) {
                 is ShowNotesState.Loaded -> {
                     val showNotes = showNotesState.showNotes
-                    formattedNotes = showNotesFormatter.format(showNotes) ?: showNotes
+                    formattedNotes = formatShowNotes(showNotes) ?: showNotes
                     loadShowNotes(formattedNotes.orEmpty())
                 }
 
@@ -456,7 +467,7 @@ class EpisodeFragment : BaseFragment() {
                     if (formattedNotes.isNullOrEmpty()) {
                         val fallback = viewModel.episode?.episodeDescription
                         if (!fallback.isNullOrBlank()) {
-                            formattedNotes = showNotesFormatter.format(fallback) ?: fallback
+                            formattedNotes = formatShowNotes(fallback) ?: fallback
                         } else {
                             formattedNotes = ""
                         }
@@ -549,6 +560,16 @@ class EpisodeFragment : BaseFragment() {
 
         viewModel.isPlaying.observe(viewLifecycleOwner) { isPlaying ->
             binding?.btnPlay?.setPlaying(isPlaying = isPlaying, animate = true)
+        }
+
+        // Timestamps only seek for the current episode, so reformat the notes when that changes while
+        // this page is open, for example when Up Next moves on. Otherwise they would seek another episode.
+        viewModel.currentEpisodeUuid.observe(viewLifecycleOwner) {
+            val notes = unformattedNotes ?: return@observe
+            if (viewModel.isCurrentlyPlayingEpisode() != notesHaveTimeLinks) {
+                formattedNotes = formatShowNotes(notes) ?: notes
+                loadShowNotes(formattedNotes.orEmpty())
+            }
         }
 
         binding?.btnDownload?.setOnClickListener {
