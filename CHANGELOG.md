@@ -9,6 +9,8 @@
         ([#6515](https://github.com/Automattic/pocket-casts-android/pull/6515))
     *   Update a podcast's website link when the podcast's website changes
         ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
+    *   Show the storage location in Storage & data use in the current device language
+        ([#6523](https://github.com/Automattic/pocket-casts-android/pull/6523))
 
 8.27
 -----
