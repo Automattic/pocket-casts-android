@@ -937,6 +937,18 @@ class PocketCastsForwardingPlayerTest {
     }
 
     @Test
+    fun `a pick made before swapPlayer is played after the swap`() {
+        val playedMediaIds = mutableListOf<String>()
+        val player = PocketCastsForwardingPlayer(wrappedPlayer = mockPlayer, onPlayMediaItem = { playedMediaIds += it })
+
+        player.setMediaItems(mutableListOf(pickedItem("picked")))
+        player.swapPlayer(fakePlayer())
+        player.play()
+
+        assertEquals(listOf("picked"), playedMediaIds)
+    }
+
+    @Test
     fun `picking an item on an empty automotive session makes play available`() {
         val forwarding = PocketCastsForwardingPlayer(SeedStatePlayer(Looper.getMainLooper()), isAutomotive = true)
         assertFalse(forwarding.isCommandAvailable(Player.COMMAND_PLAY_PAUSE))
