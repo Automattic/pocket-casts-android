@@ -100,7 +100,7 @@ steps:
       - label: "Assemble app release APK"
         command: ".buildkite/commands/assemble-release-apk.sh app"
         skip: "$SKIP_APP_BUILD"
-        plugins: [ $CI_TOOLKIT ]
+        plugins: [ $CI_TOOLKIT_ANDROID_SCAN ]
         artifact_paths:
           - "**/build/outputs/apk/**/*"
         notify:
