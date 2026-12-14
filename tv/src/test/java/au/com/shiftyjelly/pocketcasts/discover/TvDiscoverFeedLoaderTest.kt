@@ -32,6 +32,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -150,13 +151,54 @@ class TvDiscoverFeedLoaderTest {
         assertEquals(emptyList<TvDiscoverRow>(), rows)
     }
 
+    @Test
+    fun `a personalised row that fails to load is hidden`() = runTest {
+        stubCountry()
+        stubFeedFailure()
+
+        val rows = loader().buildRows(discoverWith(DisplayStyle.LargeList(), type = ListType.PodcastList, authenticated = true), isLoggedIn = true)
+
+        assertEquals(emptyList<TvDiscoverRow>(), rows)
+    }
+
+    @Test
+    fun `a personalised row that fails to reload is hidden`() = runTest {
+        stubCountry()
+        stubFeedFailure()
+        whenever(listRepository.getHomeDiscoverFeed(true)).doReturn(discoverWith(DisplayStyle.LargeList(), type = ListType.PodcastList, authenticated = true))
+
+        val row = loader().reloadHomeRow(rowId = "made-for-tv", isLoggedIn = true)
+
+        assertEquals(null, row)
+    }
+
+    @Test
+    fun `a public row that fails to load offers a retry`() = runTest {
+        stubCountry()
+        stubFeedFailure()
+
+        val rows = loader().buildRows(discoverWith(DisplayStyle.LargeList(), type = ListType.PodcastList), isLoggedIn = true)
+
+        assertEquals(listOf(TvDiscoverRow.Failed(id = "made-for-tv", title = "Made for TV")), rows)
+    }
+
+    private fun stubFeedFailure() {
+        listRepository.stub {
+            on { getListFeedResult(eq(SOURCE), anyOrNull()) } doReturn Result.failure(IllegalStateException("HTTP 404"))
+        }
+    }
+
     private fun stubCountry() {
         val countrySetting = mock<UserSetting<String>> { on { value } doReturn REGION }
         whenever(settings.discoverCountryCode).doReturn(countrySetting)
         whenever(context.resources).doReturn(mock<Resources>())
     }
 
-    private fun discoverWith(displayStyle: DisplayStyle, type: ListType = ListType.EpisodeList) = Discover(
+    private fun discoverWith(
+        displayStyle: DisplayStyle,
+        type: ListType = ListType.EpisodeList,
+        authenticated: Boolean = false,
+    ) = Discover(
         layout = listOf(
             DiscoverRow(
                 id = "made-for-tv",
@@ -170,6 +212,7 @@ class TvDiscoverFeedLoaderTest {
                 regions = listOf(REGION),
                 mostPopularCategoriesId = null,
                 sponsoredCategoryIds = null,
+                authenticated = authenticated,
             ),
         ),
         regions = mapOf(REGION to DiscoverRegion(name = "Region", flag = "flag", code = REGION)),
