@@ -13,6 +13,3 @@ gem 'fastlane-plugin-wpmreleasetoolkit', '~> 15.4'
 
 # Used in scripts/themes/
 gem 'google-apis-sheets_v4', '~> 0.51'
-
-# Reads the phone release packages in scan_shipped_secrets.
-gem 'rubyzip', '~> 3.7'

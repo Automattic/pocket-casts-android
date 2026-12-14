@@ -4,7 +4,7 @@
 # to set up some variables that will be interpolated in the `.yml` pipeline before uploading it.
 
 # Switch the phone APK and Play release jobs back to CI_TOOLKIT once it includes the Android scanner.
-export CI_TOOLKIT_ANDROID_SCAN="automattic/a8c-ci-toolkit#9c49c4c4a25b17b99a2a83577cf4e123ed39c2e9"
+export CI_TOOLKIT_ANDROID_SCAN="automattic/a8c-ci-toolkit#a476c00dae172a3931679ca9d1dda84b581557d6"
 export CI_TOOLKIT="automattic/a8c-ci-toolkit#8.1.0"
 
 # Skip decisions, made here on the upload agent so that skipped jobs never wait for an agent.
