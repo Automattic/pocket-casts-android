@@ -11,6 +11,8 @@
         ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
     *   Show Up Next on Android Automotive's playing screen so drivers can pick another episode from it
         ([#6512](https://github.com/Automattic/pocket-casts-android/pull/6512))
+    *   Fix the icons in Android Automotive's Profile and Playlists tabs being invisible on the light theme
+        ([#6530](https://github.com/Automattic/pocket-casts-android/pull/6530))
 
 8.27
 -----
