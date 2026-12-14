@@ -113,9 +113,14 @@ object AutoConverter {
         }
     }
 
-    fun convertFolderToMediaItem(context: Context, folder: Folder): MediaItem? {
+    fun convertFolderToMediaItem(context: Context, folder: Folder, podcastUuids: List<String>): MediaItem? {
         return try {
-            val localUri = getBitmapUriForFolder(context, folder)
+            val localUri = FolderArtworkRequest.create(
+                folderUuid = folder.uuid,
+                colorIndex = folder.color,
+                isDark = FolderArtworkRequest.usesDarkArtwork(context),
+                podcastUuids = podcastUuids,
+            ).toContentUri(context)
 
             val metadata = MediaMetadata.Builder()
                 .setTitle(folder.name)
@@ -190,12 +195,6 @@ object AutoConverter {
         return context.imageLoader.executeBlocking(request).image?.toBitmap()
     }
 
-    private fun getBitmapUriForFolder(context: Context, folder: Folder?): Uri? {
-        if (folder == null) return null
-
-        return getBitmapUri(drawable = folder.automotiveDrawableId, context = context)
-    }
-
     /**
      * This creates a Uri that will call the AlbumArtContentProvider to download and cache the artwork
      */
@@ -241,12 +240,12 @@ object AutoConverter {
      */
     fun getBitmapUri(@DrawableRes drawable: Int, context: Context): Uri {
         val resources = context.resources
-        // This is an example of the URI android.resource://au.com.shiftyjelly.pocketcasts/drawable/auto_folder_01
+        // This is an example of the URI android.resource://au.com.shiftyjelly.pocketcasts/drawable/auto_files
         return Uri.Builder()
             .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE) // android.resource
             .authority(resources.getResourcePackageName(drawable)) // au.com.shiftyjelly.pocketcasts
             .appendPath(resources.getResourceTypeName(drawable)) // drawable
-            .appendPath(resources.getResourceEntryName(drawable)) // auto_folder_01
+            .appendPath(resources.getResourceEntryName(drawable)) // auto_files
             .build()
     }
 

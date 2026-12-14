@@ -1,10 +1,13 @@
 package au.com.shiftyjelly.pocketcasts.repositories.playback.auto
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.os.ParcelFileDescriptor
 import androidx.core.net.toUri
+import au.com.shiftyjelly.pocketcasts.models.entity.Folder
 import java.io.File
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -13,6 +16,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @Config(manifest = Config.NONE)
 @RunWith(RobolectricTestRunner::class)
@@ -69,6 +73,31 @@ class AlbumArtContentProviderTest {
     fun `refuses a missing file inside the cache dir`() {
         val missing = File(context.cacheDir, "does-not-exist.jpg")
         val uri = missing.absolutePath.toUri().asAlbumArtContentUri(context)
+
+        assertNull(provider.openFile(uri, "r"))
+    }
+
+    @Test
+    @Config(sdk = [35])
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `serves rendered folder artwork`() {
+        val request = FolderArtworkRequest.create("folder-uuid", colorIndex = 10, isDark = false, podcastUuids = emptyList())
+
+        val descriptor = provider.openFile(request.toContentUri(context), "r")
+
+        assertNotNull(descriptor)
+        descriptor?.use {
+            ParcelFileDescriptor.AutoCloseInputStream(it).use { input ->
+                val bitmap = BitmapFactory.decodeStream(input)
+                assertEquals(FolderArtworkRenderer.SIZE_PX, bitmap.width)
+                assertColorNear(Folder.Colors.get(10, isDark = false), bitmap.getPixel(480, 0))
+            }
+        }
+    }
+
+    @Test
+    fun `refuses a malformed folder artwork request`() {
+        val uri = "pocketcasts-folder-artwork://..%2F..?color=0&podcasts=".toUri().asAlbumArtContentUri(context)
 
         assertNull(provider.openFile(uri, "r"))
     }

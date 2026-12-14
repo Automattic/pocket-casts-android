@@ -3,6 +3,7 @@ package au.com.shiftyjelly.pocketcasts.repositories.playback
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
@@ -44,6 +45,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.extensions.getArtworkUrl
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AutoConverter
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.PackageValidator
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.asAlbumArtContentUri
+import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.isNightMode
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
@@ -145,6 +147,7 @@ class MediaSessionManager(
         FeatureFlag.isEnabled(Feature.MEDIA3_SESSION)
     }
     private val isAutomotive = Util.isAutomotive(context)
+    private var isNightMode = context.resources.configuration.isNightMode
     private val isTv = Util.isTv(context)
 
     // Automotive always needs a MediaLibrarySession for the service contract (it's the
@@ -344,6 +347,8 @@ class MediaSessionManager(
     fun createSession(service: MediaLibraryService) {
         if (!needsMedia3Session) return
         media3Service = service
+        // Day and night can switch while the service is stopped, when no configuration change arrives.
+        isNightMode = service.resources.configuration.isNightMode
         // Recreate scope in case release() was called previously (service restart).
         val wasReleased = scope.coroutineContext[Job]?.isActive != true
         if (wasReleased) {
@@ -919,6 +924,15 @@ class MediaSessionManager(
             val artworkUri = if (showArtwork) resolveAndWrapArtworkUri(episode, podcast, useEpisodeArtwork) else null
             buildEpisodeMediaItem(episode, podcast, artworkUri = artworkUri)
         }
+    }
+
+    // Automotive folder artwork follows the car's day and night mode, so the folder tiles reload when it switches.
+    @OptIn(UnstableApi::class)
+    fun onConfigurationChanged(newConfig: Configuration) {
+        val nightMode = newConfig.isNightMode
+        if (!isAutomotive || nightMode == isNightMode) return
+        isNightMode = nightMode
+        media3Session?.notifyChildrenChanged(PODCASTS_ROOT, Int.MAX_VALUE, null)
     }
 
     @OptIn(UnstableApi::class)
