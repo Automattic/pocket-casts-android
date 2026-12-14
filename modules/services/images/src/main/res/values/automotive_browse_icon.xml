@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The AAOS media host loads browse icons with its own day/night configuration -->
+    <color name="automotive_browse_icon">#DE000000</color>
+</resources>
