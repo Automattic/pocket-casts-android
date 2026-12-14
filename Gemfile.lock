@@ -399,6 +399,7 @@ DEPENDENCIES
   fastlane-plugin-firebase_app_distribution (~> 1.0)
   fastlane-plugin-wpmreleasetoolkit (~> 15.4)
   google-apis-sheets_v4 (~> 0.51)
+  rubyzip (~> 3.7)
 
 BUNDLED WITH
   4.0.17
