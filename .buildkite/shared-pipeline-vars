@@ -3,6 +3,8 @@
 # This file is `source`'d before calling `buildkite-agent pipeline upload`, and can be used
 # to set up some variables that will be interpolated in the `.yml` pipeline before uploading it.
 
+# Switch the phone APK and Play release jobs back to CI_TOOLKIT once it includes the Android scanner.
+export CI_TOOLKIT_ANDROID_SCAN="automattic/a8c-ci-toolkit#5be64676ecd106dae5df9eceb5df752aa2aeb242"
 export CI_TOOLKIT="automattic/a8c-ci-toolkit#8.1.0"
 
 # Skip decisions, made here on the upload agent so that skipped jobs never wait for an agent.

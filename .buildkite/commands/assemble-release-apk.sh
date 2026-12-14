@@ -21,3 +21,7 @@ install_gems
 echo "--- ⚙️ Building release variant"
 
 ./gradlew "$APP:assembleRelease" "${GRADLE_PROPERTIES[@]}"
+
+if [[ "$APP" == app ]]; then
+  "$(dirname "${BASH_SOURCE[0]}")/scan-phone-release.sh" app/build/outputs/apk/release/*.apk
+fi
