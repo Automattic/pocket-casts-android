@@ -13,9 +13,10 @@ internal data class FolderArtworkRequest(
     val isDark: Boolean,
     val podcastUuids: List<String>,
 ) {
-    val cacheFilePrefix: String get() = "${folderUuid}_"
+    // The palette is in the prefix so a day render doesn't delete the night render as stale, and vice versa.
+    val cacheFilePrefix: String get() = "${folderUuid}_${if (isDark) "dark" else "light"}_"
 
-    // Any change to the colour, palette or podcasts gives a new file name, so stale renders are never served.
+    // Any change to the colour, palette or podcasts gives a new file name.
     val cacheFileName: String get() = "$cacheFilePrefix${contentHash()}.$artworkFileExtension"
 
     fun toContentUri(context: Context): Uri = Uri.Builder()
