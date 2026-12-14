@@ -18,6 +18,7 @@ import kotlin.math.roundToLong
  *   then holds the word it reached. That could be an ad, so it doesn't run on through words
  *   nobody is saying, and it doesn't go dark. It lets go after [unmatchedGraceMs] without an answer.
  *   After a seek into audio the mapping hasn't reached yet, it carries on for the whole grace.
+ * - After a seek, the first measurement is taken at once, since a seek can cross an inserted ad.
  * - The time never steps back a little, which would light a word, dim it and light it again. It
  *   only goes back when the player itself jumps back, or when a correction is too large to hold.
  */
@@ -58,7 +59,8 @@ internal class TranscriptWordClock(
         val previousPositionMs = lastPositionMs
         lastPositionMs = positionMs
         val positionStepMs = previousPositionMs?.let { positionMs - it } ?: 0L
-        val playerJumped = abs(positionStepMs) > SEEK_JUMP_MS + sinceLastMs * MAX_PLAYBACK_SPEED
+        // Measured against the capped step, so a seek after a long pause still counts as one.
+        val playerJumped = abs(positionStepMs) > SEEK_JUMP_MS + elapsedMs * MAX_PLAYBACK_SPEED
         if (playerJumped) {
             isCarryingSeek = true
             isHolding = false
@@ -68,9 +70,16 @@ internal class TranscriptWordClock(
             onUnmatched(nowMs)
         } else {
             unmatchedSinceMs = null
-            if (onMeasured(nowMs, elapsedMs, (measuredMs - positionMs).toDouble())) {
+            val measuredOffsetMs = (measuredMs - positionMs).toDouble()
+            if (isCarryingSeek) {
+                // A seek is an expected break, such as across an inserted ad, so the first
+                // measurement after it is taken as it is.
+                offsetMs = measuredOffsetMs
+                clearJump()
                 isHolding = false
                 isCarryingSeek = false
+            } else if (onMeasured(nowMs, elapsedMs, measuredOffsetMs)) {
+                isHolding = false
             }
         }
 
@@ -81,11 +90,10 @@ internal class TranscriptWordClock(
         }
         val timeMs = positionMs + offset.roundToLong()
         val previousOutputMs = lastOutputMs
-        val playerJumpedBack = playerJumped && positionStepMs < 0
         val outputMs = when {
-            previousOutputMs == null -> timeMs
+            previousOutputMs == null || playerJumped -> timeMs
             isHolding -> previousOutputMs
-            !playerJumpedBack && timeMs < previousOutputMs && previousOutputMs - timeMs <= maxHoldMs -> previousOutputMs
+            timeMs < previousOutputMs && previousOutputMs - timeMs <= maxHoldMs -> previousOutputMs
             else -> timeMs
         }
         lastOutputMs = outputMs
