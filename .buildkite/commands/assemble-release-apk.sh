@@ -10,18 +10,19 @@ case "$APP" in
   *) echo "Unsupported app module: $APP" >&2; exit 1 ;;
 esac
 
-"$(dirname "${BASH_SOURCE[0]}")/restore-cache.sh"
+commands_dir="$(dirname "${BASH_SOURCE[0]}")"
+"$commands_dir/restore-cache.sh"
 
 echo "--- :rubygems: Setting up Gems"
 
 install_gems
 
-"$(dirname "${BASH_SOURCE[0]}")/install-secrets.sh"
+"$commands_dir/install-secrets.sh"
 
 echo "--- ⚙️ Building release variant"
 
 ./gradlew "$APP:assembleRelease" "${GRADLE_PROPERTIES[@]}"
 
 if [[ "$APP" == app ]]; then
-  "$(dirname "${BASH_SOURCE[0]}")/scan-phone-release.sh" app/build/outputs/apk/release/*.apk
+  "$commands_dir/scan-phone-release.sh" app/build/outputs/apk/release/*.apk
 fi
