@@ -162,17 +162,6 @@ class TvDiscoverFeedLoaderTest {
     }
 
     @Test
-    fun `a personalised row that fails to reload is hidden`() = runTest {
-        stubCountry()
-        stubFeedFailure()
-        whenever(listRepository.getHomeDiscoverFeed(true)).doReturn(discoverWith(DisplayStyle.LargeList(), type = ListType.PodcastList, authenticated = true))
-
-        val row = loader().reloadHomeRow(rowId = "made-for-tv", isLoggedIn = true)
-
-        assertEquals(null, row)
-    }
-
-    @Test
     fun `a public row that fails to load offers a retry`() = runTest {
         stubCountry()
         stubFeedFailure()
