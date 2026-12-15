@@ -3,6 +3,7 @@ package au.com.shiftyjelly.pocketcasts.repositories.playback
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
@@ -44,6 +45,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.extensions.getArtworkUrl
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AlbumArtCache
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AutoConverter
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.PackageValidator
+import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.isNightMode
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
@@ -149,6 +151,7 @@ class MediaSessionManager(
         FeatureFlag.isEnabled(Feature.MEDIA3_SESSION)
     }
     private val isAutomotive = Util.isAutomotive(context)
+    private var isNightMode = context.resources.configuration.isNightMode
     private val isTv = Util.isTv(context)
 
     // Automotive always needs a MediaLibrarySession for the service contract (it's the
@@ -353,6 +356,8 @@ class MediaSessionManager(
     fun createSession(service: MediaLibraryService) {
         if (!needsMedia3Session) return
         media3Service = service
+        // Day and night can switch while the service is stopped, when no configuration change arrives.
+        isNightMode = service.resources.configuration.isNightMode
         // Recreate scope in case release() was called previously (service restart).
         val wasReleased = scope.coroutineContext[Job]?.isActive != true
         if (wasReleased) {
@@ -924,7 +929,10 @@ class MediaSessionManager(
         combine(
             settings.customMediaActionsVisibility.flow,
             settings.mediaControlItems.flow,
-        ) { visibility, items -> visibility to items }
+            settings.cachedSubscription.flow,
+            FeatureFlag.isEnabledFlow(Feature.MEDIA_ACTION_BOOKMARK),
+        ) { visibility, items, subscription, bookmarkEnabled -> listOf(visibility, items, subscription != null, bookmarkEnabled) }
+            .distinctUntilChanged()
             .onEach { withContext(Dispatchers.Main) { updateMedia3CustomLayout() } }
             .catch { Timber.e(it) }
             .launchIn(scope)
@@ -984,6 +992,15 @@ class MediaSessionManager(
             val artworkUri = if (showArtwork) resolveAndWrapArtworkUri(episode, podcast, useEpisodeArtwork) else null
             buildEpisodeMediaItem(episode, podcast, artworkUri = artworkUri)
         }
+    }
+
+    // Automotive folder artwork follows the car's day and night mode, so the folder tiles reload when it switches.
+    @OptIn(UnstableApi::class)
+    fun onConfigurationChanged(newConfig: Configuration) {
+        val nightMode = newConfig.isNightMode
+        if (!isAutomotive || nightMode == isNightMode) return
+        isNightMode = nightMode
+        media3Session?.notifyChildrenChanged(PODCASTS_ROOT, Int.MAX_VALUE, null)
     }
 
     @OptIn(UnstableApi::class)
@@ -1055,8 +1072,7 @@ class MediaSessionManager(
                 )
             }
 
-            val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-            settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
+            settings.visibleMediaControls().forEach { mediaControl ->
                 buildCustomActionButton(mediaControl, currentEpisode)?.let(buttons::add)
             }
         }
@@ -1129,6 +1145,12 @@ class MediaSessionManager(
                     null
                 }
             }
+
+            MediaNotificationControls.Bookmark ->
+                CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+                    .setSessionCommand(SessionCommand(APP_ACTION_ADD_BOOKMARK, Bundle.EMPTY))
+                    .setDisplayName(context.getString(LR.string.add_bookmark))
+                    .setCustomIconResId(IR.drawable.ic_bookmark)
         }
     }
 
@@ -1203,12 +1225,18 @@ class MediaSessionManager(
 
     private fun observeMediaNotificationControls() {
         scope.launch {
-            settings.mediaControlItems.flow.collect {
-                withContext(Dispatchers.Main) {
-                    val playbackStateCompat = getPlaybackStateCompat(playbackManager.playbackStateRelay.blockingFirst(), currentEpisode = playbackManager.getCurrentEpisode())
-                    updatePlaybackState(playbackStateCompat)
+            combine(
+                settings.mediaControlItems.flow,
+                settings.cachedSubscription.flow,
+                FeatureFlag.isEnabledFlow(Feature.MEDIA_ACTION_BOOKMARK),
+            ) { items, subscription, bookmarkEnabled -> Triple(items, subscription != null, bookmarkEnabled) }
+                .distinctUntilChanged()
+                .collect {
+                    withContext(Dispatchers.Main) {
+                        val playbackStateCompat = getPlaybackStateCompat(playbackManager.playbackStateRelay.blockingFirst(), currentEpisode = playbackManager.getCurrentEpisode())
+                        updatePlaybackState(playbackStateCompat)
+                    }
                 }
-            }
         }
     }
 
@@ -1469,8 +1497,7 @@ class MediaSessionManager(
             addCustomAction(stateBuilder, APP_ACTION_SKIP_FWD, "Skip forward", IR.drawable.media_skipforward)
         }
 
-        val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-        settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
+        settings.visibleMediaControls().forEach { mediaControl ->
             when (mediaControl) {
                 MediaNotificationControls.Archive -> addCustomAction(stateBuilder, APP_ACTION_ARCHIVE, "Archive", IR.drawable.ic_archive)
 
@@ -1493,6 +1520,8 @@ class MediaSessionManager(
                         }
                     }
                 }
+
+                MediaNotificationControls.Bookmark -> addCustomAction(stateBuilder, APP_ACTION_ADD_BOOKMARK, context.getString(LR.string.add_bookmark), IR.drawable.ic_bookmark)
             }
         }
     }
@@ -1561,13 +1590,15 @@ class MediaSessionManager(
             }
         }
 
-        private fun onAddBookmark() {
+        private fun onAddBookmark(fromMediaAction: Boolean) {
             logEvent("add bookmark")
-            val coroutineContext = CoroutineScope(Dispatchers.Main + Job())
-            coroutineContext.launch {
-                Util.isAndroidAutoConnectedFlow(context).collect {
-                    bookmarkHelper.handleAddBookmarkAction(context, it)
-                    coroutineContext.cancel()
+            scope.launch(Dispatchers.Main) {
+                try {
+                    val isAndroidAuto = Util.isAndroidAutoConnectedFlow(context).first()
+                    // Serialized so a double tap finds the first bookmark instead of adding a duplicate.
+                    commandMutex.withLock { bookmarkHelper.handleAddBookmarkAction(context, isAndroidAuto, fromMediaAction) }
+                } catch (e: Exception) {
+                    Timber.e(e, "Add bookmark failed")
                 }
             }
         }
@@ -1603,7 +1634,7 @@ class MediaSessionManager(
 
         private fun handleMediaButtonAction(action: HeadphoneAction) {
             when (action) {
-                HeadphoneAction.ADD_BOOKMARK -> onAddBookmark()
+                HeadphoneAction.ADD_BOOKMARK -> onAddBookmark(fromMediaAction = false)
 
                 HeadphoneAction.SKIP_FORWARD -> {
                     val sourceView = mediaButtonSource
@@ -1742,6 +1773,8 @@ class MediaSessionManager(
                 APP_ACTION_PLAY_NEXT -> enqueueCommand("custom action: play next") {
                     playbackManager.playNextInQueue()
                 }
+
+                APP_ACTION_ADD_BOOKMARK -> onAddBookmark(fromMediaAction = true)
             }
         }
 
@@ -1841,6 +1874,7 @@ internal const val APP_ACTION_MARK_AS_PLAYED = "markAsPlayed"
 internal const val APP_ACTION_CHANGE_SPEED = "changeSpeed"
 internal const val APP_ACTION_ARCHIVE = "archive"
 internal const val APP_ACTION_PLAY_NEXT = "playNext"
+internal const val APP_ACTION_ADD_BOOKMARK = "addBookmark"
 
 private val NOTHING_PLAYING: MediaMetadataCompat = MediaMetadataCompat.Builder()
     .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, "")

@@ -9,6 +9,7 @@ import androidx.media3.session.MediaSession
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.RefreshState
+import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration
@@ -106,6 +107,7 @@ class MediaSessionManagerQueueArtworkTest {
             on { customMediaActionsVisibility } doReturn customActionsSetting
             on { mediaControlItems } doReturn mediaControlsSetting
             on { nextPreviousTrackSkipButtons } doReturn skipButtonsSetting
+            on { cachedSubscription } doReturn userSetting<Subscription?>(null)
             // Read by the car's playlist refresh, which would otherwise throw outside the test and fail a later one
             on { refreshStateFlow } doReturn MutableStateFlow(RefreshState.Never)
         }

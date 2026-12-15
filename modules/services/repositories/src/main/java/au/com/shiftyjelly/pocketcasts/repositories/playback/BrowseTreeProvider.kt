@@ -308,7 +308,11 @@ class BrowseTreeProvider @Inject constructor(
         return if (settings.cachedSubscription.value != null) {
             folderManager.getHomeFolder().mapNotNull { item ->
                 when (item) {
-                    is FolderItem.Folder -> convertFolderToMediaItem(context, item.folder)
+                    is FolderItem.Folder -> convertFolderToMediaItem(
+                        context = context,
+                        folder = item.folder,
+                        podcastUuids = folderManager.findFolderPodcastsSorted(item.uuid).map(Podcast::uuid),
+                    )
 
                     is FolderItem.Podcast -> convertPodcastToMediaItem(
                         podcast = item.podcast,

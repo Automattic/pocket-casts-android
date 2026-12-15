@@ -9,6 +9,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
+import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration
@@ -97,6 +98,7 @@ class MediaSessionManagerObserverRestartTest {
             on { customMediaActionsVisibility } doReturn customActionsSetting
             on { mediaControlItems } doReturn mediaControlsSetting
             on { nextPreviousTrackSkipButtons } doReturn skipButtonsSetting
+            on { cachedSubscription } doReturn userSetting<Subscription?>(null)
         }
         manager = MediaSessionManager(
             playbackManager = playbackManager,

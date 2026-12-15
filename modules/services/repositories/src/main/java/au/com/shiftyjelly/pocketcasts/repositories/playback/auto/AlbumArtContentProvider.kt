@@ -4,9 +4,11 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
+import au.com.shiftyjelly.pocketcasts.repositories.images.PodcastImage
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
@@ -14,6 +16,8 @@ import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -36,6 +40,7 @@ class AlbumArtContentProvider : ContentProvider() {
 
     companion object {
         private const val AUTHORITY = "%s.media.library.provider"
+        private const val FOLDER_ARTWORK_DIRECTORY = "auto_folder_artwork"
 
         // The provider serves the cached file, not the bitmap, so a thumbnail decode is enough to finish the request.
         internal const val ARTWORK_DECODE_SIZE_PX = 64
@@ -106,6 +111,15 @@ class AlbumArtContentProvider : ContentProvider() {
             }
             return onTimeResult
         }
+
+        /**
+         * Whether an image that gave no file gets the default artwork, so the car doesn't fall back to its own icon.
+         * Not after a lookup [timedOut]: that download carries on and the car reloads once it arrives, but the car
+         * would keep default artwork for a link that doesn't change.
+         */
+        internal fun servesDefaultArtwork(artwork: String?, fallback: String?, timedOut: Boolean): Boolean {
+            return !timedOut && listOfNotNull(artwork, fallback).any { it.toHttpUrlOrNull() != null }
+        }
     }
 
     override fun onCreate() = true
@@ -116,16 +130,35 @@ class AlbumArtContentProvider : ContentProvider() {
 
             val applicationContext = context?.applicationContext ?: return@runCatching null
 
+            val folderArtworkRequest = uri.lastPathSegment?.let(FolderArtworkRequest::fromPath)
+            if (folderArtworkRequest != null) {
+                return@runCatching openFolderArtwork(folderArtworkRequest, applicationContext)
+            }
+
+            val artwork = uri.lastPathSegment
+            val fallback = uri.getQueryParameter(ALBUM_ART_FALLBACK_PARAM)
+            var timedOut = false
             val artworkFile = findArtworkOrFallback(
-                artwork = uri.lastPathSegment,
-                fallback = uri.getQueryParameter(ALBUM_ART_FALLBACK_PARAM),
+                artwork = artwork,
+                fallback = fallback,
                 isPending = uri.getBooleanQueryParameter(ALBUM_ART_PENDING_PARAM, false),
                 findFile = { urlOrPath, timeout, retryOnFailure ->
-                    findArtworkFile(urlOrPath, applicationContext, timeout, retryOnFailure)
+                    findArtworkFile(
+                        urlOrPath = urlOrPath,
+                        context = applicationContext,
+                        timeout = timeout,
+                        retryOnFailure = retryOnFailure,
+                        onTimeout = { timedOut = true },
+                    )
                 },
             )
+            val servedFile = artworkFile ?: if (servesDefaultArtwork(artwork, fallback, timedOut)) {
+                DefaultArtwork.file(applicationContext, FolderArtworkRequest.usesDarkArtwork(applicationContext))
+            } else {
+                null
+            }
 
-            artworkFile?.let { ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY) }
+            servedFile?.let { ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY) }
         }
         return result
             .onFailure { exception ->
@@ -134,6 +167,28 @@ class AlbumArtContentProvider : ContentProvider() {
                 LogBuffer.e("AlbumArtProvider", exception, message)
             }
             .getOrNull()
+    }
+
+    private fun openFolderArtwork(request: FolderArtworkRequest, context: Context): ParcelFileDescriptor {
+        val imageLoader by lazy { getEntryPoint(context).imageLoader() }
+        val store = FolderArtworkStore(
+            directory = File(context.cacheDir, FOLDER_ARTWORK_DIRECTORY),
+            loadCover = { podcastUuid -> imageLoader.loadFolderCover(podcastUuid, context) },
+            loadMissingCover = { DefaultArtwork.bitmap(context, request.isDark, FolderArtworkRenderer.SLOT_SIZE_PX) },
+        )
+        return store.openArtwork(request)
+    }
+
+    // The Auto podcast tiles use the same medium artwork, so it's usually in the disk cache already.
+    private fun ImageLoader.loadFolderCover(podcastUuid: String, context: Context): Bitmap? {
+        val request = ImageRequest.Builder(context)
+            .data(PodcastImage.getMediumArtworkUrl(podcastUuid))
+            .size(FolderArtworkRenderer.SLOT_SIZE_PX)
+            .allowHardware(false)
+            .memoryCachePolicy(CachePolicy.READ_ONLY)
+            .build()
+        val result = runBlocking { execute(request) } as? SuccessResult ?: return null
+        return result.image.toBitmap()
     }
 
     private fun getEntryPoint(context: Context): AlbumArtEntryPoint {
@@ -145,11 +200,12 @@ class AlbumArtContentProvider : ContentProvider() {
         context: Context,
         timeout: Duration,
         retryOnFailure: Boolean,
+        onTimeout: () -> Unit,
     ): File? {
         val imageUrl = urlOrPath.toHttpUrlOrNull()
         return if (imageUrl != null) {
             getEntryPoint(context)
-                .getArtworkFile(imageUrl, context, timeout, retryOnFailure)
+                .getArtworkFile(imageUrl, context, timeout, retryOnFailure, onTimeout)
                 ?.takeIf(File::exists)
         } else {
             // The provider is exported, so only serve local files from our own private storage
@@ -185,6 +241,7 @@ class AlbumArtContentProvider : ContentProvider() {
         context: Context,
         timeout: Duration,
         retryOnFailure: Boolean,
+        onTimeout: () -> Unit,
     ): File? {
         val imageLoader = imageLoader()
         val albumArtCache = albumArtCache()
@@ -208,6 +265,7 @@ class AlbumArtContentProvider : ContentProvider() {
         return when (result) {
             null -> {
                 Timber.tag("AlbumArtProvider").w("Timed out loading artwork for url: $url")
+                onTimeout()
                 null
             }
 

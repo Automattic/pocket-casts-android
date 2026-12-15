@@ -1,8 +1,10 @@
 package au.com.shiftyjelly.pocketcasts.repositories.playback.auto
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.os.ParcelFileDescriptor
 import androidx.core.net.toUri
+import au.com.shiftyjelly.pocketcasts.models.entity.Folder
 import coil3.request.CachePolicy
 import coil3.size.Size
 import java.io.File
@@ -17,14 +19,17 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Config(manifest = Config.NONE)
@@ -263,6 +268,86 @@ class AlbumArtContentProviderTest {
         val uri = missing.absolutePath.toUri().asAlbumArtContentUri(context)
 
         assertNull(provider.openFile(uri, "r"))
+    }
+
+    @Test
+    @Config(sdk = [35])
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `serves rendered folder artwork`() {
+        val request = FolderArtworkRequest.create("folder-uuid", colorIndex = 10, isDark = false, podcastUuids = emptyList())
+
+        val descriptor = provider.openFile(request.toContentUri(context), "r")
+
+        assertNotNull(descriptor)
+        descriptor?.use {
+            ParcelFileDescriptor.AutoCloseInputStream(it).use { input ->
+                val bitmap = BitmapFactory.decodeStream(input)
+                assertEquals(FolderArtworkRenderer.SIZE_PX, bitmap.width)
+                assertColorNear(Folder.Colors.get(10, isDark = false), bitmap.getPixel(480, 0))
+            }
+        }
+    }
+
+    @Test
+    fun `refuses a malformed folder artwork request`() {
+        val uri = "pocketcasts-folder-artwork://..%2F..?color=0&podcasts=".toUri().asAlbumArtContentUri(context)
+
+        assertNull(provider.openFile(uri, "r"))
+    }
+
+    @Test
+    fun `serves the default artwork when an image and its fallback can't be loaded`() {
+        val defaultArtwork = cacheDefaultArtwork()
+        // This test app has no image loader, so both downloads fail
+        val uri = "https://example.com/episode.jpg".toUri()
+            .asAlbumArtContentUri(context, fallback = "https://example.com/podcast.jpg".toUri())
+
+        val descriptor = provider.openFile(uri, "r")
+
+        assertNotNull(descriptor)
+        val served = descriptor?.use {
+            ParcelFileDescriptor.AutoCloseInputStream(it).use { input -> input.readBytes() }
+        }
+        assertArrayEquals(defaultArtwork.readBytes(), served)
+    }
+
+    @Test
+    fun `serves no default artwork for a missing local file`() {
+        cacheDefaultArtwork()
+        val missing = File(context.cacheDir, "does-not-exist.jpg")
+        val uri = missing.absolutePath.toUri().asAlbumArtContentUri(context)
+
+        assertNull(provider.openFile(uri, "r"))
+    }
+
+    @Test
+    fun `serves no default artwork when a lookup times out`() {
+        // The download carries on, and the car reloads the link once it arrives
+        val servesDefault = AlbumArtContentProvider.servesDefaultArtwork(
+            artwork = "https://example.com/episode.jpg",
+            fallback = "https://example.com/podcast.jpg",
+            timedOut = true,
+        )
+
+        assertFalse(servesDefault)
+    }
+
+    @Test
+    fun `serves the default artwork when only the fallback is an image`() {
+        val servesDefault = AlbumArtContentProvider.servesDefaultArtwork(
+            artwork = File(context.cacheDir, "embedded.jpg").absolutePath,
+            fallback = "https://example.com/podcast.jpg",
+            timedOut = false,
+        )
+
+        assertTrue(servesDefault)
+    }
+
+    // Stands in for the rendered default artwork, as these tests can't load image resources.
+    // Android Auto's artwork is always dark.
+    private fun cacheDefaultArtwork(): File {
+        return File(context.cacheDir, "auto_default_artwork_dark.$artworkFileExtension")
+            .apply { writeBytes(byteArrayOf(5, 6, 7)) }
     }
 
     private data class Lookup(val urlOrPath: String, val timeout: Duration, val retryOnFailure: Boolean)
