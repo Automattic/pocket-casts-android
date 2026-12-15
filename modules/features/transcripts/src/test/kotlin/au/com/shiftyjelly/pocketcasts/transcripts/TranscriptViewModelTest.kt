@@ -3,6 +3,9 @@ package au.com.shiftyjelly.pocketcasts.transcripts
 import android.content.Context
 import app.cash.turbine.test
 import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
+import au.com.shiftyjelly.pocketcasts.analytics.experiments.Experiment
+import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
+import au.com.shiftyjelly.pocketcasts.analytics.experiments.Variation
 import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
@@ -95,6 +98,7 @@ class TranscriptViewModelTest {
     private val episodeManager = mock<EpisodeManager>()
     private val bookmarkManager = mock<BookmarkManager>()
     private val chatManager = mock<ChatManager>()
+    private val experimentProvider = mock<ExperimentProvider>()
     private val context = mock<Context> {
         on { getString(any()) } doReturn "Bookmark"
     }
@@ -117,6 +121,7 @@ class TranscriptViewModelTest {
             on { getSignInState() } doReturn signInStateFlow.asFlowable()
         },
         paymentClient = paymentClient,
+        experimentProvider = experimentProvider,
         eventHorizon = EventHorizon(eventSink),
         source = source,
         sharingClient = object : TranscriptSharingClient {
@@ -302,6 +307,29 @@ class TranscriptViewModelTest {
 
         viewModel.uiState.test {
             assertEquals(PaywallOffer.IntroOffer(discountPercent = 50), awaitItem().paywallOffer)
+        }
+    }
+
+    @Test
+    fun `paywall offer is none when intro offer is enabled for installment users`() = runTest {
+        FeatureFlag.setEnabled(Feature.INTRO_PLUS_OFFER_ENABLED, true)
+        FeatureFlag.setEnabled(Feature.NEW_INSTALLMENT_PLAN, true)
+        whenever(experimentProvider.getVariation(Experiment.YearlyInstallments)).thenReturn(Variation.Treatment())
+        viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            assertEquals(PaywallOffer.None, awaitItem().paywallOffer)
+        }
+    }
+
+    @Test
+    fun `paywall offer is free trial for installment users`() = runTest {
+        FeatureFlag.setEnabled(Feature.NEW_INSTALLMENT_PLAN, true)
+        whenever(experimentProvider.getVariation(Experiment.YearlyInstallments)).thenReturn(Variation.Treatment())
+        viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            assertEquals(PaywallOffer.FreeTrial, awaitItem().paywallOffer)
         }
     }
 

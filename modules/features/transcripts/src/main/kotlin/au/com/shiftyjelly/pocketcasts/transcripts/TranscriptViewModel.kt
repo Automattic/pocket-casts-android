@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
+import au.com.shiftyjelly.pocketcasts.analytics.experiments.Experiment
+import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
+import au.com.shiftyjelly.pocketcasts.analytics.experiments.Variation
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.to.Transcript
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptEntry
@@ -78,6 +81,7 @@ class TranscriptViewModel @AssistedInject constructor(
     private val episodeManager: EpisodeManager,
     private val userManager: UserManager,
     private val paymentClient: PaymentClient,
+    private val experimentProvider: ExperimentProvider,
     private val eventHorizon: EventHorizon,
     private val sharingClient: TranscriptSharingClient,
     private val bookmarkManager: BookmarkManager,
@@ -95,7 +99,9 @@ class TranscriptViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch {
             val subscriptionPlans = paymentClient.loadSubscriptionPlans().getOrNull()
-            val paywallOffer = subscriptionPlans?.let(::findPaywallOffer) ?: PaywallOffer.None
+            val isInstallment = FeatureFlag.isEnabled(Feature.NEW_INSTALLMENT_PLAN) &&
+                experimentProvider.getVariation(Experiment.YearlyInstallments) is Variation.Treatment
+            val paywallOffer = subscriptionPlans?.let { findPaywallOffer(it, isInstallment) } ?: PaywallOffer.None
             _uiState.update { state ->
                 state.copy(paywallOffer = paywallOffer)
             }
@@ -651,14 +657,14 @@ sealed interface PaywallOffer {
 }
 
 // Mirrors the offer the upsell flow selects, so the paywall CTA matches what the user sees next
-internal fun findPaywallOffer(subscriptionPlans: SubscriptionPlans): PaywallOffer {
+internal fun findPaywallOffer(subscriptionPlans: SubscriptionPlans, isInstallment: Boolean): PaywallOffer {
     val offer = if (FeatureFlag.isEnabled(Feature.INTRO_PLUS_OFFER_ENABLED)) {
         SubscriptionOffer.IntroOffer
     } else {
         SubscriptionOffer.Trial
     }
     val offerPlan = subscriptionPlans
-        .findOfferPlan(SubscriptionTier.Plus, BillingCycle.Yearly, offer)
+        .findOfferPlan(SubscriptionTier.Plus, BillingCycle.Yearly, offer, isInstallment)
         .getOrNull()
         ?: return PaywallOffer.None
     return when (offer) {
