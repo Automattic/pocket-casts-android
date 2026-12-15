@@ -14,6 +14,8 @@
         ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
     *   Show Up Next on Android Automotive's playing screen so drivers can pick another episode from it
         ([#6512](https://github.com/Automattic/pocket-casts-android/pull/6512))
+    *   Fix playback stopping and the media notification disappearing when resuming after a pause
+        ([#6187](https://github.com/Automattic/pocket-casts-android/pull/6187))
 
 8.27
 -----
