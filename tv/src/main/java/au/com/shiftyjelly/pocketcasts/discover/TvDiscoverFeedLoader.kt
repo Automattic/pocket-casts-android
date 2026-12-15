@@ -190,8 +190,7 @@ class TvDiscoverFeedLoader @Inject constructor(
             throw exception
         } catch (exception: Exception) {
             Timber.e(exception, "Failed to load TV discover row ${row.rowId()}")
-            // Personalised rows fail when there is nothing to recommend or the account can't be authenticated,
-            // which a retry won't fix, so hide them the way the mobile Discover tab does.
+            // Retrying won't fix empty recommendations, so hide it like mobile Discover.
             if (row.authenticated == true) null else TvDiscoverRow.Failed(id = row.rowId(), title = row.title)
         }
     }
