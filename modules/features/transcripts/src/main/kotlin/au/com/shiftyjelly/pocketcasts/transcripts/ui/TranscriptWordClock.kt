@@ -114,7 +114,8 @@ internal class TranscriptWordClock(
         }
         lastPositionMs = positionMs
         isHolding = false
-        isCarryingSeek = false
+        // With no answer yet, the next measurement, maybe once playing, is the first after a seek.
+        isCarryingSeek = measuredMs == null
         clearJump()
         if (measuredMs != null) {
             unmatchedSinceMs = null

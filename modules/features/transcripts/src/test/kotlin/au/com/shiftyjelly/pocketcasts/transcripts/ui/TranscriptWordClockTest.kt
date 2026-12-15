@@ -199,6 +199,16 @@ class TranscriptWordClockTest {
     }
 
     @Test
+    fun `takes the first measurement at once after a paused seek the mapping hadn't reached`() {
+        play(2000) { it + 2000 }
+        nowMs += 5000
+        positionMs += 700_000
+        clock.sync(nowMs, positionMs, null)
+
+        assertEquals(positionMs + FRAME_MS - 97_000, play(FRAME_MS) { it - 97_000 }.single())
+    }
+
+    @Test
     fun `a one-off update takes the measurement at once`() {
         assertEquals(positionMs + 2000, clock.sync(nowMs, positionMs, positionMs + 2000))
     }
