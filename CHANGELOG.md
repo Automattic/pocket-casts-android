@@ -9,6 +9,8 @@
         ([#6515](https://github.com/Automattic/pocket-casts-android/pull/6515))
     *   Update a podcast's website link when the podcast's website changes
         ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
+    *   Fix the Classic widget's buttons being hard to see with dynamic colors on, and round the corners of its artwork
+        ([#6520](https://github.com/Automattic/pocket-casts-android/pull/6520))
     *   Show Up Next on Android Automotive's playing screen so drivers can pick another episode from it
         ([#6512](https://github.com/Automattic/pocket-casts-android/pull/6512))
     *   Hide the TV app's "Loved by listeners of" and "You Might Like" rows when there are no recommendations, instead of showing a "Try again" button that never loads them
