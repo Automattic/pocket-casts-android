@@ -18,6 +18,8 @@
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))
+    *   Add a "Use episode artwork" setting to Android Automotive, so episodes with their own artwork show it in the car
+        ([#6305](https://github.com/Automattic/pocket-casts-android/issues/6305))
 
 8.27
 -----
