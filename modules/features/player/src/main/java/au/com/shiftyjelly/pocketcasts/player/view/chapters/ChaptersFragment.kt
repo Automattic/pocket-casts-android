@@ -161,20 +161,24 @@ class ChaptersFragment : BaseFragment() {
 
     private val ChaptersViewModel.Mode.themeType get() = when (this) {
         is Player -> Theme.ThemeType.DARK
-        is Episode -> theme.activeTheme
+        is Episode -> if (args.forceDarkTheme && theme.isLightTheme) Theme.ThemeType.DARK else theme.activeTheme
     }
 
     @Parcelize
     private class Args(
         val episodeId: String?,
+        val forceDarkTheme: Boolean = false,
     ) : Parcelable
 
     companion object {
         private const val NEW_INSTANCE_ARG = "ChaptersFragment2Arg"
 
-        fun forEpisode(episodeUuid: String) = ChaptersFragment().apply {
+        fun forEpisode(
+            episodeUuid: String,
+            forceDarkTheme: Boolean = false,
+        ) = ChaptersFragment().apply {
             arguments = Bundle().apply {
-                putParcelable(NEW_INSTANCE_ARG, Args(episodeUuid))
+                putParcelable(NEW_INSTANCE_ARG, Args(episodeUuid, forceDarkTheme))
             }
         }
 

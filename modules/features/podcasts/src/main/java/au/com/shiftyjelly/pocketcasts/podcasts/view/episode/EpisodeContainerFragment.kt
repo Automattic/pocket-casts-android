@@ -377,6 +377,7 @@ class EpisodeContainerFragment :
 
                 Section.Chapters -> ChaptersFragment.forEpisode(
                     episodeUuid = requireNotNull(episodeUUID),
+                    forceDarkTheme = forceDarkTheme,
                 )
             }
         }
