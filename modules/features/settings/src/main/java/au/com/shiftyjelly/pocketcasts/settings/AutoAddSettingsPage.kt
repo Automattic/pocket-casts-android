@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import au.com.shiftyjelly.pocketcasts.compose.bars.NavigationButton
 import au.com.shiftyjelly.pocketcasts.compose.bars.ThemedTopAppBar
+import au.com.shiftyjelly.pocketcasts.compose.components.Banner
 import au.com.shiftyjelly.pocketcasts.compose.components.HorizontalDivider
 import au.com.shiftyjelly.pocketcasts.compose.components.PodcastImage
 import au.com.shiftyjelly.pocketcasts.compose.components.SettingRow
@@ -32,7 +33,13 @@ import au.com.shiftyjelly.pocketcasts.compose.components.TextP40
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP50
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
+import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
+
+internal data class AutoAddLimitBanner(
+    val description: String,
+    val onChangeLimitClick: () -> Unit,
+)
 
 internal data class AutoAddOption(
     @DrawableRes val iconResId: Int?,
@@ -44,6 +51,7 @@ internal data class AutoAddOption(
 @Composable
 internal fun AutoAddSettingsPage(
     options: List<AutoAddOption>,
+    limitBanner: AutoAddLimitBanner?,
     footer: String?,
     podcasts: List<Podcast>,
     bottomInset: Dp,
@@ -73,6 +81,21 @@ internal fun AutoAddSettingsPage(
                 .fillMaxWidth()
                 .weight(1f),
         ) {
+            if (limitBanner != null) {
+                item {
+                    Banner(
+                        title = stringResource(LR.string.settings_auto_up_next_limit_notice_title),
+                        description = limitBanner.description,
+                        actionLabel = stringResource(LR.string.settings_auto_up_next_limit_notice_action),
+                        icon = painterResource(IR.drawable.ic_upnext),
+                        onActionClick = limitBanner.onChangeLimitClick,
+                        onDismiss = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    )
+                }
+            }
             items(options) { option -> OptionRow(option) }
             if (footer != null) {
                 item {

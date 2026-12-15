@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.model.AutoAddUpNextLimitBehaviour
+import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import com.automattic.eventhorizon.EventHorizon
 import com.automattic.eventhorizon.SettingsAutoAddUpNextAutoAddLimitChangedEvent
@@ -15,16 +16,45 @@ import com.automattic.eventhorizon.SettingsAutoAddUpNextShownEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
-data class AutoAddSettingsState(val autoAddPodcasts: List<Podcast>, val limit: Int, val behaviour: AutoAddUpNextLimitBehaviour)
+data class AutoAddSettingsState(
+    val autoAddPodcasts: List<Podcast>,
+    val limit: Int,
+    val behaviour: AutoAddUpNextLimitBehaviour,
+    val upNextCount: Int,
+) {
+    val limitNotice: AutoAddLimitNotice?
+        get() {
+            if (autoAddPodcasts.isEmpty() || upNextCount < limit) {
+                return null
+            }
+            return when (behaviour) {
+                AutoAddUpNextLimitBehaviour.STOP_ADDING -> AutoAddLimitNotice.STOP_ADDING
+
+                // Episodes set to add to the top still go in, so only the ones set to add to the bottom are skipped.
+                AutoAddUpNextLimitBehaviour.ONLY_ADD_TO_TOP -> {
+                    val anyAddToBottom = autoAddPodcasts.any { it.autoAddToUpNext == Podcast.AutoAddUpNext.PLAY_LAST }
+                    if (anyAddToBottom) AutoAddLimitNotice.BOTTOM_SKIPPED else null
+                }
+            }
+        }
+}
+
+enum class AutoAddLimitNotice {
+    STOP_ADDING,
+    BOTTOM_SKIPPED,
+}
 
 @HiltViewModel
 class AutoAddSettingsViewModel @Inject constructor(
     private val eventHorizon: EventHorizon,
     private val podcastManager: PodcastManager,
     private val settings: Settings,
+    private val upNextQueue: UpNextQueue,
 ) : ViewModel() {
 
     private var isFragmentChangingConfigurations: Boolean = false
@@ -43,8 +73,9 @@ class AutoAddSettingsViewModel @Inject constructor(
         podcastManager.autoAddToUpNextPodcastsFlow(),
         settings.autoAddUpNextLimit.flow,
         settings.autoAddUpNextLimitBehaviour.flow,
-    ) { podcasts, limit, behaviour ->
-        AutoAddSettingsState(podcasts, limit, behaviour)
+        upNextQueue.changesFlow.map { it.queueSize() }.distinctUntilChanged(),
+    ) { podcasts, limit, behaviour, upNextCount ->
+        AutoAddSettingsState(podcasts, limit, behaviour, upNextCount)
     }.asLiveData()
 
     fun updatePodcast(podcast: Podcast, autoAddOption: Podcast.AutoAddUpNext) {
