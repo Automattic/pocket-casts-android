@@ -29,6 +29,7 @@ import au.com.shiftyjelly.pocketcasts.component.TvRow
 import au.com.shiftyjelly.pocketcasts.component.TvSinglePodcastTile
 import au.com.shiftyjelly.pocketcasts.component.TvVideoTile
 import au.com.shiftyjelly.pocketcasts.localization.helper.RelativeDateFormatter
+import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverCategory
 import au.com.shiftyjelly.pocketcasts.theme.TvButtonDefaults
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
@@ -109,22 +110,24 @@ fun LazyListScope.tvDiscoverRow(
                 focusRequester = focusRequester,
                 modifier = modifier,
             ) { episode ->
-                val podcastEpisode = episode.episode
-                if (row.progressCardStyle != null && podcastEpisode != null) {
+                val localEpisode = episode.episode
+                if (row.progressCardStyle != null && localEpisode != null) {
+                    // Uploaded files have no podcast page, so a long press has nowhere to go.
+                    val onLongClick = if (localEpisode is UserEpisode) null else ({ onEpisodePodcastClick(row, episode) })
                     val context = LocalContext.current
                     val dateFormatter = remember(context) { RelativeDateFormatter(context) }
                     when (row.progressCardStyle) {
                         TvProgressCardStyle.Resume -> TvResumeCard(
-                            episode = podcastEpisode,
+                            episode = localEpisode,
                             onClick = { onEpisodePlay(row, episode) },
-                            onLongClick = { onEpisodePodcastClick(row, episode) },
+                            onLongClick = onLongClick,
                             dateFormatter = dateFormatter,
                         )
 
                         TvProgressCardStyle.Queue -> TvEpisodeRow(
-                            episode = podcastEpisode,
+                            episode = localEpisode,
                             onClick = { onEpisodePlay(row, episode) },
-                            onLongClick = { onEpisodePodcastClick(row, episode) },
+                            onLongClick = onLongClick,
                             dateFormatter = dateFormatter,
                             modifier = Modifier.width(431.dp),
                         )

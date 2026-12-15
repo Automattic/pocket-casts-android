@@ -207,7 +207,9 @@ class UpNextQueueImpl @Inject constructor(
             automaticUpNextSource?.let {
                 settings.lastAutoPlaySource.set(value = it, updateModifiedAt = true)
             }
-            saveChangesBlocking(UpNextAction.ClearAll)
+            // Remove only the episode this device has. Clearing everything syncs as a replace with an empty list,
+            // which also empties the account's Up Next when this device hasn't loaded it from the server yet.
+            currentEpisode?.let { saveChangesBlocking(UpNextAction.Remove(it)) }
         }
         saveChangesBlocking(UpNextAction.PlayNow(episode, onAdd))
         downloadIfPossible(episode, isUserInitiated)

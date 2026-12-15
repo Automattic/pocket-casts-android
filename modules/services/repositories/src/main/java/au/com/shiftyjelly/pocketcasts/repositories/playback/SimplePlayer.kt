@@ -17,6 +17,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ExoTimeoutException
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.WearUnsuitableOutputPlaybackSuppressionResolverListener
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
@@ -307,6 +308,11 @@ class SimplePlayer(
                     }
                     return
                 }
+                // Release timeouts are reported while the player is being stopped, so they aren't playback failures
+                if (error.isReleaseTimeout()) {
+                    LogBuffer.w(LogBuffer.TAG_PLAYBACK, "Player release timed out.")
+                    return
+                }
                 LogBuffer.e(LogBuffer.TAG_PLAYBACK, error, "Play failed.")
                 val event = PlayerEvent.PlayerError(error.message ?: "", error)
                 this@SimplePlayer.onError(event)
@@ -500,4 +506,9 @@ private class PlayPauseListener(
             statsCollector.onStop()
         }
     }
+}
+
+@OptIn(UnstableApi::class)
+internal fun PlaybackException.isReleaseTimeout(): Boolean {
+    return (cause as? ExoTimeoutException)?.timeoutOperation == ExoTimeoutException.TIMEOUT_OPERATION_RELEASE
 }

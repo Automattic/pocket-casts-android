@@ -72,12 +72,11 @@ import au.com.shiftyjelly.pocketcasts.component.TvEpisodeActionContext
 import au.com.shiftyjelly.pocketcasts.component.TvEpisodeActionsModal
 import au.com.shiftyjelly.pocketcasts.component.TvEpisodeInfoModal
 import au.com.shiftyjelly.pocketcasts.component.TvMoreButton
+import au.com.shiftyjelly.pocketcasts.component.rememberTvEpisodeArtworkModel
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
-import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.TrimMode
 import au.com.shiftyjelly.pocketcasts.podcasts.TvPodcastDetailsScreen
-import au.com.shiftyjelly.pocketcasts.repositories.images.PodcastImage
 import au.com.shiftyjelly.pocketcasts.repositories.playback.Player
 import au.com.shiftyjelly.pocketcasts.theme.TvButtonDefaults
 import au.com.shiftyjelly.pocketcasts.theme.TvScreenBackgroundBrush
@@ -395,6 +394,7 @@ private fun EpisodeArtwork(
     audioLevel: () -> Float = { 0f },
     showWaveform: Boolean = true,
 ) {
+    val artworkModel = rememberTvEpisodeArtworkModel(episode, useEpisodeArtwork = false)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier,
@@ -410,7 +410,7 @@ private fun EpisodeArtwork(
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             TvArtworkImage(
-                model = episode.artworkModel(),
+                model = artworkModel,
                 modifier = Modifier
                     .requiredSize(ArtworkSize * BlurredArtworkScale)
                     .blur(BlurredArtworkRadius, BlurredEdgeTreatment.Unbounded)
@@ -418,7 +418,7 @@ private fun EpisodeArtwork(
             )
         }
         TvArtworkImage(
-            model = episode.artworkModel(),
+            model = artworkModel,
             modifier = Modifier
                 .size(ArtworkSize)
                 .clip(RoundedCornerShape(6.dp)),
@@ -551,11 +551,6 @@ private val chromeRevealConsumedKeys = setOf(
     Key.DirectionLeft,
     Key.DirectionRight,
 )
-
-private fun BaseEpisode.artworkModel(): Any? = when (this) {
-    is PodcastEpisode -> PodcastImage.getMediumArtworkUrl(podcastUuid)
-    is UserEpisode -> artworkUrl
-}
 
 @Preview(device = Devices.TV_1080p)
 @Composable

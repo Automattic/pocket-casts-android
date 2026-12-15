@@ -41,6 +41,7 @@ import au.com.shiftyjelly.pocketcasts.component.TvScrollToTop
 import au.com.shiftyjelly.pocketcasts.component.TvTopBarScrollState
 import au.com.shiftyjelly.pocketcasts.component.TvTopBarVisibility
 import au.com.shiftyjelly.pocketcasts.component.tvFocusInactiveWhen
+import au.com.shiftyjelly.pocketcasts.files.TvFilesScreen
 import au.com.shiftyjelly.pocketcasts.history.TvListeningHistoryScreen
 import au.com.shiftyjelly.pocketcasts.nowplaying.TvNowPlayingScreen
 import au.com.shiftyjelly.pocketcasts.playlists.TvPlaylistsScreen
@@ -65,6 +66,7 @@ fun TvScaffold(
     var isProfileModalVisible by rememberSaveable { mutableStateOf(false) }
     var isStarredVisible by rememberSaveable { mutableStateOf(false) }
     var isListeningHistoryVisible by rememberSaveable { mutableStateOf(false) }
+    var isFilesVisible by rememberSaveable { mutableStateOf(false) }
     var isSettingsModalVisible by rememberSaveable { mutableStateOf(false) }
     val topBarVisibility = remember { TvTopBarVisibility() }
     val scrollToTop = remember { TvScrollToTop() }
@@ -82,6 +84,7 @@ fun TvScaffold(
             isNowPlayingOpenRequested = true
             isStarredVisible = false
             isListeningHistoryVisible = false
+            isFilesVisible = false
         }
     }
     LaunchedEffect(viewModel) {
@@ -121,7 +124,7 @@ fun TvScaffold(
                     }
                 },
                 onProfileClick = { isProfileModalVisible = true },
-                modifier = Modifier.tvFocusInactiveWhen(isStarredVisible || isListeningHistoryVisible),
+                modifier = Modifier.tvFocusInactiveWhen(isStarredVisible || isListeningHistoryVisible || isFilesVisible),
             ) { tab ->
                 val navigateToHome = { viewModel.selectTab(TvTab.Home) }
                 when (tab) {
@@ -166,6 +169,16 @@ fun TvScaffold(
             ) {
                 TvListeningHistoryScreen()
             }
+
+            TvDetailOverlay(
+                target = if (isFilesVisible) Unit else null,
+                onBack = {
+                    isFilesVisible = false
+                    focusTopBar()
+                },
+            ) {
+                TvFilesScreen()
+            }
         }
 
         if (isProfileModalVisible) {
@@ -184,6 +197,7 @@ fun TvScaffold(
                 onCreateAccount = { pendingProfileAction = onCreateAccount },
                 onStarredEpisodes = { isStarredVisible = true },
                 onListeningHistory = { isListeningHistoryVisible = true },
+                onFiles = { isFilesVisible = true },
                 onSettings = { isSettingsModalVisible = true },
                 onLogOut = {
                     pendingProfileAction = {

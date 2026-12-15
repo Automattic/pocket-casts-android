@@ -76,7 +76,7 @@ class TvUpNextViewModelTest {
     }
 
     @Test
-    fun `user episodes are excluded from the queue`() = runTest {
+    fun `uploaded files are kept in the queue alongside podcast episodes`() = runTest {
         val viewModel = createViewModel()
         val podcastEpisode = episode("podcast")
         val userEpisode = UserEpisode(uuid = "user", publishedDate = Date(0))
@@ -86,12 +86,12 @@ class TvUpNextViewModelTest {
 
             changes.tryEmit(UpNextQueue.State.Loaded(currentEpisode, null, listOf(podcastEpisode, userEpisode)))
 
-            assertEquals(TvUpNextUiState.Loaded(listOf(podcastEpisode)), awaitItem())
+            assertEquals(TvUpNextUiState.Loaded(listOf(podcastEpisode, userEpisode)), awaitItem())
         }
     }
 
     @Test
-    fun `a queue of only user episodes maps to the empty state`() = runTest {
+    fun `a queue of only uploaded files is shown`() = runTest {
         val viewModel = createViewModel()
         val userEpisode = UserEpisode(uuid = "user", publishedDate = Date(0))
 
@@ -100,7 +100,7 @@ class TvUpNextViewModelTest {
 
             changes.tryEmit(UpNextQueue.State.Loaded(currentEpisode, null, listOf(userEpisode)))
 
-            assertEquals(TvUpNextUiState.Empty, awaitItem())
+            assertEquals(TvUpNextUiState.Loaded(listOf(userEpisode)), awaitItem())
         }
     }
 

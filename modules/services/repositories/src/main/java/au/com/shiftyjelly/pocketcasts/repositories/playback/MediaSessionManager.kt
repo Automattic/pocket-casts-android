@@ -77,8 +77,11 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.rx2.asObservable
@@ -113,6 +116,9 @@ class MediaSessionManager(
         const val EXTRA_TRANSIENT = "pocketcasts_transient_loss"
         const val ACTION_NOT_SUPPORTED = "action_not_supported"
         const val ACTION_START_PLAYBACK_FOREGROUND = "au.com.shiftyjelly.pocketcasts.action.START_PLAYBACK_FOREGROUND"
+
+        // shortcut: Media3 loads artwork per queue item so the queue is capped, raise it for deeper queues in the car
+        private const val MEDIA3_QUEUE_MAX_ITEMS = 100
 
         // These manufacturers have issues when the skip to next/previous track are missing from the media session.
         private val MANUFACTURERS_TO_HIDE_CUSTOM_SKIP_BUTTONS = listOf("mercedes-benz")
@@ -175,6 +181,12 @@ class MediaSessionManager(
     private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val commandMutex = Mutex()
 
+    @Volatile
+    private var hasStartedObserving = false
+
+    // Kept so a session created after the queue was observed still shows it, since the observer only emits on change
+    private var latestQueueItems: List<MediaItem> = emptyList()
+
     @OptIn(UnstableApi::class)
     internal val actions = MediaSessionActions(
         playbackManager = playbackManager,
@@ -220,7 +232,7 @@ class MediaSessionManager(
     @Volatile
     private var media3Session: MediaLibraryService.MediaLibrarySession? = null
 
-    private var lastCustomLayout: List<CommandButton> = emptyList()
+    private var lastAutomotiveButtons: List<CommandButton> = emptyList()
 
     @Volatile
     private var media3Service: MediaLibraryService? = null
@@ -297,6 +309,8 @@ class MediaSessionManager(
         }
 
         if (needsMedia3Session) {
+            hasStartedObserving = true
+            observePlaylistRefresh()
             observeForMedia3Updates()
         } else {
             connect()
@@ -331,8 +345,11 @@ class MediaSessionManager(
         if (!needsMedia3Session) return
         media3Service = service
         // Recreate scope in case release() was called previously (service restart).
-        if (scope.coroutineContext[Job]?.isActive != true) {
+        val wasReleased = scope.coroutineContext[Job]?.isActive != true
+        if (wasReleased) {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            // startObserving() can subscribe after release(), so drop those before observing again
+            disposables.clear()
         }
         val seedPlayer = SeedStatePlayer(Looper.getMainLooper())
         placeholderPlayer = seedPlayer
@@ -369,6 +386,7 @@ class MediaSessionManager(
                 val sourceView = media3RequestSource()
                 scope.launch { commandMutex.withLock { playbackManager.pauseSuspend(sourceView = sourceView) } }
             },
+            onPlayMediaItem = ::playMediaItem,
             onSeekTo = { positionMs ->
                 val sourceView = media3RequestSource()
                 scope.launch {
@@ -378,6 +396,7 @@ class MediaSessionManager(
                     }
                 }
             },
+            onSkipToQueueItem = ::playQueueItem,
             playGuard = {
                 if (Util.isAutomotive(context) && !settings.automotiveConnectedToMediaSession()) {
                     LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Auto start playback ignored just after automotive app restart.")
@@ -387,7 +406,8 @@ class MediaSessionManager(
                 }
             },
             isAutomotive = isAutomotive,
-        )
+            queueTitle = context.getString(LR.string.up_next),
+        ).also { it.updateQueue(latestQueueItems) }
 
         media3Callback = Media3SessionCallback(
             playbackManager = playbackManager,
@@ -406,7 +426,6 @@ class MediaSessionManager(
             sessionCallback = media3Callback!!,
             browseTreeProvider = browseTreeProvider,
             playbackManager = playbackManager,
-            episodeManager = episodeManager,
             podcastManager = podcastManager,
             settings = settings,
             packageValidator = if (!BuildConfig.DEBUG) {
@@ -445,12 +464,17 @@ class MediaSessionManager(
         // Synchronously seed the SeedStatePlayer so the timeline is non-empty and AAOS
         // shows a Now Playing screen immediately on cold start.
         val episode = playbackManager.getCurrentEpisode()
-        if (episode != null && placeholderPlayer != null) {
-            seedPlayer.seed(episode.playedUpToMs.toLong())
+        if (episode != null) {
+            forwardingPlayer?.let { seedPlaceholder(it, episode) }
         }
 
         // Asynchronously enrich metadata with podcast name + artwork.
         forwardingPlayer?.let { replayMetadataToPlayer(it) }
+
+        // The Media3 observers live in scope and disposables, so release() stopped them
+        if (wasReleased && hasStartedObserving) {
+            observeForMedia3Updates()
+        }
     }
 
     /**
@@ -471,16 +495,30 @@ class MediaSessionManager(
         if (currentPlayer.wrappedPlayer === exoPlayer) return
         pendingPlayer = null
         castStatePlayer = null
-        val swapped = currentPlayer.swapPlayer(exoPlayer)
-        if (swapped.currentMediaItem.mediaId == MediaItem.DEFAULT_MEDIA_ID) {
-            swapped.clearMetadata()
+        currentPlayer.swapPlayer(exoPlayer)
+        if (currentPlayer.currentMediaItem.mediaId == MediaItem.DEFAULT_MEDIA_ID) {
+            currentPlayer.clearMetadata()
         }
-        forwardingPlayer = swapped
-        media3Session?.player = swapped
         placeholderPlayer?.release()
         placeholderPlayer = null
-        replayMetadataToPlayer(swapped)
+        replayMetadataToPlayer(currentPlayer)
         Timber.i("Media3 session player swapped")
+    }
+
+    private fun playMediaItem(mediaId: String) {
+        media3Callback?.playMediaId(mediaId, media3RequestSource())
+    }
+
+    private fun playQueueItem(episodeUuid: String) {
+        val sourceView = media3RequestSource()
+        scope.launch { commandMutex.withLock { playbackManager.playNowSuspend(episodeUuid, sourceView = sourceView) } }
+    }
+
+    // A non-empty timeline lets AAOS show Now Playing and the Up Next queue for a paused episode before playback starts
+    @OptIn(UnstableApi::class)
+    @MainThread
+    private fun seedPlaceholder(player: PocketCastsForwardingPlayer, episode: BaseEpisode) {
+        (player.wrappedPlayer as? SeedStatePlayer)?.seed(episode.playedUpToMs.toLong())
     }
 
     @OptIn(UnstableApi::class)
@@ -489,10 +527,8 @@ class MediaSessionManager(
         val currentPlayer = forwardingPlayer ?: return
         if (currentPlayer.wrappedPlayer is SeedStatePlayer) return
         val seed = SeedStatePlayer(Looper.getMainLooper())
-        val swapped = currentPlayer.swapPlayer(seed)
-        swapped.clearMetadata(title = context.getString(LR.string.automotive_nothing_playing_title))
-        forwardingPlayer = swapped
-        media3Session?.player = swapped
+        currentPlayer.swapPlayer(seed)
+        currentPlayer.clearMetadata(title = context.getString(LR.string.automotive_nothing_playing_title))
         placeholderPlayer?.release()
         placeholderPlayer = seed
     }
@@ -542,12 +578,7 @@ class MediaSessionManager(
         installCastPlayerInternal(player)
     }
 
-    /**
-     * Installs a [CastStatePlayer] into the Media3 session without ForwardingPlayer
-     * callbacks. CastStatePlayer already delegates transport commands (play, pause, seek,
-     * stop) to PlaybackManager via its own callbacks, so the ForwardingPlayer must NOT
-     * also have callbacks — otherwise every command fires twice.
-     */
+    /** Installs a [CastStatePlayer], which sends play, pause, seek and stop to PlaybackManager itself. */
     @OptIn(UnstableApi::class)
     @MainThread
     private fun installCastPlayerInternal(castPlayer: CastStatePlayer) {
@@ -559,35 +590,16 @@ class MediaSessionManager(
         }
         if (currentPlayer.wrappedPlayer === castPlayer) return
         pendingPlayer = null
-        val swapped = PocketCastsForwardingPlayer(
-            wrappedPlayer = castPlayer,
-            onSkipForward = {
-                val sourceView = media3RequestSource(default = SourceView.UNKNOWN)
-                scope.launch { commandMutex.withLock { playbackManager.skipForwardSuspend(sourceView = sourceView) } }
-            },
-            onSkipBack = {
-                val sourceView = media3RequestSource(default = SourceView.UNKNOWN)
-                scope.launch { commandMutex.withLock { playbackManager.skipBackwardSuspend(sourceView = sourceView) } }
-            },
-            playGuard = currentPlayer.playGuard,
-            isAutomotive = isAutomotive,
-        ).also {
-            it.currentMediaItem = currentPlayer.currentMediaItem
-            it.previousMediaId = currentPlayer.previousMediaId
-            it.isTransientLoss = currentPlayer.isTransientLoss
-        }
-        forwardingPlayer = swapped
-        media3Session?.player = swapped
+        currentPlayer.swapPlayer(castPlayer, playerHandlesTransport = true)
         placeholderPlayer?.release()
         placeholderPlayer = null
-        replayMetadataToPlayer(swapped)
-        Timber.i("Media3 session cast player installed (no transport callbacks)")
+        replayMetadataToPlayer(currentPlayer)
+        Timber.i("Media3 session cast player installed")
     }
 
     /**
      * Asynchronously fetches the current episode metadata and artwork, then applies
-     * it to the given [player]. Guarded by an identity check so that a stale replay
-     * (e.g., if another player swap happened during the async work) is discarded.
+     * it to the given [player]. Discarded if the session or the current episode changed during the async work.
      *
      * Called after every player swap ([installPlayer], [installCastPlayerInternal],
      * [createSession]) to ensure the Media3 notification has content. This is
@@ -629,9 +641,11 @@ class MediaSessionManager(
                     null
                 }
                 withContext(Dispatchers.Main) {
-                    if (forwardingPlayer === player) {
+                    // The session keeps one player across swaps, so a replay for an episode that changed is stale
+                    val currentState = playbackManager.playbackStateRelay.blockingFirst()
+                    if (forwardingPlayer === player && currentState.episodeUuid == episode.uuid) {
                         player.updateMetadata(episode, podcast, showArtwork, useEpisodeArtwork, artworkData, artworkUri = wrappedArtworkUri, showRating = !isAutomotive)
-                        player.isTransientLoss = state.transientLoss
+                        player.isTransientLoss = currentState.transientLoss
                         updateMedia3CustomLayout()
                         media3Service?.triggerNotificationUpdate()
                     }
@@ -708,6 +722,25 @@ class MediaSessionManager(
         } ?: ForegroundStart.Unconfirmed
     }
 
+    // Uses applicationScope so it outlives release() and is only started once
+    @OptIn(UnstableApi::class)
+    private fun observePlaylistRefresh() {
+        if (!isAutomotive) return
+        settings.refreshStateFlow
+            .filter { it is RefreshState.Success || it is RefreshState.Failed }
+            .onEach {
+                val session = media3Session ?: return@onEach
+                try {
+                    notifyPlaylistsChanged(session)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to notify playlist changes")
+                }
+            }
+            .launchIn(applicationScope)
+    }
+
     @OptIn(UnstableApi::class)
     private fun observeForMedia3Updates() {
         if (isAutomotive) {
@@ -723,20 +756,6 @@ class MediaSessionManager(
                     onError = { Timber.e(it, "Error observing automotive active state") },
                 )
                 .addTo(disposables)
-
-            settings.refreshStateFlow
-                .filter { it is RefreshState.Success || it is RefreshState.Failed }
-                .onEach {
-                    val session = media3Session ?: return@onEach
-                    try {
-                        notifyPlaylistsChanged(session)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Timber.e(e, "Failed to notify playlist changes")
-                    }
-                }
-                .launchIn(applicationScope)
         }
 
         val episodeAndState = playbackManager.playbackStateRelay
@@ -813,14 +832,21 @@ class MediaSessionManager(
                         }
                         return@subscribeBy
                     }
+                    // An episode can arrive after the session was created empty, e.g. Up Next syncing in after sign-in
+                    if (isAutomotive) {
+                        seedPlaceholder(player, data.episode)
+                    }
                     val wrappedUri = if (data.showArtwork) {
                         resolveAndWrapArtworkUri(data.episode, data.podcast, data.useEpisodeArtwork)
                     } else {
                         null
                     }
                     player.updateMetadata(data.episode, data.podcast, data.showArtwork, data.useEpisodeArtwork, data.artworkData, artworkUri = wrappedUri, showRating = !isAutomotive)
+                    val transientLossChanged = player.isTransientLoss != data.state.transientLoss
                     player.isTransientLoss = data.state.transientLoss
                     updateMedia3CustomLayout()
+                    // The notification reads this flag but the player only sends events when its own state changes
+                    if (transientLossChanged) media3Service?.triggerNotificationUpdate()
                 },
                 onError = { Timber.e(it, "Error observing Media3 updates") },
             )
@@ -853,6 +879,46 @@ class MediaSessionManager(
                 onError = { Timber.e(it, "Error observing Up Next changes") },
             )
             .addTo(disposables)
+
+        val queueEpisodes = playbackManager.upNextQueue.changesFlow
+            .map { state -> (state as? UpNextQueue.State.Loaded)?.queue?.take(MEDIA3_QUEUE_MAX_ITEMS).orEmpty() }
+            .distinctUntilChanged()
+        val useEpisodeArtwork = settings.artworkConfiguration.flow.map { it.useEpisodeArtwork }.distinctUntilChanged()
+        val showArtwork = settings.showArtworkOnLockScreen.flow
+        combine(queueEpisodes, useEpisodeArtwork, showArtwork) { episodes, useEpisodeArtwork, showArtwork ->
+            // Caught here rather than downstream so one failed build doesn't end queue updates for the session
+            try {
+                buildQueueMediaItems(episodes, useEpisodeArtwork, showArtwork)
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to build the Up Next queue for the Media3 session")
+                null
+            }
+        }
+            .filterNotNull()
+            .flowOn(Dispatchers.IO)
+            .onEach { items ->
+                withContext(Dispatchers.Main) {
+                    latestQueueItems = items
+                    forwardingPlayer?.updateQueue(items)
+                }
+            }
+            .catch { Timber.e(it, "Error observing Up Next queue for the Media3 session") }
+            .launchIn(scope)
+    }
+
+    private fun buildQueueMediaItems(
+        episodes: List<BaseEpisode>,
+        useEpisodeArtwork: Boolean,
+        showArtwork: Boolean,
+    ): List<MediaItem> {
+        val podcastsByUuid = mutableMapOf<String, Podcast?>()
+        return episodes.map { episode ->
+            val podcast = (episode as? PodcastEpisode)?.podcastUuid?.let { podcastUuid ->
+                podcastsByUuid.getOrPut(podcastUuid) { podcastManager.findPodcastByUuidBlocking(podcastUuid) }
+            }
+            val artworkUri = if (showArtwork) resolveAndWrapArtworkUri(episode, podcast, useEpisodeArtwork) else null
+            buildEpisodeMediaItem(episode, podcast, artworkUri = artworkUri)
+        }
     }
 
     @OptIn(UnstableApi::class)
@@ -892,11 +958,17 @@ class MediaSessionManager(
         val currentEpisode = playbackManager.getCurrentEpisode()
 
         if (isAutomotive) {
-            val layout = automotiveStrategy!!.buildLayout(playbackManager, settings, context, ::buildCustomActionButton)
+            val layout = automotiveStrategy!!.buildLayout(
+                playbackManager,
+                settings,
+                context,
+                ::buildAutomotiveCustomActionButton,
+            )
             val allButtons = layout.primaryButtons + layout.overflowButtons
-            if (allButtons != lastCustomLayout) {
-                lastCustomLayout = allButtons
-                session.setCustomLayout(allButtons)
+            if (allButtons != lastAutomotiveButtons) {
+                lastAutomotiveButtons = allButtons
+                // Media button preferences, unlike a custom layout, let the slotted skip buttons hide next/previous
+                session.setMediaButtonPreferences(allButtons)
             }
             return
         } else {
@@ -929,27 +1001,40 @@ class MediaSessionManager(
     }
 
     private fun buildCustomActionButton(mediaControl: MediaNotificationControls, currentEpisode: BaseEpisode?): CommandButton? {
+        return customActionButtonBuilder(mediaControl, currentEpisode)?.build()
+    }
+
+    // Pinned to overflow so a button like Play next (ICON_NEXT) can't claim the forward slot
+    @OptIn(UnstableApi::class)
+    private fun buildAutomotiveCustomActionButton(
+        mediaControl: MediaNotificationControls,
+        currentEpisode: BaseEpisode?,
+    ): CommandButton? {
+        return customActionButtonBuilder(mediaControl, currentEpisode)?.setSlots(CommandButton.SLOT_OVERFLOW)?.build()
+    }
+
+    private fun customActionButtonBuilder(
+        mediaControl: MediaNotificationControls,
+        currentEpisode: BaseEpisode?,
+    ): CommandButton.Builder? {
         return when (mediaControl) {
             MediaNotificationControls.Archive ->
                 CommandButton.Builder(CommandButton.ICON_UNDEFINED)
                     .setSessionCommand(SessionCommand(APP_ACTION_ARCHIVE, Bundle.EMPTY))
                     .setDisplayName(context.getString(LR.string.archive))
                     .setCustomIconResId(IR.drawable.ic_archive)
-                    .build()
 
             MediaNotificationControls.MarkAsPlayed ->
                 CommandButton.Builder(CommandButton.ICON_UNDEFINED)
                     .setSessionCommand(SessionCommand(APP_ACTION_MARK_AS_PLAYED, Bundle.EMPTY))
                     .setDisplayName(context.getString(LR.string.mark_as_played))
                     .setCustomIconResId(IR.drawable.auto_markasplayed)
-                    .build()
 
             MediaNotificationControls.PlayNext ->
                 CommandButton.Builder(CommandButton.ICON_NEXT)
                     .setSessionCommand(SessionCommand(APP_ACTION_PLAY_NEXT, Bundle.EMPTY))
                     .setDisplayName(context.getString(LR.string.play_next))
                     .setCustomIconResId(com.google.android.gms.cast.framework.R.drawable.cast_ic_mini_controller_skip_next)
-                    .build()
 
             MediaNotificationControls.PlaybackSpeed -> {
                 if (playbackManager.isAudioEffectsAvailable()) {
@@ -957,7 +1042,6 @@ class MediaSessionManager(
                         .setSessionCommand(SessionCommand(APP_ACTION_CHANGE_SPEED, Bundle.EMPTY))
                         .setDisplayName(context.getString(LR.string.playback_speed))
                         .setCustomIconResId(speedToDrawable(playbackManager.getPlaybackSpeed()))
-                        .build()
                 } else {
                     null
                 }
@@ -970,33 +1054,17 @@ class MediaSessionManager(
                             .setSessionCommand(SessionCommand(APP_ACTION_UNSTAR, Bundle.EMPTY))
                             .setDisplayName(context.getString(LR.string.unstar))
                             .setCustomIconResId(IR.drawable.auto_starred)
-                            .build()
                     } else {
                         CommandButton.Builder(CommandButton.ICON_UNDEFINED)
                             .setSessionCommand(SessionCommand(APP_ACTION_STAR, Bundle.EMPTY))
                             .setDisplayName(context.getString(LR.string.star))
                             .setCustomIconResId(IR.drawable.auto_star)
-                            .build()
                     }
                 } else {
                     null
                 }
             }
         }
-    }
-
-    private fun skipBackIconForDuration(seconds: Int): @CommandButton.Icon Int = when (seconds) {
-        in Int.MIN_VALUE..7 -> CommandButton.ICON_SKIP_BACK_5
-        in 8..12 -> CommandButton.ICON_SKIP_BACK_10
-        in 13..22 -> CommandButton.ICON_SKIP_BACK_15
-        else -> CommandButton.ICON_SKIP_BACK_30
-    }
-
-    private fun skipForwardIconForDuration(seconds: Int): @CommandButton.Icon Int = when (seconds) {
-        in Int.MIN_VALUE..7 -> CommandButton.ICON_SKIP_FORWARD_5
-        in 8..12 -> CommandButton.ICON_SKIP_FORWARD_10
-        in 13..22 -> CommandButton.ICON_SKIP_FORWARD_15
-        else -> CommandButton.ICON_SKIP_FORWARD_30
     }
 
     /**
@@ -1031,10 +1099,11 @@ class MediaSessionManager(
         disposables.clear()
         scope.cancel()
         if (needsMedia3Session) {
-            lastCustomLayout = emptyList()
+            lastAutomotiveButtons = emptyList()
             media3Session?.release()
             media3Session = null
             media3Service = null
+            forwardingPlayer?.detach()
             forwardingPlayer = null
             placeholderPlayer?.release()
             placeholderPlayer = null

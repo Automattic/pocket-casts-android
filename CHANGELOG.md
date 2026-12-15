@@ -1,6 +1,32 @@
-8.27
+8.28
 -----
 
+8.27
+-----
+*   New Features
+    *   Add a Files screen to the TV app, and show uploaded files in Up Next and on the Home screen
+        ([#6478](https://github.com/Automattic/pocket-casts-android/pull/6478))
+    *   Add a sort button to the Podcasts tab and folders in the TV app
+        ([#6493](https://github.com/Automattic/pocket-casts-android/pull/6493))
+*   Updates
+    *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
+        ([#6465](https://github.com/Automattic/pocket-casts-android/pull/6465))
+*   Bug Fixes
+    *   Fix the Save Preferences button on the notifications prompt being cut off with large font or display sizes
+        ([#6479](https://github.com/Automattic/pocket-casts-android/pull/6479))
+    *   Open Playback 2026 from https://pocketcasts.com/playback links
+        ([#6481](https://github.com/Automattic/pocket-casts-android/pull/6481))
+    *   Fix Up Next being replaced by a single episode when playing on a device that had not loaded Up Next yet
+        ([#6483](https://github.com/Automattic/pocket-casts-android/pull/6483))
+    *   Fix Add to playlist checkboxes flipping back after searching while Done still saved the change
+        ([#6484](https://github.com/Automattic/pocket-casts-android/pull/6484))
+    *   Always show the skip buttons on Android Automotive's playing screen and let steering wheel buttons skip
+        ([#6462](https://github.com/Automattic/pocket-casts-android/pull/6462))
+    *   Stop showing a playback error when the player times out while being released
+    *   Fix the app freezing when opening Up Next from the full screen player with a very large Up Next
+        ([#6504](https://github.com/Automattic/pocket-casts-android/pull/6504))
+    *   Show Up Next on Android Automotive's playing screen so drivers can pick another episode from it
+        ([#6512](https://github.com/Automattic/pocket-casts-android/pull/6512))
 
 8.26
 -----

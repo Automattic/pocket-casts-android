@@ -5,18 +5,20 @@ import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.to.FolderItem
 import au.com.shiftyjelly.pocketcasts.models.type.PodcastsSortType
+import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.di.DefaultDispatcher
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.FolderManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import com.automattic.eventhorizon.EventHorizon
 import com.automattic.eventhorizon.FolderShownEvent
+import com.automattic.eventhorizon.FolderSortByChangedEvent
 import com.automattic.eventhorizon.PodcastListBadgeType
 import com.automattic.eventhorizon.PodcastListLayoutType
-import com.automattic.eventhorizon.PodcastListSortType
 import com.automattic.eventhorizon.PodcastsListDiscoverButtonTappedEvent
 import com.automattic.eventhorizon.PodcastsListFolderTappedEvent
 import com.automattic.eventhorizon.PodcastsListPodcastTappedEvent
 import com.automattic.eventhorizon.PodcastsListShownEvent
+import com.automattic.eventhorizon.PodcastsListSortOrderChangedEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
@@ -27,8 +29,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 
@@ -37,16 +39,25 @@ import kotlinx.coroutines.flow.stateIn
 class TvYourPodcastsViewModel @Inject constructor(
     private val podcastManager: PodcastManager,
     private val folderManager: FolderManager,
+    private val settings: Settings,
     private val eventHorizon: EventHorizon,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     val uiState: StateFlow<TvYourPodcastsUiState> = combine(
         folderManager.observeFolders(),
-        podcastManager.findSubscribedFlow().map { podcasts -> podcasts.map { it.uuid to it.folderUuid } },
-    ) { folders, membership -> folders to membership }
+        settings.podcastsSortType.flow.flatMapLatest { sortType ->
+            when (sortType) {
+                PodcastsSortType.RECENTLY_PLAYED -> podcastManager.observePodcastsBySortedRecentlyPlayed()
+                PodcastsSortType.EPISODE_DATE_NEWEST_TO_OLDEST -> podcastManager.observePodcastsSortedByLatestEpisode()
+                else -> podcastManager.findSubscribedFlow()
+            }
+        },
+        settings.podcastsSortType.flow,
+    ) { folders, podcasts, sortType -> Triple(folders, podcasts, sortType) }
         .distinctUntilChanged()
-        .mapLatest {
+        .mapLatest { (_, _, sortType) ->
+            // The home folder is ordered by the podcasts sort setting.
             val items = folderManager.getHomeFolder()
                 .map { item ->
                     when (item) {
@@ -54,11 +65,10 @@ class TvYourPodcastsViewModel @Inject constructor(
                         is FolderItem.Podcast -> item
                     }
                 }
-                .sortedWith(PodcastsSortType.NAME_A_TO_Z.folderComparator)
             if (items.isEmpty()) {
                 TvYourPodcastsUiState.Empty
             } else {
-                TvYourPodcastsUiState.Loaded(items)
+                TvYourPodcastsUiState.Loaded(items, sortType)
             }
         }
         .flowOn(defaultDispatcher)
@@ -72,6 +82,17 @@ class TvYourPodcastsViewModel @Inject constructor(
         return folderManager.findFolderPodcastsSorted(folderUuid)
     }
 
+    fun changeSortType(sortType: PodcastsSortType) {
+        if (sortType == settings.podcastsSortType.value) return
+        settings.podcastsSortType.set(sortType, updateModifiedAt = true)
+        eventHorizon.track(PodcastsListSortOrderChangedEvent(sortBy = sortType.analyticsValue))
+    }
+
+    suspend fun changeFolderSortType(folderUuid: String, sortType: PodcastsSortType) {
+        eventHorizon.track(FolderSortByChangedEvent(sortOrder = sortType.analyticsValue))
+        folderManager.updateSortType(folderUuid = folderUuid, podcastsSortType = sortType)
+    }
+
     fun trackPodcastsListShown(items: List<FolderItem>) {
         eventHorizon.track(
             PodcastsListShownEvent(
@@ -79,7 +100,7 @@ class TvYourPodcastsViewModel @Inject constructor(
                 numberOfFolders = items.count { it is FolderItem.Folder }.toLong(),
                 badgeType = PodcastListBadgeType.Off,
                 layout = PodcastListLayoutType.LargeArtwork,
-                sortOrder = PodcastListSortType.Name,
+                sortOrder = settings.podcastsSortType.value.analyticsValue,
             ),
         )
     }
@@ -113,5 +134,6 @@ sealed interface TvYourPodcastsUiState {
 
     data class Loaded(
         val items: List<FolderItem>,
+        val sortType: PodcastsSortType,
     ) : TvYourPodcastsUiState
 }

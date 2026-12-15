@@ -2,6 +2,7 @@ package au.com.shiftyjelly.pocketcasts.component
 
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
+import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
@@ -19,7 +20,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 
@@ -115,5 +118,15 @@ class TvEpisodeActionsViewModelTest {
         viewModel().removeFromUpNext(episode, SourceView.UP_NEXT)
 
         verify(playbackManager).removeEpisode(episodeToRemove = episode, source = SourceView.UP_NEXT)
+    }
+
+    @Test
+    fun `archive ignores uploaded files`() = runTest {
+        val file = UserEpisode(uuid = "file-uuid", publishedDate = Date(0))
+
+        viewModel().archive(file, SourceView.FILES)
+
+        verify(episodeManager, never()).archiveBlocking(any(), any(), any(), any())
+        verify(eventHorizon, never()).track(any())
     }
 }

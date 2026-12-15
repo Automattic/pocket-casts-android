@@ -835,6 +835,28 @@ class TvSearchViewModelTest {
     }
 
     @Test
+    fun `changing a folder sort updates the folder in the search results`() = runTest {
+        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
+        whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(emptyList())
+        whenever(syncManager.isLoggedIn()).thenReturn(true)
+        whenever { folderManager.getAll() }.thenReturn(listOf(folderEntity("Sugar Shows")))
+        val podcastA = subscribedPodcast("a")
+        val podcastB = subscribedPodcast("b")
+        whenever { folderManager.findFolderPodcastsSorted(any()) }.thenReturn(listOf(podcastA, podcastB))
+
+        val viewModel = createViewModel()
+        viewModel.onQueryChange("sugar")
+        advanceUntilIdle()
+
+        whenever { folderManager.findFolderPodcastsSorted(any()) }.thenReturn(listOf(podcastB, podcastA))
+        viewModel.changeFolderSortType("Sugar Shows", PodcastsSortType.EPISODE_DATE_NEWEST_TO_OLDEST)
+
+        val folder = (viewModel.searchState.value as TvSearchState.Results).folders.single()
+        assertEquals(PodcastsSortType.EPISODE_DATE_NEWEST_TO_OLDEST, folder.folder.podcastsSortType)
+        assertEquals(listOf("b", "a"), folder.podcasts.map { it.uuid })
+    }
+
+    @Test
     fun `matching folders are sorted by name`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
         whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(emptyList())

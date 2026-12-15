@@ -12,7 +12,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
-import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
+import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
 
@@ -27,7 +27,7 @@ import timber.log.Timber
  */
 @Composable
 internal fun rememberTvEpisodeListFocus(
-    episodes: List<PodcastEpisode>,
+    episodes: List<BaseEpisode>,
     listState: LazyListState,
     requestInitialFocus: Boolean,
     leadingItemCount: Int = 0,
@@ -75,7 +75,7 @@ internal class TvEpisodeListFocus {
 
     fun requesterFor(uuid: String): FocusRequester? = requester.takeIf { uuid == boundUuid }
 
-    fun watchForRemoval(episodes: List<PodcastEpisode>, index: Int) {
+    fun watchForRemoval(episodes: List<BaseEpisode>, index: Int) {
         val episode = episodes.getOrNull(index) ?: return
         pendingRemovalUuid = episode.uuid
         recoveryUuid = episodes.getOrNull(index + 1)?.uuid ?: episodes.getOrNull(index - 1)?.uuid

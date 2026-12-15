@@ -28,7 +28,6 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -57,7 +56,14 @@ class AddToPlaylistViewModel @AssistedInject constructor(
     @Assisted("uuids") private val episodeUuids: List<EpisodeUuidPair>,
     @Assisted("title") initialPlaylistTitle: String,
 ) : ViewModel() {
+    private val selectedEpisodeUuids = episodeUuids.mapTo(mutableSetOf(), EpisodeUuidPair::episodeUuid)
+
     private val previewsFlow = MutableStateFlow<List<PlaylistPreviewForEpisode>?>(null)
+
+    // Pending changes are committed only when the user taps Done, so the database still holds
+    // the original membership. Keep them separate from the previews so that re-querying the
+    // previews on a search term change can't discard them.
+    private val playlistsChanges = MutableStateFlow<Map<String, PlaylistChange>>(emptyMap())
 
     val searchFieldState = SearchFieldState()
 
@@ -79,10 +85,10 @@ class AddToPlaylistViewModel @AssistedInject constructor(
 
     val uiState = flow {
         val unfilteredSize = playlistManager.playlistPreviewsForEpisodeFlow().map { it.size }
-        val uiStates = combine(previewsFlow, unfilteredSize) { filtered, unfilteredSize ->
+        val uiStates = combine(previewsFlow, unfilteredSize, playlistsChanges) { filtered, unfilteredSize, changes ->
             if (filtered != null) {
                 UiState(
-                    playlistPreviews = filtered,
+                    playlistPreviews = filtered.map { preview -> preview.withPendingChange(changes[preview.uuid]) },
                     unfilteredPlaylistsCount = unfilteredSize,
                     episodeLimit = PlaylistManager.MANUAL_PLAYLIST_EPISODE_LIMIT,
                 )
@@ -96,7 +102,13 @@ class AddToPlaylistViewModel @AssistedInject constructor(
         emitAll(uiStates)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = null)
 
-    private val playlistsChanges = mutableMapOf<String, PlaylistChange>()
+    private fun PlaylistPreviewForEpisode.withPendingChange(change: PlaylistChange?): PlaylistPreviewForEpisode {
+        return when {
+            change == null -> this
+            change.shouldAdd -> copy(episodeUuids = episodeUuids + selectedEpisodeUuids)
+            else -> copy(episodeUuids = episodeUuids - selectedEpisodeUuids)
+        }
+    }
 
     private fun cachePlaylistChange(
         uuid: String,
@@ -107,27 +119,31 @@ class AddToPlaylistViewModel @AssistedInject constructor(
             shouldAdd = shouldAdd,
             playlistTitle = playlistTitle,
         )
-        // If the change is not present add it.
-        playlistsChanges.merge(uuid, change) { currentChange, _ ->
-            if (currentChange.shouldAdd == shouldAdd) {
-                // If the change is already stored keep it.
-                currentChange
-            } else {
-                // If playlist was added but will be removed or vice versa remove the change value.
-                null
+        playlistsChanges.update { changes ->
+            changes.toMutableMap().apply {
+                // If the change is not present add it.
+                merge(uuid, change) { currentChange, _ ->
+                    if (currentChange.shouldAdd == shouldAdd) {
+                        // If the change is already stored keep it.
+                        currentChange
+                    } else {
+                        // If playlist was added but will be removed or vice versa remove the change value.
+                        null
+                    }
+                }
             }
         }
     }
 
     fun getPlaylistChangeSummary(): PlaylistChangeSummary {
         return PlaylistChangeSummary(
-            addedCount = playlistsChanges.count { it.value.shouldAdd },
-            removedCount = playlistsChanges.count { !it.value.shouldAdd },
+            addedCount = playlistsChanges.value.count { it.value.shouldAdd },
+            removedCount = playlistsChanges.value.count { !it.value.shouldAdd },
         )
     }
 
     fun getPlaylistChangeFeedback(): PlaylistChangeFeedback {
-        val singleAddedPlaylist = playlistsChanges
+        val singleAddedPlaylist = playlistsChanges.value
             .entries
             .singleOrNull { it.value.shouldAdd }
             ?.let { (uuid, change) ->
@@ -178,19 +194,6 @@ class AddToPlaylistViewModel @AssistedInject constructor(
             shouldAdd = true,
             playlistTitle = playlistTitle,
         )
-
-        viewModelScope.launch(Dispatchers.Default) {
-            previewsFlow.update { previews ->
-                previews?.map { preview ->
-                    if (preview.uuid == playlistUuid) {
-                        val newUuids = preview.episodeUuids + episodeUuids.map(EpisodeUuidPair::episodeUuid)
-                        preview.copy(episodeUuids = newUuids)
-                    } else {
-                        preview
-                    }
-                }
-            }
-        }
     }
 
     fun removeFromPlaylist(
@@ -202,26 +205,13 @@ class AddToPlaylistViewModel @AssistedInject constructor(
             shouldAdd = false,
             playlistTitle = playlistTitle,
         )
-
-        viewModelScope.launch(Dispatchers.Default) {
-            previewsFlow.update { previews ->
-                previews?.map { preview ->
-                    if (preview.uuid == playlistUuid) {
-                        val newUuids = preview.episodeUuids - episodeUuids.mapTo(mutableSetOf(), EpisodeUuidPair::episodeUuid)
-                        preview.copy(episodeUuids = newUuids)
-                    } else {
-                        preview
-                    }
-                }
-            }
-        }
     }
 
     fun commitPlaylistChanges() {
         viewModelScope.launch {
             withContext(NonCancellable) {
                 val uuids = episodeUuids.map(EpisodeUuidPair::episodeUuid)
-                for ((playlistUuid, change) in playlistsChanges) {
+                for ((playlistUuid, change) in playlistsChanges.value) {
                     if (change.shouldAdd) {
                         playlistManager.addManualEpisodes(playlistUuid, uuids)
                     } else {

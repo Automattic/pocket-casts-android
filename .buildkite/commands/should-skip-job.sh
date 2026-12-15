@@ -1,24 +1,55 @@
 #!/bin/bash -eu
 
-# Usage: should-skip-job.sh --job-type <job>
-# Returns 0 to skip, 1 to run, 15 for invalid arguments.
-# Only webhook PR builds skip jobs. POCKET_CASTS_CI_FULL_BUILD=1 forces a full run.
+# Usage: should-skip-job.sh <job>
+# Prints the reason to skip the job, or `false` to run it. Exits 0 either way, and 15 for invalid arguments.
+# `shared-pipeline-vars` exports the result as SKIP_<JOB TYPE>, used as the step's `skip:` (`false` runs the step).
+# Webhook PR and main builds can skip jobs. API and trigger builds of main can supply CI_CHANGED_FILES_BASE
+# to check all changes since that ancestor. Manual UI, scheduled, tagged and POCKET_CASTS_CI_FULL_BUILD=1 builds run.
 
-[[ $# -eq 2 && "$1" == --job-type ]] || exit 15
-job="$2"
+run_job() { echo false; exit 0; }
+skip_job() { echo "$1"; exit 0; }
+
+job="${1:-}"
 case "$job" in
   validation|unit-tests|instrumented-tests|lint|app-build|automotive-build|wear-build|tv-build) ;;
   *) echo "Unknown job type: $job" >&2; exit 15 ;;
 esac
-if [[ "${POCKET_CASTS_CI_FULL_BUILD:-}" == 1 || "${BUILDKITE_SOURCE:-}" != webhook ||
-      ! "${BUILDKITE_PULL_REQUEST:-}" =~ ^[0-9]+$ ]]; then
-  exit 1
+if [[ "${POCKET_CASTS_CI_FULL_BUILD:-}" == 1 || -n "${BUILDKITE_TAG:-}" ]]; then
+  run_job
+fi
+case "${BUILDKITE_SOURCE:-}" in
+  webhook) ;;
+  api|trigger_job)
+    [[ "${BUILDKITE_PULL_REQUEST:-}" == false && -n "${CI_CHANGED_FILES_BASE:-}" ]] || run_job
+    ;;
+  *) run_job ;;
+esac
+
+if [[ "${BUILDKITE_PULL_REQUEST:-}" =~ ^[0-9]+$ ]]; then
+  changed_files_command=(pr_changed_files)
+elif [[ "${BUILDKITE_PULL_REQUEST:-}" == false && "${BUILDKITE_BRANCH:-}" == main ]]; then
+  changed_files_command=(check_changed_files)
+  if [[ -z "${CI_CHANGED_FILES_BASE:-}" ]]; then
+    # The repo only allows squash merges: one parent and a subject ending in "(#123)". Other pushes,
+    # including merge commits pushed directly, run fully unless the caller supplies a base.
+    squash_subject='\(#[0-9]+\)$'
+    if git rev-parse --verify --quiet HEAD^2 >/dev/null || [[ ! "$(git log -1 --format=%s HEAD)" =~ $squash_subject ]]; then
+      run_job
+    fi
+  fi
+  base=${CI_CHANGED_FILES_BASE:-${CI_MAIN_PUSH_BASE:-}}
+  if [[ -n "$base" ]]; then
+    base=$(git rev-parse --quiet --verify --end-of-options "${base}^{commit}") || run_job
+    git merge-base --is-ancestor "$base" HEAD || run_job
+    changed_files_command+=(--base "$base")
+  fi
+else
+  run_job
 fi
 
-# Preserve the existing documentation/tooling exclusions for every job.
+# Gradle configuration, Fastlane and gems are build inputs. The TV app also packages a .txt asset.
 SKIP_PATTERNS=(
-  '*.md' '*.pot' '*.txt' '.gitignore'
-  'config/*' 'fastlane/*' 'Gemfile' 'Gemfile.lock' 'version.properties'
+  '*.md' '*.pot' '.gitignore' 'version.properties'
   'docs/*' 'metadata/*'
 )
 LOCALIZATION_PATTERNS=('*/src/main/res/values*/strings.xml')
@@ -55,18 +86,7 @@ case "$job" in
   lint) ;;
 esac
 
-# Include both sides of renames without changing the checkout's Git config.
-config_index=${GIT_CONFIG_COUNT:-0}
-export GIT_CONFIG_COUNT=$((config_index + 1))
-export "GIT_CONFIG_KEY_${config_index}=diff.renames" "GIT_CONFIG_VALUE_${config_index}=false"
-
 # Empty diffs, errors and unknown paths run the job: skipping requires success.
-if pr_changed_files --all-match "${SKIP_PATTERNS[@]}"; then
-  message="Skipping ${BUILDKITE_LABEL:-$job} - no relevant files changed"
-  echo "$message"
-  if [[ "${BUILDKITE:-}" == true ]]; then
-    echo "$message" | buildkite-agent annotate --style info --context "skip-${BUILDKITE_JOB_ID:-$job}" || echo 'Could not annotate skipped job' >&2
-  fi
-  exit 0
-fi
-exit 1
+# Stdout is the skip decision, so keep any output of the helper out of it.
+"${changed_files_command[@]}" --all-match "${SKIP_PATTERNS[@]}" >&2 || run_job
+skip_job "No relevant files changed"

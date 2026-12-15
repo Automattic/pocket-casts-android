@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
@@ -154,6 +155,11 @@ class UpNextFragment :
     private var itemTouchHelper: ItemTouchHelper? = null
 
     private var upNextItems: List<Any> = emptyList()
+    private var isListHidden = false
+    private var skipNextListAnimation = false
+    private var suppressedItemAnimator: RecyclerView.ItemAnimator? = null
+    private var listSubmitCount = 0
+
     private val upNextEpisodes: List<BaseEpisode>
         get() = upNextItems.filterIsInstance<BaseEpisode>()
 
@@ -371,10 +377,15 @@ class UpNextFragment :
                 }
             }
         })
+        // The adapter outlives the view, so the first list after a new view would animate from the stale one
+        skipNextListAnimation = true
         playerViewModel.upNextLive.observe(viewLifecycleOwner) {
             if (userRearrangingFrom == null) {
-                adapter.submitList(it)
                 upNextItems = it
+                // A hidden RecyclerView never lays out, so updates would queue up and stall the main thread when shown
+                if (!isListHidden) {
+                    submitUpNextItems()
+                }
             }
         }
 
@@ -472,6 +483,39 @@ class UpNextFragment :
 
     fun onCollapsed() {
         multiSelectHelper.listener = null
+    }
+
+    fun onListVisibilityChanged(isVisible: Boolean) {
+        val wasHidden = isListHidden
+        isListHidden = !isVisible
+        if (!isVisible || !wasHidden || realBinding == null) {
+            return
+        }
+        // Show changes made while hidden in place instead of animating them
+        skipNextListAnimation = true
+        submitUpNextItems()
+    }
+
+    private fun submitUpNextItems() {
+        val recyclerView = realBinding?.recyclerView
+        if (recyclerView != null && skipNextListAnimation) {
+            skipNextListAnimation = false
+            recyclerView.itemAnimator?.let { suppressedItemAnimator = it }
+            recyclerView.itemAnimator = null
+        }
+        if (recyclerView == null || suppressedItemAnimator == null) {
+            adapter.submitList(upNextItems)
+            return
+        }
+        val submitNumber = ++listSubmitCount
+        adapter.submitList(upNextItems) {
+            recyclerView.doOnLayout {
+                // A newer list is still on its way, so leave restoring the animator to its own submit
+                if (submitNumber != listSubmitCount) return@doOnLayout
+                suppressedItemAnimator?.let { recyclerView.itemAnimator = it }
+                suppressedItemAnimator = null
+            }
+        }
     }
 
     private fun close() {

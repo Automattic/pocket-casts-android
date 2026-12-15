@@ -29,6 +29,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryMa
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverCategory
 import com.automattic.eventhorizon.EventHorizon
+import com.automattic.eventhorizon.FolderSortByChangedEvent
 import com.automattic.eventhorizon.SearchEmptyResultsEvent
 import com.automattic.eventhorizon.SearchFailedEvent
 import com.automattic.eventhorizon.SearchFilterTappedEvent
@@ -54,6 +55,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
@@ -243,6 +245,21 @@ class TvSearchViewModel @Inject constructor(
 
     suspend fun folderPodcasts(folderUuid: String): List<Podcast> {
         return folderManager.findFolderPodcastsSorted(folderUuid)
+    }
+
+    suspend fun changeFolderSortType(folderUuid: String, sortType: PodcastsSortType) {
+        eventHorizon.track(FolderSortByChangedEvent(sortOrder = sortType.analyticsValue))
+        folderManager.updateSortType(folderUuid = folderUuid, podcastsSortType = sortType)
+        val podcasts = folderManager.findFolderPodcastsSorted(folderUuid)
+        _searchState.update { state ->
+            if (state !is TvSearchState.Results) return@update state
+            state.copy(
+                folders = state.folders.map { item ->
+                    if (item.uuid != folderUuid) return@map item
+                    item.copy(folder = item.folder.copy(podcastsSortType = sortType), podcasts = podcasts)
+                },
+            )
+        }
     }
 
     fun selectSuggestion(term: String) {

@@ -1,5 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.discover
 
+import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.images.PodcastImage
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverCategory
@@ -96,7 +97,8 @@ data class TvDiscoverEpisode(
     val podcastUuid: String,
     val podcastTitle: String,
     val videoPreviewUrl: String? = null,
-    val episode: PodcastEpisode? = null,
+    /** The local episode or uploaded file backing a progress card (Keep Listening, Up Next). */
+    val episode: BaseEpisode? = null,
     val mediaUrl: String? = null,
     val mediaType: String? = null,
     val durationSecs: Int? = null,

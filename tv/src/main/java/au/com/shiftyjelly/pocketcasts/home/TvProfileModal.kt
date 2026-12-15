@@ -46,6 +46,7 @@ fun TvProfileModal(
     onCreateAccount: () -> Unit,
     onStarredEpisodes: () -> Unit,
     onListeningHistory: () -> Unit,
+    onFiles: () -> Unit,
     onSettings: () -> Unit,
     onLogOut: () -> Unit,
     modifier: Modifier = Modifier,
@@ -72,6 +73,10 @@ fun TvProfileModal(
                 dismiss()
                 onListeningHistory()
             },
+            onFiles = {
+                dismiss()
+                onFiles()
+            },
             onSettings = {
                 dismiss()
                 onSettings()
@@ -91,6 +96,7 @@ private fun ColumnScope.TvProfileModalContent(
     onCreateAccount: () -> Unit,
     onStarredEpisodes: () -> Unit,
     onListeningHistory: () -> Unit,
+    onFiles: () -> Unit,
     onSettings: () -> Unit,
     onLogOut: () -> Unit,
 ) {
@@ -138,6 +144,10 @@ private fun ColumnScope.TvProfileModalContent(
             TvModalButton(
                 text = stringResource(LR.string.profile_navigation_listening_history),
                 onClick = onListeningHistory,
+            )
+            TvModalButton(
+                text = stringResource(LR.string.profile_navigation_files),
+                onClick = onFiles,
             )
             TvModalButton(
                 text = stringResource(LR.string.settings),
@@ -225,6 +235,7 @@ private fun TvProfileModalSignedOutPreview() {
                 onCreateAccount = {},
                 onStarredEpisodes = {},
                 onListeningHistory = {},
+                onFiles = {},
                 onSettings = {},
                 onLogOut = {},
             )
@@ -243,6 +254,7 @@ private fun TvProfileModalSignedInPreview() {
                 onCreateAccount = {},
                 onStarredEpisodes = {},
                 onListeningHistory = {},
+                onFiles = {},
                 onSettings = {},
                 onLogOut = {},
             )

@@ -98,13 +98,23 @@ class Media3SessionCallbackTest {
         assertTrue(playerCommands.contains(Player.COMMAND_PLAY_PAUSE))
         assertTrue(playerCommands.contains(Player.COMMAND_SET_MEDIA_ITEM))
         assertTrue(playerCommands.contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM))
-        assertFalse(playerCommands.contains(Player.COMMAND_SEEK_FORWARD))
-        assertFalse(playerCommands.contains(Player.COMMAND_SEEK_BACK))
+        assertTrue(playerCommands.contains(Player.COMMAND_SEEK_FORWARD))
+        assertTrue(playerCommands.contains(Player.COMMAND_SEEK_BACK))
         assertFalse(playerCommands.contains(Player.COMMAND_SEEK_TO_NEXT))
         assertFalse(playerCommands.contains(Player.COMMAND_SEEK_TO_PREVIOUS))
         assertTrue(playerCommands.contains(Player.COMMAND_STOP))
         assertTrue(playerCommands.contains(Player.COMMAND_GET_CURRENT_MEDIA_ITEM))
         assertTrue(playerCommands.contains(Player.COMMAND_GET_METADATA))
+        assertTrue(playerCommands.contains(Player.COMMAND_GET_TIMELINE))
+        assertTrue(playerCommands.contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
+    }
+
+    @Test
+    fun `onConnect grants next and previous on automotive`() {
+        val result = createCallback(isAutomotive = true).onConnect(mockSession, mockController)
+
+        assertTrue(result.availablePlayerCommands.contains(Player.COMMAND_SEEK_TO_NEXT))
+        assertTrue(result.availablePlayerCommands.contains(Player.COMMAND_SEEK_TO_PREVIOUS))
     }
 
     @Test
@@ -496,7 +506,7 @@ class Media3SessionCallbackTest {
     // --- onAddMediaItems resolved item tests ---
 
     @Test
-    fun `onAddMediaItems with valid mediaId returns resolved MediaItem and fires playNowSync`() = runTest {
+    fun `onAddMediaItems with valid mediaId returns resolved MediaItem without playing`() = runTest {
         val episode = PodcastEpisode(
             uuid = "ep-uuid-1",
             title = "My Episode",
@@ -528,12 +538,13 @@ class Media3SessionCallbackTest {
         assertNotNull(resolved.mediaMetadata.artworkUri)
         assertTrue(resolved.mediaMetadata.isPlayable!!)
 
-        verify(playbackManager).playNowSync(
+        verify(playbackManager, never()).playNowSync(
             episode = any(),
             forceStream = any(),
             showedStreamWarning = any(),
             sourceView = any(),
         )
+        verify(playbackManager, never()).playQueueSuspend(sourceView = any(), showedStreamWarning = any())
     }
 
     @Test
@@ -552,7 +563,7 @@ class Media3SessionCallbackTest {
     }
 
     @Test
-    fun `onAddMediaItems with current episode resumes queue instead of forcing player switch`() = runTest {
+    fun `playMediaId with current episode resumes queue instead of forcing player switch`() = runTest {
         val episode = PodcastEpisode(
             uuid = "ep-uuid-1",
             title = "My Episode",
@@ -563,15 +574,8 @@ class Media3SessionCallbackTest {
         whenever(episodeManager.findEpisodeByUuid("ep-uuid-1")).thenReturn(episode)
         whenever(playbackManager.getCurrentEpisode()).thenReturn(episode)
 
-        val mediaItem = MediaItem.Builder()
-            .setMediaId("pod-uuid-1#ep-uuid-1")
-            .build()
-
-        val future = callback.onAddMediaItems(mockSession, mockController, listOf(mediaItem))
+        callback.playMediaId("pod-uuid-1#ep-uuid-1", SourceView.UNKNOWN)
         testScope.advanceUntilIdle()
-
-        val result = future.get()
-        assertEquals(1, result.size)
 
         verify(playbackManager).playQueueSuspend(
             sourceView = any(),
@@ -607,13 +611,6 @@ class Media3SessionCallbackTest {
         val resolved = result[0]
         assertEquals("My Upload", resolved.mediaMetadata.title)
         assertTrue(resolved.mediaMetadata.isPlayable!!)
-
-        verify(playbackManager).playNowSync(
-            episode = any(),
-            forceStream = any(),
-            showedStreamWarning = any(),
-            sourceView = any(),
-        )
     }
 
     @Test
@@ -747,16 +744,21 @@ class Media3SessionCallbackTest {
     }
 
     @Test
-    fun `onAddMediaItems with mediaId from Android Auto plays with Android Auto source`() = runTest {
-        whenever(mockController.packageName).thenReturn(ANDROID_AUTO_PACKAGE_NAME)
+    fun `playMediaId with an unknown episode resumes the queue`() = runTest {
+        whenever(episodeManager.findEpisodeByUuid("gone")).thenReturn(null)
+
+        callback.playMediaId("pod#gone", SourceView.UNKNOWN)
+        testScope.advanceUntilIdle()
+
+        verify(playbackManager).playQueueSuspend(sourceView = eq(SourceView.UNKNOWN), showedStreamWarning = eq(false))
+    }
+
+    @Test
+    fun `playMediaId with another episode plays it now with the given source`() = runTest {
         val episode = PodcastEpisode(uuid = "ep-uuid-1", publishedDate = Date(), podcastUuid = "pod-uuid-1")
         whenever(episodeManager.findEpisodeByUuid("ep-uuid-1")).thenReturn(episode)
 
-        val mediaItem = MediaItem.Builder()
-            .setMediaId("pod-uuid-1#ep-uuid-1")
-            .build()
-
-        callback.onAddMediaItems(mockSession, mockController, listOf(mediaItem))
+        callback.playMediaId("pod-uuid-1#ep-uuid-1", SourceView.ANDROID_AUTO)
         testScope.advanceUntilIdle()
 
         verify(playbackManager).playNowSync(

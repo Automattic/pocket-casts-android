@@ -113,7 +113,7 @@ internal class Media3SessionCallback(
             .add(SessionCommand(SessionCommand.COMMAND_CODE_SESSION_SET_RATING))
             .build()
 
-        return MediaSession.ConnectionResult.accept(sessionCommands, TRANSPORT_PLAYER_COMMANDS)
+        return MediaSession.ConnectionResult.accept(sessionCommands, transportPlayerCommands(isAutomotive))
     }
 
     override fun onCustomCommand(
@@ -168,7 +168,6 @@ internal class Media3SessionCallback(
             return Futures.immediateFuture(emptyList())
         }
 
-        val playSource = controller.toSource()
         val future = SettableFuture.create<List<MediaItem>>()
         scope.launch {
             commandMutex.withLock {
@@ -185,21 +184,26 @@ internal class Media3SessionCallback(
                         podcastManager.findPodcastByUuid(it.podcastUuid)
                     }
 
-                    val resolvedItem = buildEpisodeMediaItem(episode, podcast, mediaId)
-                    future.set(listOf(resolvedItem))
-
-                    if (playbackManager.getCurrentEpisode()?.uuid == episode.uuid) {
-                        playbackManager.playQueueSuspend(sourceView = playSource)
-                    } else {
-                        playbackManager.playNowSync(episode = episode, sourceView = playSource)
-                    }
+                    future.set(listOf(buildEpisodeMediaItem(episode, podcast, mediaId)))
                 } catch (e: Exception) {
-                    Timber.e(e, "Play from media ID failed")
+                    Timber.e(e, "Resolving media ID failed")
                     future.set(emptyList())
                 }
             }
         }
         return future
+    }
+
+    // Media3 follows onAddMediaItems with play(), so playback starts here rather than in both places
+    fun playMediaId(mediaId: String, sourceView: SourceView) {
+        launchCommand("Play from media ID") {
+            val episode = episodeManager.findEpisodeByUuid(AutoMediaId.fromMediaId(mediaId).episodeId)
+            if (episode == null || playbackManager.getCurrentEpisode()?.uuid == episode.uuid) {
+                playbackManager.playQueueSuspend(sourceView = sourceView)
+            } else {
+                playbackManager.playNowSync(episode = episode, sourceView = sourceView)
+            }
+        }
     }
 
     override fun onSetRating(
@@ -391,21 +395,25 @@ internal class Media3SessionCallback(
     }
 }
 
-/**
- * Player commands granted to all connected controllers (known and unknown).
- * Covers basic transport controls: play/pause, stop, seek, and metadata retrieval.
- */
+/** Player commands granted to all controllers; next/previous only on Automotive, for steering wheel buttons. */
 @OptIn(UnstableApi::class)
 @Suppress("UnsafeOptInUsageError")
-internal val TRANSPORT_PLAYER_COMMANDS: Player.Commands = Player.Commands.Builder()
+internal fun transportPlayerCommands(isAutomotive: Boolean): Player.Commands = Player.Commands.Builder()
     .addAll(
         Player.COMMAND_PLAY_PAUSE,
         Player.COMMAND_SET_MEDIA_ITEM,
         Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+        Player.COMMAND_SEEK_BACK,
+        Player.COMMAND_SEEK_FORWARD,
         Player.COMMAND_STOP,
         Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
         Player.COMMAND_GET_METADATA,
+        Player.COMMAND_GET_TIMELINE,
+        Player.COMMAND_SEEK_TO_MEDIA_ITEM,
     )
+    // Steering wheel buttons send next/previous; the slotted skip buttons already hide them on screen
+    .addIf(Player.COMMAND_SEEK_TO_NEXT, isAutomotive)
+    .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, isAutomotive)
     .build()
 
 internal fun resolveArtworkUri(episode: BaseEpisode, podcast: Podcast?): Uri? {
@@ -426,8 +434,8 @@ internal fun buildEpisodeMediaItem(
     episode: BaseEpisode,
     podcast: Podcast?,
     mediaId: String = episode.uuid,
+    artworkUri: Uri? = resolveArtworkUri(episode, podcast),
 ): MediaItem {
-    val artworkUri = resolveArtworkUri(episode, podcast)
     return MediaItem.Builder()
         .setMediaId(mediaId)
         .setMediaMetadata(

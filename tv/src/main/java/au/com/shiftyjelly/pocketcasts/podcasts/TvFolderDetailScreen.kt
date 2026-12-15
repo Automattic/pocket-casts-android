@@ -26,6 +26,7 @@ import au.com.shiftyjelly.pocketcasts.component.TvPodcastGridScaffold
 import au.com.shiftyjelly.pocketcasts.component.TvPodcastTile
 import au.com.shiftyjelly.pocketcasts.compose.loading.LoadingView
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
+import au.com.shiftyjelly.pocketcasts.models.type.PodcastsSortType
 import au.com.shiftyjelly.pocketcasts.repositories.images.PodcastImage
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
@@ -35,6 +36,8 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 fun TvFolderDetailScreen(
     folderUuid: String,
     folderName: String,
+    sortType: PodcastsSortType,
+    onChangeSortType: (PodcastsSortType) -> Unit,
     getFolderPodcasts: suspend (String) -> List<Podcast>,
     onOpenPodcast: (String) -> Unit,
     onClose: () -> Unit,
@@ -45,14 +48,21 @@ fun TvFolderDetailScreen(
     var uiState by remember(folderUuid) { mutableStateOf<TvFolderDetailUiState>(TvFolderDetailUiState.Loading) }
     val currentGetFolderPodcasts by rememberUpdatedState(getFolderPodcasts)
     val currentOnFolderImpression by rememberUpdatedState(onFolderImpression)
-    LaunchedEffect(folderUuid) {
+    var impressionTracked by remember(folderUuid) { mutableStateOf(false) }
+    // Reload when the sort changes; the folder's podcasts are returned in its saved sort order.
+    LaunchedEffect(folderUuid, sortType) {
         val podcasts = currentGetFolderPodcasts(folderUuid)
         uiState = if (podcasts.isEmpty()) TvFolderDetailUiState.Empty else TvFolderDetailUiState.Loaded(podcasts)
-        currentOnFolderImpression(podcasts.size)
+        if (!impressionTracked) {
+            impressionTracked = true
+            currentOnFolderImpression(podcasts.size)
+        }
     }
 
     TvFolderDetailContent(
         folderName = folderName,
+        sortType = sortType,
+        onChangeSortType = onChangeSortType,
         uiState = uiState,
         onOpenPodcast = onOpenPodcast,
         onClose = onClose,
@@ -64,6 +74,8 @@ fun TvFolderDetailScreen(
 @Composable
 private fun TvFolderDetailContent(
     folderName: String,
+    sortType: PodcastsSortType,
+    onChangeSortType: (PodcastsSortType) -> Unit,
     uiState: TvFolderDetailUiState,
     onOpenPodcast: (String) -> Unit,
     onClose: () -> Unit,
@@ -104,6 +116,13 @@ private fun TvFolderDetailContent(
                 autoFocusFirstItem = true,
                 restoreFocusTrigger = restoreFocusTrigger,
                 scrollsTitle = true,
+                titleAction = { onMoveDown ->
+                    TvPodcastsSortButton(
+                        selected = sortType,
+                        onSelect = onChangeSortType,
+                        onMoveDown = onMoveDown,
+                    )
+                },
                 modifier = Modifier.fillMaxSize(),
             ) { index, itemModifier ->
                 val podcast = state.podcasts[index]
@@ -136,6 +155,8 @@ private fun TvFolderDetailPreview() {
         Box(modifier = Modifier.background(MaterialTheme.tvColors.backgroundSunken)) {
             TvFolderDetailContent(
                 folderName = "Tech & Science",
+                sortType = PodcastsSortType.NAME_A_TO_Z,
+                onChangeSortType = {},
                 uiState = TvFolderDetailUiState.Loaded(
                     podcasts = List(6) { index -> Podcast(uuid = "podcast-$index", title = "Podcast $index") },
                 ),

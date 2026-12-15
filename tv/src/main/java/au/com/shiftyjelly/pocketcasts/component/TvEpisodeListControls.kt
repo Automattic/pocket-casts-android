@@ -12,6 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -93,6 +98,7 @@ fun <T> TvSortButton(
     modifier: Modifier = Modifier,
     onExpand: () -> Unit = {},
     leftFocusRequester: FocusRequester? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     var isExpanded by remember { mutableStateOf(false) }
 
@@ -103,7 +109,24 @@ fun <T> TvSortButton(
                 isExpanded = true
             },
             colors = TvButtonDefaults.iconButtonColors(),
-            modifier = Modifier.focusProperties { leftFocusRequester?.let { left = it } },
+            modifier = Modifier
+                .focusProperties { leftFocusRequester?.let { left = it } }
+                .then(
+                    if (onMoveDown != null) {
+                        // Nothing focusable sits directly below the button, so the default focus search
+                        // can drop focus; let the caller move it to the content underneath instead.
+                        Modifier.onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                                onMoveDown()
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             Icon(
                 painter = painterResource(IR.drawable.ic_sort),

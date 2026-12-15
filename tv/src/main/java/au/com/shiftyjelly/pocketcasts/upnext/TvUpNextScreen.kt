@@ -47,6 +47,7 @@ import au.com.shiftyjelly.pocketcasts.component.scrollAwayTopBar
 import au.com.shiftyjelly.pocketcasts.compose.loading.LoadingView
 import au.com.shiftyjelly.pocketcasts.localization.helper.RelativeDateFormatter
 import au.com.shiftyjelly.pocketcasts.localization.helper.TimeHelper
+import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.podcasts.TvPodcastDetailsScreen
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
@@ -102,7 +103,7 @@ private fun TvUpNextContent(
     uiState: TvUpNextUiState,
     onNavigateToHome: () -> Unit,
     onOpenPodcast: (String) -> Unit,
-    onPlayEpisode: (PodcastEpisode) -> Unit,
+    onPlayEpisode: (BaseEpisode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -138,9 +139,9 @@ private fun TvUpNextContent(
 
 @Composable
 private fun UpNextList(
-    episodes: List<PodcastEpisode>,
+    episodes: List<BaseEpisode>,
     onOpenPodcast: (String) -> Unit,
-    onPlayEpisode: (PodcastEpisode) -> Unit,
+    onPlayEpisode: (BaseEpisode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -149,7 +150,7 @@ private fun UpNextList(
     ScrollToTopEffect { listState.scrollToItem(0) }
     TopBarScrollReporter(listState)
     val focus = rememberTvEpisodeListFocus(episodes, listState, requestInitialFocus = false)
-    var actionsEpisode by remember { mutableStateOf<PodcastEpisode?>(null) }
+    var actionsEpisode by remember { mutableStateOf<BaseEpisode?>(null) }
     var detailsEpisode by remember { mutableStateOf<PodcastEpisode?>(null) }
 
     LazyColumn(
@@ -190,10 +191,13 @@ private fun UpNextList(
             actionContext = TvEpisodeActionContext.UpNext,
             onDismissRequest = { actionsEpisode = null },
             onShowEpisodeDetails = {
-                detailsEpisode = episode
+                detailsEpisode = episode as? PodcastEpisode
                 actionsEpisode = null
             },
-            onGoToPodcast = { onOpenPodcast(episode.podcastUuid) },
+            // Uploaded files in the queue have no podcast to open.
+            onGoToPodcast = (episode as? PodcastEpisode)?.let { podcastEpisode ->
+                { onOpenPodcast(podcastEpisode.podcastUuid) }
+            },
         )
     }
     detailsEpisode?.let { episode ->
@@ -207,7 +211,7 @@ private fun UpNextList(
 
 @Composable
 private fun UpNextHeader(
-    episodes: List<PodcastEpisode>,
+    episodes: List<BaseEpisode>,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -228,7 +232,7 @@ private fun UpNextHeader(
 }
 
 @Composable
-private fun episodeSummaryText(episodes: List<PodcastEpisode>): String {
+private fun episodeSummaryText(episodes: List<BaseEpisode>): String {
     val context = LocalContext.current
     val countText = pluralStringResource(LR.plurals.episode_count, episodes.size, episodes.size)
     val remainingMs = episodes.sumOf { episode ->

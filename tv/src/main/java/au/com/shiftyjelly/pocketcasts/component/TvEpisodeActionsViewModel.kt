@@ -3,6 +3,7 @@ package au.com.shiftyjelly.pocketcasts.component
 import androidx.lifecycle.ViewModel
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
+import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.di.IoDispatcher
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
@@ -31,17 +32,18 @@ enum class TvEpisodeActionContext(val source: SourceView, val episodeViewSource:
     NowPlaying(SourceView.PLAYER, EpisodeViewSourceType.NowPlaying),
     Starred(SourceView.STARRED, EpisodeViewSourceType.Starred),
     ListeningHistory(SourceView.LISTENING_HISTORY, EpisodeViewSourceType.ListeningHistory),
+    Files(SourceView.FILES, EpisodeViewSourceType.Files),
 }
 
 interface TvEpisodeActions {
-    fun play(episode: PodcastEpisode, source: SourceView)
-    fun playNext(episode: PodcastEpisode, source: SourceView)
-    fun playLast(episode: PodcastEpisode, source: SourceView)
-    fun markAsPlayed(episode: PodcastEpisode, source: SourceView)
-    fun markAsUnplayed(episode: PodcastEpisode, source: SourceView)
-    fun archive(episode: PodcastEpisode, source: SourceView)
-    fun unarchive(episode: PodcastEpisode, source: SourceView)
-    fun removeFromUpNext(episode: PodcastEpisode, source: SourceView)
+    fun play(episode: BaseEpisode, source: SourceView)
+    fun playNext(episode: BaseEpisode, source: SourceView)
+    fun playLast(episode: BaseEpisode, source: SourceView)
+    fun markAsPlayed(episode: BaseEpisode, source: SourceView)
+    fun markAsUnplayed(episode: BaseEpisode, source: SourceView)
+    fun archive(episode: BaseEpisode, source: SourceView)
+    fun unarchive(episode: BaseEpisode, source: SourceView)
+    fun removeFromUpNext(episode: BaseEpisode, source: SourceView)
     fun trackActionsShown(source: EpisodeViewSourceType)
 }
 
@@ -56,39 +58,41 @@ class TvEpisodeActionsViewModel @Inject constructor(
 ) : ViewModel(),
     TvEpisodeActions {
 
-    override fun play(episode: PodcastEpisode, source: SourceView) = launchWrite {
+    override fun play(episode: BaseEpisode, source: SourceView) = launchWrite {
         playbackManager.playNowSuspend(episode = episode, sourceView = source)
     }
 
-    override fun playNext(episode: PodcastEpisode, source: SourceView) = launchWrite {
+    override fun playNext(episode: BaseEpisode, source: SourceView) = launchWrite {
         playbackManager.playNext(episode = episode, source = source)
     }
 
-    override fun playLast(episode: PodcastEpisode, source: SourceView) = launchWrite {
+    override fun playLast(episode: BaseEpisode, source: SourceView) = launchWrite {
         playbackManager.playLast(episode = episode, source = source)
     }
 
-    override fun markAsPlayed(episode: PodcastEpisode, source: SourceView) = launchWrite {
+    override fun markAsPlayed(episode: BaseEpisode, source: SourceView) = launchWrite {
         episodeManager.markAsPlayedBlocking(episode, playbackManager, podcastManager)
         eventHorizon.track(EpisodeMarkedAsPlayedEvent(source = source.analyticsValue, episodeUuid = episode.uuid))
     }
 
-    override fun markAsUnplayed(episode: PodcastEpisode, source: SourceView) = launchWrite {
+    override fun markAsUnplayed(episode: BaseEpisode, source: SourceView) = launchWrite {
         episodeManager.markAsNotPlayedBlocking(episode)
         eventHorizon.track(EpisodeMarkedAsUnplayedEvent(source = source.analyticsValue, episodeUuid = episode.uuid))
     }
 
-    override fun archive(episode: PodcastEpisode, source: SourceView) = launchWrite {
+    override fun archive(episode: BaseEpisode, source: SourceView) = launchWrite {
+        // Only podcast episodes can be archived; uploaded files have no archive state to change.
+        if (episode !is PodcastEpisode) return@launchWrite
         episodeManager.archiveBlocking(episode, playbackManager)
         eventHorizon.track(EpisodeArchivedEvent(source = source.analyticsValue, episodeUuid = episode.uuid))
     }
 
-    override fun unarchive(episode: PodcastEpisode, source: SourceView) = launchWrite {
+    override fun unarchive(episode: BaseEpisode, source: SourceView) = launchWrite {
         episodeManager.unarchiveBlocking(episode)
         eventHorizon.track(EpisodeUnarchivedEvent(source = source.analyticsValue, episodeUuid = episode.uuid))
     }
 
-    override fun removeFromUpNext(episode: PodcastEpisode, source: SourceView) {
+    override fun removeFromUpNext(episode: BaseEpisode, source: SourceView) {
         playbackManager.removeEpisode(episodeToRemove = episode, source = source)
     }
 
