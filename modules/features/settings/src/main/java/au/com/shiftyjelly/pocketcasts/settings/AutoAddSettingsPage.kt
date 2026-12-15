@@ -19,8 +19,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
 import au.com.shiftyjelly.pocketcasts.compose.bars.NavigationButton
 import au.com.shiftyjelly.pocketcasts.compose.bars.ThemedTopAppBar
 import au.com.shiftyjelly.pocketcasts.compose.components.Banner
@@ -31,8 +34,10 @@ import au.com.shiftyjelly.pocketcasts.compose.components.SettingsSection
 import au.com.shiftyjelly.pocketcasts.compose.components.TextH50
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP40
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP50
+import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
+import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -161,5 +166,32 @@ private fun PodcastRow(podcast: Podcast, onClick: () -> Unit) {
             }
             TextP50(text = subtitle, color = colors.primaryText02, maxLines = 1, modifier = Modifier.fillMaxWidth())
         }
+    }
+}
+
+@Preview
+@Composable
+private fun AutoAddSettingsPageLimitReachedPreview(
+    @PreviewParameter(ThemePreviewParameterProvider::class) themeType: Theme.ThemeType,
+) {
+    AppThemeWithBackground(themeType) {
+        AutoAddSettingsPage(
+            options = listOf(
+                AutoAddOption(iconResId = IR.drawable.ic_upnext_playlast, title = "Auto add limit", subtitle = "10 episodes", onClick = {}),
+                AutoAddOption(iconResId = null, title = "If limit reached", subtitle = "Stop adding", onClick = {}),
+                AutoAddOption(iconResId = null, title = "Choose podcasts", subtitle = "1 podcast selected", onClick = {}),
+            ),
+            limitBanner = AutoAddLimitBanner(
+                description = stringResource(LR.string.settings_auto_up_next_limit_notice_stop, 10),
+                onChangeLimitClick = {},
+            ),
+            footer = stringResource(LR.string.settings_auto_up_next_limit_reached_stop_summary, 10),
+            podcasts = listOf(
+                Podcast(uuid = "preview", title = "Podcast title", autoAddToUpNext = Podcast.AutoAddUpNext.PLAY_LAST),
+            ),
+            bottomInset = 0.dp,
+            onPodcastClick = {},
+            onNavigationClick = {},
+        )
     }
 }

@@ -15,6 +15,8 @@
         ([#6512](https://github.com/Automattic/pocket-casts-android/pull/6512))
     *   Hide the TV app's "Loved by listeners of" and "You Might Like" rows when there are no recommendations, instead of showing a "Try again" button that never loads them
         ([#6533](https://github.com/Automattic/pocket-casts-android/pull/6533))
+    *   Show a notice in Auto add to Up Next settings when Up Next is at the Auto add limit and new episodes aren't being added
+        ([#6545](https://github.com/Automattic/pocket-casts-android/pull/6545))
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))
