@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 @HiltViewModel(assistedFactory = EndOfYearViewModel.Factory::class)
 class EndOfYearViewModel @AssistedInject constructor(
@@ -87,7 +88,7 @@ class EndOfYearViewModel @AssistedInject constructor(
                     podcasts = podcasts,
                 )
                 topPodcastsLink.emit(link)
-            }
+            }.onFailure { Timber.e(it, "Failed to create top podcasts list") }
         }
     }
 

@@ -317,13 +317,13 @@ private class AppReviewSignalImpl(
 ) : AppReviewSignal {
     override fun consume() {
         if (continuation.isActive) {
-            runCatching { continuation.resume(AppReviewSignal.Result.Consumed) }
+            runCatching { continuation.resume(AppReviewSignal.Result.Consumed) }.onFailure { Timber.e(it, "Failed to resume app review signal") }
         }
     }
 
     override fun ignore() {
         if (continuation.isActive) {
-            runCatching { continuation.resume(AppReviewSignal.Result.Ignored) }
+            runCatching { continuation.resume(AppReviewSignal.Result.Ignored) }.onFailure { Timber.e(it, "Failed to resume app review signal") }
         }
     }
 

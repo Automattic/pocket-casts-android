@@ -28,15 +28,15 @@ firebase = "35.2.0"
 fragment = "1.9.1"
 glance = "1.1.1"
 google-services = "4.6.0"
-hilt = "2.60.1"
+hilt = "2.61"
 hilt-compiler = "1.4.0"
 horologist = "0.8.4-alpha"
 java = "17"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 kotlin-coroutines = "1.11.0"
-ksp = "2.3.14"
+ksp = "2.3.15"
 ktlint = "1.8.0"
-ktlint-compose-rules = "0.6.8"
+ktlint-compose-rules = "0.6.10"
 lifecycle = "2.11.0"
 lottie = "6.7.1"
 measure-builds = "3.2.2"
@@ -64,6 +64,7 @@ wordpress-lint = "2.2.0"
 work = "2.12.0"
 credentials = "1.6.0"
 google-id = "1.2.1"
+lustro = "0.1.0"
 
 [libraries]
 # JNA (required by UniFFI-generated fingerprint bindings)
@@ -208,6 +209,20 @@ okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okHttp-logging = { module = "com.squareup.okhttp3:logging-interceptor", version.ref = "okhttp" }
 okHttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }
 
+# Lustro debug console
+lustro = { module = "io.github.twinsen81:lustro", version.ref = "lustro" }
+lustro-noop = { module = "io.github.twinsen81:lustro-noop", version.ref = "lustro" }
+lustro-logs = { module = "io.github.twinsen81:lustro-logs", version.ref = "lustro" }
+lustro-logs-noop = { module = "io.github.twinsen81:lustro-logs-noop", version.ref = "lustro" }
+lustro-prefs = { module = "io.github.twinsen81:lustro-prefs", version.ref = "lustro" }
+lustro-prefs-noop = { module = "io.github.twinsen81:lustro-prefs-noop", version.ref = "lustro" }
+lustro-screen = { module = "io.github.twinsen81:lustro-screen", version.ref = "lustro" }
+lustro-screen-noop = { module = "io.github.twinsen81:lustro-screen-noop", version.ref = "lustro" }
+lustro-sqlite = { module = "io.github.twinsen81:lustro-sqlite", version.ref = "lustro" }
+lustro-sqlite-noop = { module = "io.github.twinsen81:lustro-sqlite-noop", version.ref = "lustro" }
+lustro-work = { module = "io.github.twinsen81:lustro-work", version.ref = "lustro" }
+lustro-work-noop = { module = "io.github.twinsen81:lustro-work-noop", version.ref = "lustro" }
+
 # Protobuf
 # For Android users, it's recommended to use protobuf Java Lite runtime because of its smaller code size.
 # Java Lite runtime also works better with Proguard because it doesn't rely on Java reflection and is optimized
@@ -299,7 +314,7 @@ compose-webview = "io.github.kevinnzou:compose-webview:0.33.6"
 desugar-jdk = "com.android.tools:desugar_jdk_libs:2.1.5"
 device-names = "com.jaredrummler:android-device-names:2.1.1"
 encryptedlogging = "com.automattic:encryptedlogging:1.1.2"
-eventhorizon = "com.automattic:eventhorizon:pocket-casts-2026-12-04_08-02-46"
+eventhorizon = "com.automattic:eventhorizon:pocket-casts-2026-12-05_02-05-32"
 engage = "com.google.android.engage:engage-core:1.6.0"
 flexbox = "com.google.android.flexbox:flexbox:3.0.0"
 guava = "com.google.guava:guava:33.8.0-android" # Required to fix conflict between versions in exoplayer and workmanager

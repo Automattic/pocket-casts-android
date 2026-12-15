@@ -61,6 +61,7 @@ import au.com.shiftyjelly.pocketcasts.theme.TvButtonDefaults
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
 import kotlinx.coroutines.delay
+import timber.log.Timber
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
@@ -92,7 +93,7 @@ internal fun TvEmailSignInForm(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
             ),
-            keyboardActions = KeyboardActions(onNext = { runCatching { passwordFocusRequester.requestFocus() } }),
+            keyboardActions = KeyboardActions(onNext = { runCatching { passwordFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") } }),
         )
         TvSignInTextField(
             value = state.password,

@@ -50,6 +50,7 @@ import au.com.shiftyjelly.pocketcasts.component.TvTile
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
+import timber.log.Timber
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -71,12 +72,12 @@ internal fun TvSearchField(
     LaunchedEffect(editing) {
         currentOnEditingChange(editing)
         if (editing) {
-            runCatching { fieldFocusRequester.requestFocus() }
+            runCatching { fieldFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
             keyboardController?.show()
         } else {
             keyboardController?.hide()
             if (restoreRestFocus) {
-                runCatching { restFocusRequester.requestFocus() }
+                runCatching { restFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
                 restoreRestFocus = false
             }
         }

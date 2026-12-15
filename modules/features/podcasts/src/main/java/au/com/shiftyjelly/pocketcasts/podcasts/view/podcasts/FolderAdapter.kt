@@ -64,7 +64,7 @@ class FolderAdapter(
     }
 
     override fun getItemViewType(position: Int): Int {
-        return when (getItem(position)) {
+        return when (checkNotNull(getItem(position))) {
             is FolderItem.Podcast -> AdapterViewTypeIds.PODCAST_ID
             is FolderItem.Folder -> AdapterViewTypeIds.FOLDER_ID
         }
@@ -101,7 +101,7 @@ class FolderAdapter(
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-        when (val item = getItem(position)) {
+        when (val item: FolderItem = getItem(position)) {
             is FolderItem.Podcast -> (holder as PodcastViewHolder).bind(item.podcast, badgeType, podcastUuidToBadge, clickListener)
             is FolderItem.Folder -> (holder as FolderViewHolder).bind(item.folder, item.podcasts, badgeType, podcastUuidToBadge)
         }
