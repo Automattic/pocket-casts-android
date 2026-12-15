@@ -417,7 +417,7 @@ enum class Feature(
     MEDIA_ACTION_BOOKMARK(
         key = "media_action_bookmark",
         title = "Add Bookmark media action in notifications, Android Auto and Automotive",
-        defaultValue = BuildConfig.DEBUG,
+        defaultValue = true,
         tier = FeatureTier.Free,
         hasFirebaseRemoteFlag = true,
         hasDevToggle = true,
