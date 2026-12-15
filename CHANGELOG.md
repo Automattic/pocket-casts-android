@@ -15,6 +15,8 @@
         ([#6512](https://github.com/Automattic/pocket-casts-android/pull/6512))
     *   Hide the TV app's "Loved by listeners of" and "You Might Like" rows when there are no recommendations, instead of showing a "Try again" button that never loads them
         ([#6533](https://github.com/Automattic/pocket-casts-android/pull/6533))
+    *   Fix Auto Restart Sleep Timer not restarting the timer when playback resumes within 5 minutes, including after adding time
+        ([#6406](https://github.com/Automattic/pocket-casts-android/pull/6406))
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))
