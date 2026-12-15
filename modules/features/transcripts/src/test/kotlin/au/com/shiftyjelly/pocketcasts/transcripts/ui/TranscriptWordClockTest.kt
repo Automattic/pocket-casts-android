@@ -160,6 +160,55 @@ class TranscriptWordClockTest {
     }
 
     @Test
+    fun `takes the new offset at once after a seek across an ad`() {
+        play(2000) { it + 2000 }
+        nowMs += FRAME_MS
+        positionMs += 700_000
+
+        assertEquals(positionMs - 97_000, clock.update(nowMs, positionMs, positionMs - 97_000))
+        val after = play(1000) { it - 97_000 }
+        assertEquals(positionMs - 97_000, after.last())
+    }
+
+    @Test
+    fun `takes the new offset at once after a seek back across an ad`() {
+        play(2000) { it - 97_000 }
+        nowMs += FRAME_MS
+        positionMs -= 700_000
+
+        assertEquals(positionMs + 2000, clock.update(nowMs, positionMs, positionMs + 2000))
+    }
+
+    @Test
+    fun `takes the first measurement after a seek even when the mapping answers late`() {
+        play(2000) { it + 2000 }
+        nowMs += FRAME_MS
+        positionMs += 700_000
+        play(500) { null }
+
+        assertEquals(positionMs + FRAME_MS - 97_000, play(FRAME_MS) { it - 97_000 }.single())
+    }
+
+    @Test
+    fun `notices a seek after a long pause`() {
+        play(2000) { it + 2000 }
+        nowMs += 10 * 60_000
+        positionMs += 700_000
+
+        assertEquals(positionMs - 97_000, clock.update(nowMs, positionMs, positionMs - 97_000))
+    }
+
+    @Test
+    fun `takes the first measurement at once after a paused seek the mapping hadn't reached`() {
+        play(2000) { it + 2000 }
+        nowMs += 5000
+        positionMs += 700_000
+        clock.sync(nowMs, positionMs, null)
+
+        assertEquals(positionMs + FRAME_MS - 97_000, play(FRAME_MS) { it - 97_000 }.single())
+    }
+
+    @Test
     fun `a one-off update takes the measurement at once`() {
         assertEquals(positionMs + 2000, clock.sync(nowMs, positionMs, positionMs + 2000))
     }
