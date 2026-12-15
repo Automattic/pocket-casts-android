@@ -11,6 +11,7 @@ fastlane/ @Automattic/apps-infra-tooling
 .github/workflows/ @Automattic/apps-infra-tooling
 .github/dependabot.yml @Automattic/apps-infra-tooling
 Dangerfile* @Automattic/apps-infra-tooling
+.gitleaks* @Automattic/apps-infra-tooling
 
 # Toolchain and environment pins
 .java-version @Automattic/apps-infra-tooling
