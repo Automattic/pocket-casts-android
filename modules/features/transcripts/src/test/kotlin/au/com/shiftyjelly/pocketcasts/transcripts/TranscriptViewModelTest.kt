@@ -13,8 +13,6 @@ import au.com.shiftyjelly.pocketcasts.models.type.EpisodeDownloadStatus
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.payment.PaymentClient
-import au.com.shiftyjelly.pocketcasts.payment.PaymentDataSource
-import au.com.shiftyjelly.pocketcasts.payment.PaymentResultCode
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.chat.ChatManager
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.ChapterSeekResult
@@ -106,17 +104,14 @@ class TranscriptViewModelTest {
         viewModel = createViewModel()
     }
 
-    private fun createViewModel(
-        source: TranscriptViewModel.Source = TranscriptViewModel.Source.Player,
-        paymentClient: PaymentClient = PaymentClient.test(),
-    ) = TranscriptViewModel(
+    private fun createViewModel(source: TranscriptViewModel.Source = TranscriptViewModel.Source.Player) = TranscriptViewModel(
         context = context,
         transcriptManager = transcriptManager,
         episodeManager = episodeManager,
         userManager = mock {
             on { getSignInState() } doReturn signInStateFlow.asFlowable()
         },
-        paymentClient = paymentClient,
+        paymentClient = PaymentClient.test(),
         eventHorizon = EventHorizon(eventSink),
         source = source,
         sharingClient = object : TranscriptSharingClient {
@@ -290,44 +285,8 @@ class TranscriptViewModelTest {
         viewModel.uiState.test {
             val state = awaitItem()
 
-            // Free trial is available by default in the test PaymentClient
-            assertEquals(UiState.Empty.copy(paywallOffer = PaywallOffer.FreeTrial), state)
-        }
-    }
-
-    @Test
-    fun `paywall offer is intro offer when intro offer is enabled`() = runTest {
-        FeatureFlag.setEnabled(Feature.INTRO_PLUS_OFFER_ENABLED, true)
-        viewModel = createViewModel()
-
-        viewModel.uiState.test {
-            assertEquals(PaywallOffer.IntroOffer(discountPercent = 50), awaitItem().paywallOffer)
-        }
-    }
-
-    @Test
-    fun `paywall offer is none when plans fail to load`() = runTest {
-        val dataSource = PaymentDataSource.fake().apply {
-            loadedProductsResultCode = PaymentResultCode.Unknown(0)
-        }
-        viewModel = createViewModel(paymentClient = PaymentClient.test(dataSource))
-
-        viewModel.uiState.test {
-            assertEquals(PaywallOffer.None, awaitItem().paywallOffer)
-        }
-    }
-
-    @Test
-    fun `paywall offer is none when trial is unavailable`() = runTest {
-        val dataSource = PaymentDataSource.fake().apply {
-            loadedProducts = loadedProducts.map { product ->
-                product.copy(pricingPlans = product.pricingPlans.copy(offerPlans = emptyList()))
-            }
-        }
-        viewModel = createViewModel(paymentClient = PaymentClient.test(dataSource))
-
-        viewModel.uiState.test {
-            assertEquals(PaywallOffer.None, awaitItem().paywallOffer)
+            // Set free trial flag because it is avaialable by default in the test PaymentClient
+            assertEquals(UiState.Empty.copy(isFreeTrialAvailable = true), state)
         }
     }
 

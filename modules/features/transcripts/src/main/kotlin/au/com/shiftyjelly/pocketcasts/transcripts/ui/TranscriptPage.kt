@@ -197,7 +197,7 @@ fun TranscriptPage(
 
                 if (uiState.isPaywallVisible) {
                     TranscriptsPaywall(
-                        paywallOffer = uiState.paywallOffer,
+                        isFreeTrialAvailable = uiState.isFreeTrialAvailable,
                         onClickSubscribe = onClickSubscribe,
                         theme = theme,
                         contentPadding = paywallPadding,
