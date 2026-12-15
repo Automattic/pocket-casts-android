@@ -12,6 +12,8 @@
     *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
         ([#6465](https://github.com/Automattic/pocket-casts-android/pull/6465))
 *   Bug Fixes
+    *   Hide the TV app's "Loved by listeners of" and "You Might Like" rows when there are no recommendations, instead of showing a "Try again" button that never loads them
+        ([#6533](https://github.com/Automattic/pocket-casts-android/pull/6533))
     *   Keep the episode in the car's media player when another app starts playing on Android Automotive, instead of clearing it
         ([#6561](https://github.com/Automattic/pocket-casts-android/pull/6561))
     *   Fix the Save Preferences button on the notifications prompt being cut off with large font or display sizes
