@@ -69,6 +69,16 @@ class PodcastDaoTest {
     }
 
     @Test
+    fun updateRefreshPersistsTheWebsiteUrl() = runTest {
+        val uuid = UUID.randomUUID().toString()
+        podcastDao.insertSuspend(Podcast(uuid = uuid, isSubscribed = true, podcastUrl = "https://old.example.com/"))
+
+        podcastDao.updateRefreshFor(uuid, podcastUrl = "https://new.example.com/")
+
+        assertEquals("https://new.example.com/", podcastDao.findByUuidBlocking(uuid)?.podcastUrl)
+    }
+
+    @Test
     fun testInsertPodcast() {
         val uuid = UUID.randomUUID().toString()
         podcastDao.insertBlocking(Podcast(uuid = uuid, isSubscribed = true))
@@ -256,7 +266,7 @@ class PodcastDaoTest {
         return Triple(podcast1, podcast2, unsubscribed)
     }
 
-    private suspend fun PodcastDao.updateRefreshFor(uuid: String, networkListId: String?) = updateRefresh(
+    private suspend fun PodcastDao.updateRefreshFor(uuid: String, networkListId: String? = null, podcastUrl: String? = null) = updateRefresh(
         uuid = uuid,
         title = "Analog(ue)",
         author = "Relay",
@@ -269,5 +279,6 @@ class PodcastDaoTest {
         explicit = null,
         webFeed = false,
         networkListId = networkListId,
+        podcastUrl = podcastUrl,
     )
 }
