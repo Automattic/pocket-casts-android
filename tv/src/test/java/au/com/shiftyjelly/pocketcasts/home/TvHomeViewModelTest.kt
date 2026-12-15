@@ -873,9 +873,7 @@ class TvHomeViewModelTest {
         whenever(upNextDao.getUpNextBaseEpisodes(any())).thenReturn(
             listOf(episode(uuid = "episode-1", podcastUuid = "podcast-1")),
         )
-        val playingState = mock<PlaybackState> {
-            on { isPlaying } doReturn true
-        }
+        val playingState = PlaybackState(state = PlaybackState.State.PLAYING)
         whenever(playbackManager.playbackStateFlow).thenReturn(flowOf(playingState))
 
         val viewModel = createViewModel()
@@ -1007,10 +1005,7 @@ class TvHomeViewModelTest {
         whenever(upNextDao.getUpNextBaseEpisodes(any())).thenReturn(
             listOf(episode(uuid = "episode-1", podcastUuid = "podcast-1")),
         )
-        val playing = mock<PlaybackState> {
-            on { isPlaying } doReturn true
-            on { episodeUuid } doReturn "episode-1"
-        }
+        val playing = PlaybackState(state = PlaybackState.State.PLAYING, episodeUuid = "episode-1")
         whenever(playbackManager.playbackStateFlow).thenReturn(
             flow {
                 emit(playing)
