@@ -657,30 +657,22 @@ sealed interface PaywallOffer {
 }
 
 // Mirrors the offer the upsell flow selects, so the paywall CTA matches what the user sees next
-internal fun findPaywallOffer(subscriptionPlans: SubscriptionPlans, isInstallment: Boolean): PaywallOffer {
-    val offer = if (FeatureFlag.isEnabled(Feature.INTRO_PLUS_OFFER_ENABLED)) {
-        SubscriptionOffer.IntroOffer
-    } else {
-        SubscriptionOffer.Trial
-    }
+private fun findPaywallOffer(subscriptionPlans: SubscriptionPlans, isInstallment: Boolean): PaywallOffer {
+    val isIntroOffer = FeatureFlag.isEnabled(Feature.INTRO_PLUS_OFFER_ENABLED)
+    val offer = if (isIntroOffer) SubscriptionOffer.IntroOffer else SubscriptionOffer.Trial
     val offerPlan = subscriptionPlans
         .findOfferPlan(SubscriptionTier.Plus, BillingCycle.Yearly, offer, isInstallment)
         .getOrNull()
         ?: return PaywallOffer.None
-    return when (offer) {
-        SubscriptionOffer.IntroOffer -> offerPlan.introDiscountPercent()
-            ?.let(PaywallOffer::IntroOffer)
-            ?: PaywallOffer.None
-
-        else -> PaywallOffer.FreeTrial
-    }
+    if (!isIntroOffer) return PaywallOffer.FreeTrial
+    return offerPlan.introDiscountPercent()?.let(PaywallOffer::IntroOffer) ?: PaywallOffer.None
 }
 
 private fun SubscriptionPlan.WithOffer.introDiscountPercent(): Int? {
-    val introPrice = pricingPhases.firstOrNull()?.price?.amount ?: return null
-    val regularPrice = pricingPhases.lastOrNull()?.price?.amount ?: return null
-    if (pricingPhases.size < 2 || regularPrice.signum() <= 0) return null
-    val introFraction = introPrice.divide(regularPrice, 4, RoundingMode.HALF_UP)
+    if (pricingPhases.size < 2) return null
+    val regularPrice = recurringPrice.amount
+    if (regularPrice.signum() <= 0) return null
+    val introFraction = pricingPhases.first().price.amount.divide(regularPrice, 4, RoundingMode.HALF_UP)
     return BigDecimal.ONE.minus(introFraction).movePointRight(2).setScale(0, RoundingMode.HALF_UP).toInt()
         .takeIf { it > 0 }
 }
