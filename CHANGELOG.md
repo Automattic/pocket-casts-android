@@ -1,5 +1,18 @@
 8.28
 -----
+*   Bug Fixes
+    *   Stop showing a playback error when the player times out while being released
+        ([#6503](https://github.com/Automattic/pocket-casts-android/pull/6503))
+    *   Fix the app freezing when opening Up Next from the full screen player with a very large Up Next
+        ([#6504](https://github.com/Automattic/pocket-casts-android/pull/6504))
+    *   Fix the Add File screen showing the previous file's artwork when adding several files in one session
+        ([#6515](https://github.com/Automattic/pocket-casts-android/pull/6515))
+    *   Update a podcast's website link when the podcast's website changes
+        ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
+    *   Show Up Next on Android Automotive's playing screen so drivers can pick another episode from it
+        ([#6512](https://github.com/Automattic/pocket-casts-android/pull/6512))
+    *   Hide the TV app's "Loved by listeners of" and "You Might Like" rows when there are no recommendations, instead of showing a "Try again" button that never loads them
+        ([#6533](https://github.com/Automattic/pocket-casts-android/pull/6533))
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))
