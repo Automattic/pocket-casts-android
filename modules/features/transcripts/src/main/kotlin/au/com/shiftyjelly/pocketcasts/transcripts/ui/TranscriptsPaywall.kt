@@ -50,12 +50,13 @@ import au.com.shiftyjelly.pocketcasts.compose.plusGoldLight
 import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.images.R
+import au.com.shiftyjelly.pocketcasts.transcripts.PaywallOffer
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme.ThemeType
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
 internal fun TranscriptsPaywall(
-    isFreeTrialAvailable: Boolean,
+    paywallOffer: PaywallOffer,
     onClickSubscribe: () -> Unit,
     modifier: Modifier = Modifier,
     theme: TranscriptTheme = TranscriptTheme.default(MaterialTheme.theme.colors),
@@ -136,10 +137,14 @@ internal fun TranscriptsPaywall(
             LocalRippleConfiguration provides RippleConfiguration(color = Color.Black),
         ) {
             RowButton(
-                text = if (isFreeTrialAvailable) {
-                    stringResource(LR.string.profile_start_free_trial)
-                } else {
-                    stringResource(LR.string.onboarding_subscribe_to_plus)
+                text = when (paywallOffer) {
+                    is PaywallOffer.IntroOffer -> {
+                        stringResource(LR.string.onboarding_upgrade_intro_offer_claim, paywallOffer.discountPercent)
+                    }
+
+                    PaywallOffer.FreeTrial -> stringResource(LR.string.profile_start_free_trial)
+
+                    PaywallOffer.None -> stringResource(LR.string.onboarding_subscribe_to_plus)
                 },
                 textColor = Color.Black,
                 fontSize = 18.sp,
@@ -165,7 +170,7 @@ private fun TranscriptsPaywallPreview(
 ) {
     AppThemeWithBackground(theme) {
         TranscriptsPaywall(
-            isFreeTrialAvailable = false,
+            paywallOffer = PaywallOffer.None,
             onClickSubscribe = {},
         )
     }
@@ -185,7 +190,7 @@ private fun TranscriptsPaywallPreview(
                     .background(transcriptTheme.background),
             ) {
                 TranscriptsPaywall(
-                    isFreeTrialAvailable = true,
+                    paywallOffer = PaywallOffer.IntroOffer(discountPercent = 50),
                     theme = transcriptTheme,
                     onClickSubscribe = {},
                 )
