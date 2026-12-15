@@ -1435,7 +1435,7 @@ class MediaSessionManager(
                     }
                 }
 
-                MediaNotificationControls.Bookmark -> addCustomAction(stateBuilder, APP_ACTION_ADD_BOOKMARK, "Add bookmark", IR.drawable.ic_bookmark)
+                MediaNotificationControls.Bookmark -> addCustomAction(stateBuilder, APP_ACTION_ADD_BOOKMARK, context.getString(LR.string.add_bookmark), IR.drawable.ic_bookmark)
             }
         }
     }
@@ -1504,12 +1504,16 @@ class MediaSessionManager(
             }
         }
 
-        private fun onAddBookmark(fromMediaAction: Boolean = false) {
+        private fun onAddBookmark(fromMediaAction: Boolean) {
             logEvent("add bookmark")
             scope.launch(Dispatchers.Main) {
-                val isAndroidAuto = Util.isAndroidAutoConnectedFlow(context).first()
-                // Serialized so a double tap finds the first bookmark instead of adding a duplicate.
-                commandMutex.withLock { bookmarkHelper.handleAddBookmarkAction(context, isAndroidAuto, fromMediaAction) }
+                try {
+                    val isAndroidAuto = Util.isAndroidAutoConnectedFlow(context).first()
+                    // Serialized so a double tap finds the first bookmark instead of adding a duplicate.
+                    commandMutex.withLock { bookmarkHelper.handleAddBookmarkAction(context, isAndroidAuto, fromMediaAction) }
+                } catch (e: Exception) {
+                    Timber.e(e, "Add bookmark failed")
+                }
             }
         }
 
@@ -1544,7 +1548,7 @@ class MediaSessionManager(
 
         private fun handleMediaButtonAction(action: HeadphoneAction) {
             when (action) {
-                HeadphoneAction.ADD_BOOKMARK -> onAddBookmark()
+                HeadphoneAction.ADD_BOOKMARK -> onAddBookmark(fromMediaAction = false)
 
                 HeadphoneAction.SKIP_FORWARD -> {
                     val sourceView = mediaButtonSource

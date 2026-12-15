@@ -59,14 +59,13 @@ class InsertMissingDefaultsTest {
         assertEquals(
             listOf(
                 MediaNotificationControls.PlaybackSpeed,
-                MediaNotificationControls.Star,
+                MediaNotificationControls.Archive,
                 MediaNotificationControls.MarkAsPlayed,
                 MediaNotificationControls.Bookmark,
+                MediaNotificationControls.Star,
                 MediaNotificationControls.PlayNext,
-                MediaNotificationControls.Archive,
-            ).toSet(),
-            setting.value.toSet(),
+            ),
+            setting.value,
         )
-        assertEquals(MediaNotificationControls.Bookmark, setting.value[3])
     }
 }

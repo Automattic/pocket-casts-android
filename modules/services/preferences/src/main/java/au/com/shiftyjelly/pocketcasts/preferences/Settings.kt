@@ -29,8 +29,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.model.PodcastGridLayoutType
 import au.com.shiftyjelly.pocketcasts.preferences.model.SelectedPlaylist
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfItem
 import au.com.shiftyjelly.pocketcasts.preferences.model.ThemeSetting
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.RemoteConfigFetchSettings
 import com.automattic.eventhorizon.UpNextSwipeActionType
 import com.automattic.eventhorizon.UploadedFilesSortType
@@ -242,14 +240,16 @@ interface Settings : RemoteConfigFetchSettings {
                 get() = listOf(PlaybackSpeed, Star, MarkAsPlayed, Bookmark, PlayNext, Archive)
             val items by lazy { All.associateBy { it.key } }
 
-            val isBookmarkEnabled get() = FeatureFlag.isEnabled(Feature.MEDIA_ACTION_BOOKMARK)
-
-            val maxVisibleOptions get() = if (isBookmarkEnabled) 4 else 3
+            fun maxVisibleOptions(isBookmarkEnabled: Boolean) = if (isBookmarkEnabled) 4 else 3
 
             /** The actions to show in a media session: the top [maxVisibleOptions], skipping Bookmark when it's unavailable. */
-            fun visibleItems(items: List<MediaNotificationControls>, canAddBookmark: Boolean): List<MediaNotificationControls> {
+            fun visibleItems(
+                items: List<MediaNotificationControls>,
+                isBookmarkEnabled: Boolean,
+                canAddBookmark: Boolean,
+            ): List<MediaNotificationControls> {
                 val showBookmark = isBookmarkEnabled && canAddBookmark
-                return items.filter { it != Bookmark || showBookmark }.take(maxVisibleOptions)
+                return items.filter { it != Bookmark || showBookmark }.take(maxVisibleOptions(isBookmarkEnabled))
             }
 
             private const val ARCHIVE_KEY = "default_media_control_archive"

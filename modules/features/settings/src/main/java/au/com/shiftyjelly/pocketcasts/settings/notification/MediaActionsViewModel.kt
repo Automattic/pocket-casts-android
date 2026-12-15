@@ -31,9 +31,10 @@ class MediaActionsViewModel @Inject constructor(
         val customActionsVisibility: Boolean = false,
         val nextPreviousTrackSkipButtons: Boolean = false,
         val actions: List<MenuAction> = emptyList(),
-        val chooseCount: Int = MediaNotificationControls.maxVisibleOptions,
-        val isBookmarkEnabled: Boolean = MediaNotificationControls.isBookmarkEnabled,
-    )
+        val isBookmarkEnabled: Boolean = FeatureFlag.isEnabled(Feature.MEDIA_ACTION_BOOKMARK),
+    ) {
+        val chooseCount get() = MediaNotificationControls.maxVisibleOptions(isBookmarkEnabled)
+    }
 
     private val mutableState = MutableStateFlow(State())
     val state: StateFlow<State> = mutableState.asStateFlow()
@@ -59,7 +60,6 @@ class MediaActionsViewModel @Inject constructor(
                                 showPlusBadge = it == MediaNotificationControls.Bookmark,
                             )
                         },
-                    chooseCount = MediaNotificationControls.maxVisibleOptions,
                     isBookmarkEnabled = isBookmarkEnabled,
                 )
             }

@@ -170,7 +170,6 @@ private fun MediaActionsPagePreview(@PreviewParameter(ThemePreviewParameterProvi
                     MenuAction("6", LR.string.archive, R.drawable.ic_archive),
                 ),
                 customActionsVisibility = true,
-                chooseCount = 4,
                 isBookmarkEnabled = true,
             ),
             onBackPress = {},

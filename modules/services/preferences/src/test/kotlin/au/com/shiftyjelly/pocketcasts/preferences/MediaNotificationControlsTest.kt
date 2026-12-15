@@ -1,25 +1,16 @@
-package au.com.shiftyjelly.pocketcasts.repositories.playback
+package au.com.shiftyjelly.pocketcasts.preferences
 
 import au.com.shiftyjelly.pocketcasts.preferences.Settings.MediaNotificationControls
-import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
 
-class VisibleMediaControlsTest {
-
-    @get:Rule
-    val featureFlagRule = InMemoryFeatureFlagRule()
+class MediaNotificationControlsTest {
 
     private val defaults = MediaNotificationControls.All
 
     @Test
     fun `plus users see the top 4 actions, with bookmark in slot 4`() {
-        FeatureFlag.setEnabled(Feature.MEDIA_ACTION_BOOKMARK, true)
-
-        val result = MediaNotificationControls.visibleItems(defaults, canAddBookmark = true)
+        val result = MediaNotificationControls.visibleItems(defaults, isBookmarkEnabled = true, canAddBookmark = true)
 
         assertEquals(
             listOf(
@@ -34,9 +25,7 @@ class VisibleMediaControlsTest {
 
     @Test
     fun `free users don't see bookmark, and the next action takes its slot`() {
-        FeatureFlag.setEnabled(Feature.MEDIA_ACTION_BOOKMARK, true)
-
-        val result = MediaNotificationControls.visibleItems(defaults, canAddBookmark = false)
+        val result = MediaNotificationControls.visibleItems(defaults, isBookmarkEnabled = true, canAddBookmark = false)
 
         assertEquals(
             listOf(
@@ -51,9 +40,7 @@ class VisibleMediaControlsTest {
 
     @Test
     fun `with the flag off, the top 3 show without bookmark`() {
-        FeatureFlag.setEnabled(Feature.MEDIA_ACTION_BOOKMARK, false)
-
-        val result = MediaNotificationControls.visibleItems(defaults, canAddBookmark = true)
+        val result = MediaNotificationControls.visibleItems(defaults, isBookmarkEnabled = false, canAddBookmark = true)
 
         assertEquals(
             listOf(

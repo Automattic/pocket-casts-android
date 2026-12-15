@@ -35,7 +35,7 @@ class BookmarkHelper(
     suspend fun handleAddBookmarkAction(
         context: Context,
         isAndroidAutoConnected: Boolean,
-        fromMediaAction: Boolean = false,
+        fromMediaAction: Boolean,
     ) {
         if (!shouldAllowAddBookmark()) return
         if (context.isAppForeground() &&

@@ -35,14 +35,13 @@ import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
-import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
@@ -148,7 +147,7 @@ internal class Media3SessionCallback(
 
             APP_ACTION_PLAY_NEXT -> launchCommandFuture("Play next") { playbackManager.playNextInQueue() }
 
-            APP_ACTION_ADD_BOOKMARK -> launchCommandFuture(tag = "Bookmark", context = Dispatchers.Main) { addBookmark(fromMediaAction = true) }
+            APP_ACTION_ADD_BOOKMARK -> launchCommandFuture("Bookmark") { addBookmark(fromMediaAction = true) }
 
             else -> Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
         }
@@ -333,9 +332,9 @@ internal class Media3SessionCallback(
      * actual outcome — [SessionResult.RESULT_SUCCESS] on completion or
      * [SessionError.ERROR_UNKNOWN] on failure.
      */
-    private fun launchCommandFuture(tag: String, context: CoroutineContext = EmptyCoroutineContext, block: suspend () -> Unit): ListenableFuture<SessionResult> {
+    private fun launchCommandFuture(tag: String, block: suspend () -> Unit): ListenableFuture<SessionResult> {
         val future = SettableFuture.create<SessionResult>()
-        scope.launch(context) {
+        scope.launch {
             commandMutex.withLock {
                 try {
                     block()
@@ -349,7 +348,7 @@ internal class Media3SessionCallback(
         return future
     }
 
-    private suspend fun addBookmark(fromMediaAction: Boolean = false) {
+    private suspend fun addBookmark(fromMediaAction: Boolean) = withContext(Dispatchers.Main) {
         val isAutoConnected = Util.isAndroidAutoConnectedFlow(contextProvider()).first()
         bookmarkHelper.handleAddBookmarkAction(contextProvider(), isAutoConnected, fromMediaAction)
     }
@@ -357,9 +356,9 @@ internal class Media3SessionCallback(
     private fun handleMediaButtonAction(action: HeadphoneAction) {
         when (action) {
             HeadphoneAction.ADD_BOOKMARK -> {
-                scope.launch(Dispatchers.Main) {
+                scope.launch {
                     try {
-                        addBookmark()
+                        addBookmark(fromMediaAction = false)
                     } catch (e: Exception) {
                         Timber.e(e, "Add bookmark failed")
                     }
