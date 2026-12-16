@@ -434,6 +434,8 @@ class BrowseTreeProvider @Inject constructor(
         Timber.d("Loading discover root")
         val discoverFeed = try {
             listRepository.getDiscoverFeed()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LogBuffer.e(Settings.LOG_TAG_AUTO, e, "Error loading discover feed")
             return emptyList()
@@ -460,6 +462,7 @@ class BrowseTreeProvider @Inject constructor(
                 Timber.d("Loading discover feed ${discoverItem.source}")
                 listRepository.getListFeedResult(url = discoverItem.source, authenticated = discoverItem.authenticated)
                     .onFailure {
+                        if (it is CancellationException) throw it
                         LogBuffer.e(Settings.LOG_TAG_AUTO, it, "Error loading discover list ${discoverItem.source}")
                     }
                     .getOrNull()

@@ -157,12 +157,8 @@ class AutomotiveApplication :
     }
 
     // Car makers only have logcat to debug the media browser providers
-    private class ReleaseErrorTree : Timber.Tree() {
+    private class ReleaseErrorTree : Timber.DebugTree() {
         override fun isLoggable(tag: String?, priority: Int) = priority >= Log.ERROR && tag == Settings.LOG_TAG_AUTO
-
-        override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
-            Log.println(priority, Settings.LOG_TAG_AUTO, message)
-        }
     }
 
     private fun setupFeatureFlags() {
