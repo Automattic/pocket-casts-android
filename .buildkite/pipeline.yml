@@ -48,7 +48,7 @@ steps:
             even-if-skipped: true
 
   - label: ":fastlane: fastlane Helper Tests"
-    command: ruby fastlane/test/helpers_test.rb
+    command: ruby fastlane/test/helpers_test.rb && ruby fastlane/test/release_bundle_test.rb
     plugins: [ $CI_TOOLKIT ]
 
   - label: 'Unit tests'
