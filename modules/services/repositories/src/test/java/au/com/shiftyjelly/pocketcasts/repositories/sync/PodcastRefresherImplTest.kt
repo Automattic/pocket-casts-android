@@ -76,6 +76,7 @@ class PodcastRefresherImplTest {
             webFeed = podcast.webFeed,
             networkListId = podcast.networkListId,
             podcastUrl = podcast.podcastUrl,
+            isPrivate = podcast.isPrivate,
         )
     }
 
@@ -100,6 +101,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -124,6 +126,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -148,6 +151,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -172,6 +176,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -198,6 +203,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -222,6 +228,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -246,6 +253,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -270,6 +278,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -294,6 +303,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -318,6 +328,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -342,6 +353,7 @@ class PodcastRefresherImplTest {
             webFeed = true,
             networkListId = existingPodcast.networkListId,
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -376,6 +388,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -404,6 +417,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -428,6 +442,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = "cdb75bc0-9f5a-4217-b1ca-f573821a7913",
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -452,6 +467,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = "cdb75bc0-9f5a-4217-b1ca-f573821a7913",
             podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -476,6 +492,7 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = "https://new.example.com/",
+            isPrivate = existingPodcast.isPrivate,
         )
     }
 
@@ -500,6 +517,57 @@ class PodcastRefresherImplTest {
             webFeed = existingPodcast.webFeed,
             networkListId = existingPodcast.networkListId,
             podcastUrl = "https://example.com/",
+            isPrivate = existingPodcast.isPrivate,
+        )
+    }
+
+    @Test
+    fun `updatePodcastIfRequired updates when the podcast becomes public`() = runTest {
+        val existingPodcast = createPodcast(isPrivate = true)
+        val updatedPodcast = existingPodcast.copy(isPrivate = false)
+
+        podcastRefresher.updatePodcastIfRequired(existingPodcast, updatedPodcast)
+
+        verify(podcastDao).updateRefresh(
+            uuid = existingPodcast.uuid,
+            title = existingPodcast.title,
+            author = existingPodcast.author,
+            podcastCategory = existingPodcast.podcastCategory,
+            podcastDescription = existingPodcast.podcastDescription,
+            estimatedNextEpisode = existingPodcast.estimatedNextEpisode,
+            episodeFrequency = existingPodcast.episodeFrequency,
+            refreshAvailable = existingPodcast.refreshAvailable,
+            fundingUrl = existingPodcast.fundingUrl,
+            explicit = existingPodcast.explicit,
+            webFeed = existingPodcast.webFeed,
+            networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = false,
+        )
+    }
+
+    @Test
+    fun `updatePodcastIfRequired updates when the podcast becomes private`() = runTest {
+        val existingPodcast = createPodcast(isPrivate = false)
+        val updatedPodcast = existingPodcast.copy(isPrivate = true)
+
+        podcastRefresher.updatePodcastIfRequired(existingPodcast, updatedPodcast)
+
+        verify(podcastDao).updateRefresh(
+            uuid = existingPodcast.uuid,
+            title = existingPodcast.title,
+            author = existingPodcast.author,
+            podcastCategory = existingPodcast.podcastCategory,
+            podcastDescription = existingPodcast.podcastDescription,
+            estimatedNextEpisode = existingPodcast.estimatedNextEpisode,
+            episodeFrequency = existingPodcast.episodeFrequency,
+            refreshAvailable = existingPodcast.refreshAvailable,
+            fundingUrl = existingPodcast.fundingUrl,
+            explicit = existingPodcast.explicit,
+            webFeed = existingPodcast.webFeed,
+            networkListId = existingPodcast.networkListId,
+            podcastUrl = existingPodcast.podcastUrl,
+            isPrivate = true,
         )
     }
 
@@ -517,6 +585,7 @@ class PodcastRefresherImplTest {
         webFeed: Boolean = false,
         networkListId: String? = null,
         podcastUrl: String? = null,
+        isPrivate: Boolean = false,
     ) = Podcast(
         uuid = uuid,
         title = title,
@@ -531,5 +600,6 @@ class PodcastRefresherImplTest {
         webFeed = webFeed,
         networkListId = networkListId,
         podcastUrl = podcastUrl,
+        isPrivate = isPrivate,
     )
 }

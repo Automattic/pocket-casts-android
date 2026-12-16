@@ -7,8 +7,7 @@ gitleaks_version = "8.30.1"
 # Keep Gitleaks' default rules. The allowlist below only silences known false positives.
 useDefault = true
 
-[allowlist]
-description = "global allow list"
-regexes = [
-    "AIzaSyBguqVfwriVWjnSqRg50XPfZZH5r1VumNM", # google services debug api key
-]
+[[allowlists]]
+description = "Firebase API key of the debug builds, which ships in the app"
+targetRules = ["gcp-api-key", "generic-api-key"]
+paths = ['''^(?:app|automotive|tv|wear)/src/(?:debug|debugProd)/google-services\.json$''']

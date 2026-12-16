@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
@@ -110,6 +111,7 @@ internal class Media3SessionCallback(
             .add(SessionCommand(APP_ACTION_CHANGE_SPEED, Bundle.EMPTY))
             .add(SessionCommand(APP_ACTION_ARCHIVE, Bundle.EMPTY))
             .add(SessionCommand(APP_ACTION_PLAY_NEXT, Bundle.EMPTY))
+            .add(SessionCommand(APP_ACTION_ADD_BOOKMARK, Bundle.EMPTY))
             .add(SessionCommand(SessionCommand.COMMAND_CODE_SESSION_SET_RATING))
             .build()
 
@@ -144,6 +146,8 @@ internal class Media3SessionCallback(
             APP_ACTION_ARCHIVE -> launchCommandFuture("Archive") { actions.archiveSuspend() }
 
             APP_ACTION_PLAY_NEXT -> launchCommandFuture("Play next") { playbackManager.playNextInQueue() }
+
+            APP_ACTION_ADD_BOOKMARK -> launchCommandFuture("Bookmark") { addBookmark(fromMediaAction = true) }
 
             else -> Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
         }
@@ -344,13 +348,17 @@ internal class Media3SessionCallback(
         return future
     }
 
+    private suspend fun addBookmark(fromMediaAction: Boolean) = withContext(Dispatchers.Main) {
+        val isAutoConnected = Util.isAndroidAutoConnectedFlow(contextProvider()).first()
+        bookmarkHelper.handleAddBookmarkAction(contextProvider(), isAutoConnected, fromMediaAction)
+    }
+
     private fun handleMediaButtonAction(action: HeadphoneAction) {
         when (action) {
             HeadphoneAction.ADD_BOOKMARK -> {
-                scope.launch(Dispatchers.Main) {
+                scope.launch {
                     try {
-                        val isAutoConnected = Util.isAndroidAutoConnectedFlow(contextProvider()).first()
-                        bookmarkHelper.handleAddBookmarkAction(contextProvider(), isAutoConnected)
+                        addBookmark(fromMediaAction = false)
                     } catch (e: Exception) {
                         Timber.e(e, "Add bookmark failed")
                     }
