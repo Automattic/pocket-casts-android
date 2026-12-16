@@ -68,9 +68,7 @@ class TvAppLifecycleObserver(
         wasInBackground = true
     }
 
-    // The launch refresh is handled by TvOnboardingViewModel.refreshOnLaunch, so this only runs when
-    // the app returns from the background. A TV app can stay in memory for days without being
-    // relaunched, so without this the episode lists would never update.
+    // TvOnboardingViewModel refreshes on launch, this covers a TV app left in memory for days without relaunch.
     private fun refreshPodcastsIfRequired() {
         if (!syncManager.isLoggedIn() || settings.getFullySignedOut()) {
             return

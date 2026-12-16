@@ -15,7 +15,7 @@
         ([#6512](https://github.com/Automattic/pocket-casts-android/pull/6512))
     *   Hide the TV app's "Loved by listeners of" and "You Might Like" rows when there are no recommendations, instead of showing a "Try again" button that never loads them
         ([#6533](https://github.com/Automattic/pocket-casts-android/pull/6533))
-    *   Check for new episodes when returning to the TV app after a minute or more away, instead of only when it's relaunched
+    *   Check for new episodes each time you return to the TV app, instead of only when it's restarted
         ([#6546](https://github.com/Automattic/pocket-casts-android/pull/6546))
     *   Refresh a podcast's private flag so sharing becomes available again once a podcast is made public
         ([#6548](https://github.com/Automattic/pocket-casts-android/pull/6548))
