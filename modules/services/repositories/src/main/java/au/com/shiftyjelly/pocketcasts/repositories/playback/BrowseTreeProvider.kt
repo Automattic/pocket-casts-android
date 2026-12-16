@@ -36,6 +36,7 @@ import au.com.shiftyjelly.pocketcasts.servers.model.DisplayStyle
 import au.com.shiftyjelly.pocketcasts.servers.model.ListType
 import au.com.shiftyjelly.pocketcasts.servers.model.transformWithRegion
 import au.com.shiftyjelly.pocketcasts.utils.Util
+import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
@@ -434,11 +435,14 @@ class BrowseTreeProvider @Inject constructor(
         val discoverFeed = try {
             listRepository.getDiscoverFeed()
         } catch (e: Exception) {
-            Timber.e(e, "Error loading discover")
+            LogBuffer.e(Settings.LOG_TAG_AUTO, e, "Error loading discover feed")
             return emptyList()
         }
 
-        val region = discoverFeed.regions[discoverFeed.defaultRegionCode] ?: return emptyList()
+        val region = discoverFeed.regions[discoverFeed.defaultRegionCode] ?: run {
+            LogBuffer.e(Settings.LOG_TAG_AUTO, "Discover feed has no region for ${discoverFeed.defaultRegionCode}")
+            return emptyList()
+        }
         val replacements = mapOf(
             discoverFeed.regionCodeToken to region.code,
             discoverFeed.regionNameToken to region.name,
@@ -454,15 +458,17 @@ class BrowseTreeProvider @Inject constructor(
             }
             .mapNotNull { discoverItem ->
                 Timber.d("Loading discover feed ${discoverItem.source}")
-                listRepository.getListFeed(
-                    url = discoverItem.source,
-                    authenticated = discoverItem.authenticated,
-                )?.run {
-                    Pair(
-                        title.orEmpty().ifEmpty { discoverItem.title },
-                        podcasts?.take(6).orEmpty(),
-                    )
-                }
+                listRepository.getListFeedResult(url = discoverItem.source, authenticated = discoverItem.authenticated)
+                    .onFailure {
+                        LogBuffer.e(Settings.LOG_TAG_AUTO, it, "Error loading discover list ${discoverItem.source}")
+                    }
+                    .getOrNull()
+                    ?.run {
+                        Pair(
+                            title.orEmpty().ifEmpty { discoverItem.title },
+                            podcasts?.take(6).orEmpty(),
+                        )
+                    }
             }
             .flatMap { (title, podcasts) ->
                 Timber.d("Mapping $title to media item")

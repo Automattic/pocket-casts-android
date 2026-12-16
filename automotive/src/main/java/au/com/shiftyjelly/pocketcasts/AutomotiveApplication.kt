@@ -153,8 +153,15 @@ class AutomotiveApplication :
 
     private fun setupLogging() {
         LogBuffer.setup(File(filesDir, "logs").absolutePath)
-        if (BuildConfig.DEBUG) {
-            Timber.plant(TimberDebugTree())
+        Timber.plant(if (BuildConfig.DEBUG) TimberDebugTree() else ReleaseErrorTree())
+    }
+
+    // Car makers only have logcat to debug the media browser providers
+    private class ReleaseErrorTree : Timber.Tree() {
+        override fun isLoggable(tag: String?, priority: Int) = priority >= Log.ERROR && tag == Settings.LOG_TAG_AUTO
+
+        override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+            Log.println(priority, Settings.LOG_TAG_AUTO, message)
         }
     }
 
