@@ -31,6 +31,7 @@ import com.automattic.eventhorizon.DiscoverListEpisodePlayEvent
 import com.automattic.eventhorizon.EpisodeArchivedEvent
 import com.automattic.eventhorizon.EpisodeMarkedAsPlayedEvent
 import com.automattic.eventhorizon.EpisodeMarkedAsUnplayedEvent
+import com.automattic.eventhorizon.EpisodeRemovedFromUpNextUndoneEvent
 import com.automattic.eventhorizon.EpisodeUnarchivedEvent
 import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -284,6 +285,12 @@ class EpisodeFragmentViewModel @Inject constructor(
 
     fun undoRemoveFromUpNext(queueIndex: Int) {
         val episode = episode ?: return
+        eventHorizon.track(
+            EpisodeRemovedFromUpNextUndoneEvent(
+                episodeUuid = episode.uuid,
+                source = source.analyticsValue,
+            ),
+        )
         launch { playbackManager.insertIntoUpNext(episode, queueIndex) }
     }
 

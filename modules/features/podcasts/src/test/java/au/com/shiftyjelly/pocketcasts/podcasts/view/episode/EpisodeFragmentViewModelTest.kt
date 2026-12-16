@@ -1,16 +1,21 @@
 package au.com.shiftyjelly.pocketcasts.podcasts.view.episode
 
 import androidx.lifecycle.MutableLiveData
+import au.com.shiftyjelly.pocketcasts.analytics.SourceView
+import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadProgressCache
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
 import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
+import com.automattic.eventhorizon.EpisodeRemovedFromUpNextUndoneEvent
+import com.automattic.eventhorizon.EventHorizon
 import java.util.Date
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -40,6 +45,8 @@ class EpisodeFragmentViewModelTest {
         on { playbackStateLive } doReturn MutableLiveData<PlaybackState>()
     }
 
+    private val eventSink = TestEventSink()
+
     private lateinit var viewModel: EpisodeFragmentViewModel
 
     @Before
@@ -56,7 +63,7 @@ class EpisodeFragmentViewModelTest {
             downloadQueue = mock(),
             downloadProgressCache = downloadProgressCache,
             showNotesManager = mock(),
-            eventHorizon = mock(),
+            eventHorizon = EventHorizon(eventSink),
             transcriptManager = mock(),
         )
         viewModel.setup(
@@ -111,6 +118,29 @@ class EpisodeFragmentViewModelTest {
         viewModel.undoRemoveFromUpNext(queueIndex = 2)
 
         verifyBlocking(playbackManager, timeout(1_000)) { insertIntoUpNext(episode, 2) }
+    }
+
+    @Test
+    fun `undoing a remove tracks the undone event`() {
+        viewModel.undoRemoveFromUpNext(queueIndex = 2)
+
+        assertEquals(
+            EpisodeRemovedFromUpNextUndoneEvent(
+                episodeUuid = episode.uuid,
+                source = SourceView.EPISODE_DETAILS.analyticsValue,
+            ),
+            eventSink.pollEvent(),
+        )
+        assertTrue(eventSink.isEmpty())
+    }
+
+    @Test
+    fun `removing does not track the undone event`() {
+        whenever(upNextQueue.queueEpisodes).thenReturn(listOf(other, episode))
+
+        viewModel.removeFromUpNext()
+
+        assertTrue(eventSink.isEmpty())
     }
 
     @Test
