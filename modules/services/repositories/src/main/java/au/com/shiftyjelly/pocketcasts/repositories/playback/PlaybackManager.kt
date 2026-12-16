@@ -2602,6 +2602,11 @@ open class PlaybackManager @Inject constructor(
             }
         }
 
+        // The pause timer can release the player while this waits for the foreground service.
+        if (player == null) {
+            return PlayOutcome.PlayerReleased
+        }
+
         val hasAudioFocus = player?.isRemote == true || focusManager.tryToGetAudioFocus()
         if (!hasAudioFocus) {
             return PlayOutcome.Finished
@@ -2621,7 +2626,12 @@ open class PlaybackManager @Inject constructor(
 
         audioNoisyManager.register(this)
 
-        withContext(Dispatchers.Main) {
+        val playerReleased = withContext(Dispatchers.Main) {
+            // stop() releases the player on the main thread, so this check can't interleave with it.
+            // Without a player, setting PLAYING would leave the app stuck showing Pause with no audio.
+            if (player == null) {
+                return@withContext true
+            }
             playbackStateRelay.blockingFirst().let { playbackState ->
                 playbackStateRelay.accept(playbackState.copy(state = PlaybackState.State.PLAYING, lastChangeFrom = LastChangeFrom.OnPlay.value))
 
@@ -2634,6 +2644,14 @@ open class PlaybackManager @Inject constructor(
                     addPodcastStartFromSettings(episode, playbackState.podcast, isPlaying = true)
                 }
             }
+            false
+        }
+        if (playerReleased) {
+            // Undo the setup above. The caller loads the episode again if a new player is needed.
+            cancelBufferUpdateTimer()
+            audioNoisyManager.unregister()
+            focusManager.giveUpAudioFocus()
+            return PlayOutcome.PlayerReleased
         }
 
         val currentTimeMs = resumptionHelper.adjustedStartTimeMsFor(episode)
