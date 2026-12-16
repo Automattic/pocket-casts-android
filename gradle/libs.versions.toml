@@ -19,7 +19,7 @@
 # ignore AboutLibraries versions such as -b02 and stick to the stable versions
 aboutlibraries = "15.3.0"
 android-gradle-plugin = "9.5.3"
-billing = "9.1.0"
+billing = "9.2.1"
 coil = "3.6.3"
 compose = "2026.08.00" # https://developer.android.com/jetpack/compose/bom/bom-mapping
 datastore = "1.3.0"
