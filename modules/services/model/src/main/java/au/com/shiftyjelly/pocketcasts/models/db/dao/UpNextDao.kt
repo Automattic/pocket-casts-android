@@ -37,6 +37,23 @@ abstract class UpNextDao {
         insertBlocking(upNextEpisode)
     }
 
+    /**
+     * Add an episode to Up Next at an exact position, moving it there when it's already in Up Next.
+     * Position 0 is the current episode. A position past the end adds it last.
+     */
+    @Transaction
+    open fun insertAtIndexBlocking(upNextEpisode: UpNextEpisode, position: Int) {
+        deleteByUuidBlocking(upNextEpisode.episodeUuid)
+        val upNextEpisodes = allBlocking()
+        val newPosition = position.coerceIn(0, upNextEpisodes.size)
+        upNextEpisodes.forEachIndexed { index, episode ->
+            val id = episode.id ?: return@forEachIndexed
+            updatePositionBlocking(id = id, position = if (index < newPosition) index else index + 1)
+        }
+        upNextEpisode.position = newPosition
+        insertBlocking(upNextEpisode)
+    }
+
     private fun updatePositionsBlocking(episodes: List<UpNextEpisode>, position: Int, replaceOneEpisode: Boolean): Int {
         val addLast = position == -1
         val newPosition = if (addLast) episodes.size else position
