@@ -16,6 +16,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.annotation.ColorInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,10 @@ import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Observer
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
@@ -96,6 +100,7 @@ import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.time.Duration
+import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.TypeParceler
 import timber.log.Timber
@@ -192,6 +197,9 @@ class EpisodeFragment : BaseFragment() {
 
     var listener: FragmentHostListener? = null
     private var episodeLoadedListener: EpisodeLoadedListener? = null
+
+    @ColorInt
+    private var addEpisodePodcastTint: Int? = null
 
     val activeTheme: Theme.ThemeType
         get() = if (forceDarkTheme && theme.isLightTheme) Theme.ThemeType.DARK else theme.activeTheme
@@ -294,7 +302,8 @@ class EpisodeFragment : BaseFragment() {
                         binding.lblAuthor.setTextColor(state.podcastColor)
 
                         binding.btnDownload.tintColor = iconColor
-                        binding.btnAddEpisode.tintColor = iconColor
+                        addEpisodePodcastTint = iconColor
+                        updateAddEpisodeButton()
                         binding.btnArchive.tintColor = iconColor
                         binding.btnPlayed.tintColor = iconColor
                         binding.progressBar.progressTintList = ColorStateList.valueOf(state.podcastColor)
@@ -494,6 +503,11 @@ class EpisodeFragment : BaseFragment() {
             podcastTint = ThemeColor.podcastIcon02(activeTheme, stateTint)
             loadedPodcastUuid = loadedState?.podcast?.uuid
         }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.upNextStatus.collect { updateAddEpisodeButton() }
+            }
+        }
         binding?.btnAddEpisode?.setOnClickListener { _ ->
             val dialog = OptionsDialog().setIconColor(podcastTint)
             when {
@@ -577,7 +591,11 @@ class EpisodeFragment : BaseFragment() {
             }
         }
 
-        binding?.btnAddEpisode?.setup(ToggleActionButton.State.On(LR.string.podcasts_add_episode, IR.drawable.ic_add_black_24dp), ToggleActionButton.State.Off(LR.string.podcasts_add_episode, IR.drawable.ic_add_black_24dp), false)
+        binding?.btnAddEpisode?.setup(
+            ToggleActionButton.State.On(LR.string.podcasts_in_up_next, IR.drawable.ic_upnext),
+            ToggleActionButton.State.Off(LR.string.podcasts_add_episode, IR.drawable.ic_add_black_24dp),
+            false,
+        )
         binding?.btnPlayed?.setup(ToggleActionButton.State.On(LR.string.podcasts_mark_unplayed, IR.drawable.ic_markasunplayed), ToggleActionButton.State.Off(LR.string.podcasts_mark_played, IR.drawable.ic_markasplayed), false)
         binding?.btnArchive?.setup(ToggleActionButton.State.On(LR.string.podcasts_unarchive, IR.drawable.ic_unarchive), ToggleActionButton.State.Off(LR.string.podcasts_archive, IR.drawable.ic_archive), false)
 
@@ -722,6 +740,18 @@ class EpisodeFragment : BaseFragment() {
 
         Toast.makeText(context, "Skipping to $timeStr", Toast.LENGTH_SHORT).show()
         viewModel.seekToTimeMs((timeInSeconds * 1000))
+    }
+
+    private fun updateAddEpisodeButton() {
+        val button = binding?.btnAddEpisode ?: return
+        val isInUpNext = viewModel.upNextStatus.value != UpNextStatus.NotInUpNext
+        // Called on every download progress tick, so only redraw on a change
+        if (button.isOn != isInUpNext) {
+            button.isOn = isInUpNext
+        }
+        // While queued, use the episode lists' Up Next colour instead of the podcast colour
+        val tint = if (isInUpNext) button.context.getThemeColor(UR.attr.support_01) else addEpisodePodcastTint
+        tint?.let { button.tintColor = it }
     }
 
     private fun share(state: EpisodeFragmentState.Loaded) {
