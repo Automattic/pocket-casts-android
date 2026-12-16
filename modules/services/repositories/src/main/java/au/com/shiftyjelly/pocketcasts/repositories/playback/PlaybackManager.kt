@@ -957,8 +957,15 @@ open class PlaybackManager @Inject constructor(
                 showedStreamWarning = showedStreamWarning,
                 sourceView = sourceView,
             )
-        } else {
-            play(sourceView)
+        } else if (play(sourceView) == PlayOutcome.PlayerReleased) {
+            // The pause timer can release the player while this request is checking it, e.g. when the play
+            // press is what wakes a frozen app with an overdue timer. Load the episode again so the press isn't lost.
+            LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Player released before playback started, reloading the episode")
+            loadCurrentEpisode(
+                play = true,
+                showedStreamWarning = showedStreamWarning,
+                sourceView = sourceView,
+            )
         }
     }
 
@@ -2452,7 +2459,9 @@ open class PlaybackManager @Inject constructor(
             if (sameEpisode && currentPositionMs != null) {
                 player?.seekToTimeMs(currentPositionMs)
             }
-            play(sourceView, posUpdatedOnPlayerReset)
+            if (play(sourceView, posUpdatedOnPlayerReset) == PlayOutcome.PlayerReleased) {
+                LogBuffer.e(LogBuffer.TAG_PLAYBACK, "Player released before playback of the loaded episode started")
+            }
         } else {
             player?.load(episode.playedUpToMs)
             onPlayerPaused()
@@ -2546,10 +2555,18 @@ open class PlaybackManager @Inject constructor(
         return PendingIntent.getBroadcast(application, intentId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
+    private enum class PlayOutcome {
+        /** Playback started, or stopped for a reason a new player wouldn't change (no episode, no audio focus). */
+        Finished,
+
+        /** The player was released, e.g. by the pause timer, before playback started. A new player is needed. */
+        PlayerReleased,
+    }
+
     private suspend fun play(
         sourceView: SourceView = SourceView.UNKNOWN,
         posUpdatedOnPlayerReset: Boolean = false,
-    ) {
+    ): PlayOutcome {
         val episode = getCurrentEpisode()?.let {
             if (posUpdatedOnPlayerReset) {
                 // Retrieves latest episode instance to address potential audio skip back issue (PR#1510)
@@ -2558,8 +2575,11 @@ open class PlaybackManager @Inject constructor(
                 it
             }
         }
-        if (episode == null || player == null) {
-            return
+        if (episode == null) {
+            return PlayOutcome.Finished
+        }
+        if (player == null) {
+            return PlayOutcome.PlayerReleased
         }
 
         // Android 17: reach the foreground service before requesting audio focus, otherwise focus is denied.
@@ -2575,7 +2595,7 @@ open class PlaybackManager @Inject constructor(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
                         LogBuffer.e(LogBuffer.TAG_PLAYBACK, "Foreground service start refused, abandoning playback")
                         abandonPlaybackStart()
-                        return
+                        return PlayOutcome.Finished
                     }
                     LogBuffer.e(LogBuffer.TAG_PLAYBACK, "Foreground service start refused, proceeding with fallback")
                 }
@@ -2584,7 +2604,7 @@ open class PlaybackManager @Inject constructor(
 
         val hasAudioFocus = player?.isRemote == true || focusManager.tryToGetAudioFocus()
         if (!hasAudioFocus) {
-            return
+            return PlayOutcome.Finished
         }
 
         // Set before the relay emits playing
@@ -2644,6 +2664,7 @@ open class PlaybackManager @Inject constructor(
         sleepTimer.restartSleepTimerIfApplies(currentEpisodeUuid = episode.uuid)
 
         trackPlaybackPlay(sourceView, episode)
+        return PlayOutcome.Finished
     }
 
     private suspend fun addPodcastStartFromSettings(episode: PodcastEpisode, podcast: Podcast?, isPlaying: Boolean) {
