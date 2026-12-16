@@ -287,10 +287,6 @@ class EpisodeFragmentViewModel @Inject constructor(
         launch { playbackManager.insertIntoUpNext(episode, queueIndex) }
     }
 
-    fun isEpisodeInUpNext(): Boolean {
-        return playbackManager.upNextQueue.allEpisodes.any { it.uuid == episode?.uuid }
-    }
-
     fun isUpNextEmpty(): Boolean {
         return playbackManager.upNextQueue.queueEpisodes.isEmpty()
     }

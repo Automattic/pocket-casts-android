@@ -17,6 +17,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.annotation.ColorInt
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -510,37 +511,39 @@ class EpisodeFragment : BaseFragment() {
         }
         binding?.btnAddEpisode?.setOnClickListener { _ ->
             val dialog = OptionsDialog().setIconColor(podcastTint)
+            val upNextStatus = viewModel.upNextStatus.value
             when {
-                viewModel.isEpisodeInUpNext() -> {
-                    dialog.addCheckedOption(LR.string.remove_from_up_next, imageId = IR.drawable.ic_upnext_remove) {
-                        viewModel.removeFromUpNext()
-                        Snackbar
-                            .make(requireNotNull(listener).snackBarView(), LR.string.episode_removed_from_up_next, Snackbar.LENGTH_LONG)
-                            .show()
-                    }
-                }
+                // Play next and Play last don't apply to the episode that's playing
+                upNextStatus == UpNextStatus.Current -> Unit
 
-                viewModel.isUpNextEmpty() -> {
+                upNextStatus == UpNextStatus.NotInUpNext && viewModel.isUpNextEmpty() -> {
                     dialog.addCheckedOption(LR.string.add_to_up_next, imageId = IR.drawable.ic_upnext_playnext) {
                         viewModel.addToUpNextTop()
-                        Snackbar
-                            .make(requireNotNull(listener).snackBarView(), LR.string.episode_added_to_up_next, Snackbar.LENGTH_LONG)
-                            .show()
+                        showUpNextSnackbar(LR.string.episode_added_to_up_next)
                     }
                 }
 
                 else -> {
+                    // For a queued episode these move it to the top or bottom of Up Next
                     dialog.addCheckedOption(LR.string.add_to_up_next_top, imageId = IR.drawable.ic_upnext_playnext) {
+                        val isQueued = viewModel.upNextStatus.value == UpNextStatus.Queued
                         viewModel.addToUpNextTop()
-                        Snackbar
-                            .make(requireNotNull(listener).snackBarView(), LR.string.episode_added_to_up_next, Snackbar.LENGTH_LONG)
-                            .show()
+                        val message = if (isQueued) {
+                            LR.string.episode_moved_to_top_of_up_next
+                        } else {
+                            LR.string.episode_added_to_up_next
+                        }
+                        showUpNextSnackbar(message)
                     }
                     dialog.addCheckedOption(LR.string.add_to_up_next_bottom, imageId = IR.drawable.ic_upnext_playlast) {
+                        val isQueued = viewModel.upNextStatus.value == UpNextStatus.Queued
                         viewModel.addToUpNextBottom()
-                        Snackbar
-                            .make(requireNotNull(listener).snackBarView(), LR.string.episode_added_to_up_next, Snackbar.LENGTH_LONG)
-                            .show()
+                        val message = if (isQueued) {
+                            LR.string.episode_moved_to_bottom_of_up_next
+                        } else {
+                            LR.string.episode_added_to_up_next
+                        }
+                        showUpNextSnackbar(message)
                     }
                 }
             }
@@ -554,6 +557,15 @@ class EpisodeFragment : BaseFragment() {
                         )
                         fragment.show(parentFragmentManager, "add-to-playlist")
                     }
+                }
+            }
+            if (upNextStatus != UpNextStatus.NotInUpNext) {
+                dialog.addCheckedOption(LR.string.remove_from_up_next, imageId = IR.drawable.ic_upnext_remove) {
+                    val queueIndex = viewModel.removeFromUpNext()
+                    showUpNextSnackbar(
+                        message = LR.string.episode_removed_from_up_next,
+                        onUndo = queueIndex?.let { index -> { viewModel.undoRemoveFromUpNext(index) } },
+                    )
                 }
             }
             if (parentFragmentManager.findFragmentByTag("EpisodeDetailsAddEpisode") == null) {
@@ -740,6 +752,14 @@ class EpisodeFragment : BaseFragment() {
 
         Toast.makeText(context, "Skipping to $timeStr", Toast.LENGTH_SHORT).show()
         viewModel.seekToTimeMs((timeInSeconds * 1000))
+    }
+
+    private fun showUpNextSnackbar(@StringRes message: Int, onUndo: (() -> Unit)? = null) {
+        val snackbar = Snackbar.make(requireNotNull(listener).snackBarView(), message, Snackbar.LENGTH_LONG)
+        if (onUndo != null) {
+            snackbar.setAction(LR.string.episode_removed_from_up_next_undo) { onUndo() }
+        }
+        snackbar.show()
     }
 
     private fun updateAddEpisodeButton() {
