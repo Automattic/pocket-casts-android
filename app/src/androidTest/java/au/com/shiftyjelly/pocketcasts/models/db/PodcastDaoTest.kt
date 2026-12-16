@@ -280,5 +280,6 @@ class PodcastDaoTest {
         webFeed = false,
         networkListId = networkListId,
         podcastUrl = podcastUrl,
+        isPrivate = false,
     )
 }
