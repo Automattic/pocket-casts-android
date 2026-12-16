@@ -148,7 +148,8 @@ class PodcastRefresherImpl @Inject constructor(
             existingPodcast.explicit != updatedPodcast.explicit ||
             existingPodcast.webFeed != updatedPodcast.webFeed ||
             existingPodcast.networkListId != updatedPodcast.networkListId ||
-            existingPodcast.podcastUrl != updatedPodcast.podcastUrl
+            existingPodcast.podcastUrl != updatedPodcast.podcastUrl ||
+            existingPodcast.isPrivate != updatedPodcast.isPrivate
         ) {
             LogBuffer.i(LogBuffer.TAG_BACKGROUND_TASKS, "Refresh required update for podcast ${existingPodcast.uuid}")
             appDatabase.podcastDao().updateRefresh(
@@ -165,6 +166,7 @@ class PodcastRefresherImpl @Inject constructor(
                 webFeed = updatedPodcast.webFeed,
                 networkListId = updatedPodcast.networkListId,
                 podcastUrl = updatedPodcast.podcastUrl,
+                isPrivate = updatedPodcast.isPrivate,
             )
         }
     }
