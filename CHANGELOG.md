@@ -12,6 +12,8 @@
     *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
         ([#6465](https://github.com/Automattic/pocket-casts-android/pull/6465))
 *   Bug Fixes
+    *   Check for new episodes each time you return to the TV app, instead of only when it's restarted
+        ([#6546](https://github.com/Automattic/pocket-casts-android/pull/6546))
     *   Hide the TV app's "Loved by listeners of" and "You Might Like" rows when there are no recommendations, instead of showing a "Try again" button that never loads them
         ([#6533](https://github.com/Automattic/pocket-casts-android/pull/6533))
     *   Keep the episode in the car's media player when another app starts playing on Android Automotive, instead of clearing it
