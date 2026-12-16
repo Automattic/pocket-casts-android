@@ -11,6 +11,10 @@ case "$APP" in
 esac
 
 commands_dir="$(dirname "${BASH_SOURCE[0]}")"
+if [[ "$APP" == app ]]; then
+  "$commands_dir/scan-phone-release.sh" --check
+fi
+
 "$commands_dir/restore-cache.sh"
 
 echo "--- :rubygems: Setting up Gems"
@@ -24,5 +28,13 @@ echo "--- ⚙️ Building release variant"
 ./gradlew "$APP:assembleRelease" "${GRADLE_PROPERTIES[@]}"
 
 if [[ "$APP" == app ]]; then
-  "$commands_dir/scan-phone-release.sh" app/build/outputs/apk/release/*.apk
+  apks=(app/build/outputs/apk/release/*.apk)
+  "$commands_dir/scan-phone-release.sh" "${apks[@]}"
+
+  # Buildkite's automatic artifact collection also runs after a failed scan.
+  if [[ "${BUILDKITE:-}" == true ]]; then
+    for apk in "${apks[@]}"; do
+      buildkite-agent artifact upload --literal "$apk"
+    done
+  fi
 fi

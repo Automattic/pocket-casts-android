@@ -584,9 +584,7 @@ platform :android do
       build_bundle(app: app, version: version, build_code: build_code)
 
       aab_artifact_path = aab_artifact_path(app, version)
-      UI.error("Unable to find a build artifact at #{aab_artifact_path}") unless File.exist? aab_artifact_path
-
-      sh(File.join(PROJECT_ROOT_FOLDER, '.buildkite/commands/scan-phone-release.sh'), aab_artifact_path) if app == APPS_APP
+      UI.user_error!("Unable to find a build artifact at #{aab_artifact_path}") unless File.file?(aab_artifact_path)
 
       track = play_store_track(app: app, is_beta: is_beta)
       upload_to_play_store(
@@ -616,8 +614,10 @@ platform :android do
   # @param build_code [String] The build code to create
   # @param app [String] The Android app to build (i.e. 'app', 'automotive', 'tv', or 'wear')
   lane :build_bundle do |app:, version: version_name_current, build_code: build_code_current|
+    scanner = File.join(PROJECT_ROOT_FOLDER, '.buildkite/commands/scan-phone-release.sh') if app == APPS_APP
+    sh(scanner, '--check') if scanner
+
     aab_artifact_path = aab_artifact_path(app, version)
-    build_dir = 'artifacts/'
     gradle_properties = gradle_properties_for_app(app: app)
 
     gradle(task: 'clean')
@@ -633,11 +633,8 @@ platform :android do
     aab_file = File.join(PROJECT_ROOT_FOLDER, bundle_output_path(app))
     annotate_sentry_mapping_uuid(app: app, aab_file: aab_file)
 
-    Dir.chdir('..') do
-      FileUtils.mkdir_p(build_dir)
-      FileUtils.cp_r(aab_file, aab_artifact_path)
-      UI.message("Bundle ready: #{aab_artifact_path}")
-    end
+    stage_release_bundle(source: aab_file, destination: aab_artifact_path, scanner: scanner)
+    UI.message("Bundle ready: #{aab_artifact_path}")
   end
 
   # Build the application and instrumented tests, then run the tests in Firebase Test Lab
