@@ -17,11 +17,16 @@
         ([#6533](https://github.com/Automattic/pocket-casts-android/pull/6533))
     *   Show a notice in Auto add to Up Next settings when Up Next is at the Auto add limit and new episodes aren't being added
         ([#6545](https://github.com/Automattic/pocket-casts-android/pull/6545))
+    *   Check for new episodes each time you return to the TV app, instead of only when it's restarted
+        ([#6546](https://github.com/Automattic/pocket-casts-android/pull/6546))
     *   Refresh a podcast's private flag so sharing becomes available again once a podcast is made public
         ([#6548](https://github.com/Automattic/pocket-casts-android/pull/6548))
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))
+*   Updates
+    *   Show In Up Next on the episode details Add button when the episode is in Up Next, move it to the top or bottom of Up Next from there, and undo removing it
+        ([#6558](https://github.com/Automattic/pocket-casts-android/pull/6558))
 
 8.27
 -----

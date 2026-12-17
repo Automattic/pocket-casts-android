@@ -121,7 +121,7 @@ class TvDiscoverFeedLoaderTest {
     @Test
     fun `video preview list episodes carry a preview url`() = runTest {
         stubCountry()
-        val feed = mock<ListFeed> { on { episodes } doReturn listOf(videoEpisode()) }
+        val feed = listFeed(episodes = listOf(videoEpisode()))
         whenever(listRepository.getListFeed(eq(SOURCE), any())).doReturn(feed)
 
         val rows = loader().buildRows(discoverWith(DisplayStyle.VideoPreviewList()), isLoggedIn = true)
@@ -133,7 +133,7 @@ class TvDiscoverFeedLoaderTest {
     @Test
     fun `non video preview episode lists do not carry a preview url`() = runTest {
         stubCountry()
-        val feed = mock<ListFeed> { on { episodes } doReturn listOf(videoEpisode()) }
+        val feed = listFeed(episodes = listOf(videoEpisode()))
         whenever(listRepository.getListFeed(eq(SOURCE), any())).doReturn(feed)
 
         val rows = loader().buildRows(discoverWith(DisplayStyle.SmallList()), isLoggedIn = true)
@@ -225,8 +225,8 @@ class TvDiscoverFeedLoaderTest {
         number = null,
     )
 
-    private fun feedOf(vararg uuids: String) = mock<ListFeed> {
-        on { podcasts } doReturn uuids.map { uuid ->
+    private fun feedOf(vararg uuids: String) = listFeed(
+        podcasts = uuids.map { uuid ->
             DiscoverPodcast(
                 uuid = uuid,
                 title = null,
@@ -237,8 +237,31 @@ class TvDiscoverFeedLoaderTest {
                 language = null,
                 mediaType = null,
             )
-        }
-    }
+        },
+    )
+
+    private fun listFeed(
+        podcasts: List<DiscoverPodcast>? = null,
+        episodes: List<DiscoverEpisode>? = null,
+    ) = ListFeed(
+        title = null,
+        subtitle = null,
+        description = null,
+        shortDescription = null,
+        date = null,
+        podcasts = podcasts,
+        episodes = episodes,
+        podroll = null,
+        collectionImageUrl = null,
+        collectionRectangleImageUrl = null,
+        featureImage = null,
+        headerImageUrl = null,
+        tintColors = null,
+        collageImages = null,
+        webLinkUrl = null,
+        webLinkTitle = null,
+        promotion = null,
+    )
 
     private fun artwork(uuid: String) = PodcastImage.getArtworkUrl(size = 200, uuid = uuid, isWearOS = false)
 
