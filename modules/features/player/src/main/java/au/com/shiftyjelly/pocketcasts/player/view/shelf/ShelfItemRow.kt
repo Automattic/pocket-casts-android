@@ -57,6 +57,7 @@ fun ShelfItemRow(
     isEpisodeChatAvailable: Boolean = false,
     isVideoEnabled: Boolean = true,
     @StringRes badgeTextId: Int? = null,
+    dragHandleModifier: Modifier = Modifier,
     onClick: ((ShelfItem, Boolean) -> Unit)? = null,
 ) {
     val subtitleResId = item.subtitleId(episode)
@@ -129,8 +130,8 @@ fun ShelfItemRow(
                 Icon(
                     painter = painterResource(IR.drawable.ic_reorder),
                     contentDescription = stringResource(LR.string.rearrange_actions),
-                    modifier = Modifier
-                        .padding(end = 16.dp)
+                    modifier = dragHandleModifier
+                        .padding(start = 8.dp, top = 12.dp, end = 16.dp, bottom = 12.dp)
                         .size(24.dp),
                     tint = MaterialTheme.theme.colors.playerContrast02,
                 )
