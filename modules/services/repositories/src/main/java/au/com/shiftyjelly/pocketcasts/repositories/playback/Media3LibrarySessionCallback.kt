@@ -17,6 +17,7 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
+import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AutoMediaId
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.PackageValidator
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.utils.Util
@@ -209,6 +210,28 @@ internal class Media3LibrarySessionCallback(
                 future.set(LibraryResult.ofItemList(paginated, params))
             } catch (e: Exception) {
                 Timber.e(e, "Failed to load children for: $parentId")
+                future.set(LibraryResult.ofError(SessionError.ERROR_UNKNOWN))
+            }
+        }
+        return future
+    }
+
+    override fun onGetItem(
+        session: MediaLibraryService.MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        mediaId: String,
+    ): ListenableFuture<LibraryResult<MediaItem>> {
+        // Only episode rows ("source#episode") are reloaded; Media3's default onSubscribe asks about every other ID
+        if (AutoMediaId.fromMediaId(mediaId).sourceId == null) {
+            return super.onGetItem(session, browser, mediaId)
+        }
+        val future = SettableFuture.create<LibraryResult<MediaItem>>()
+        scope.launch {
+            try {
+                val item = browseTreeProvider.loadEpisodeItem(mediaId, contextProvider())
+                future.set(if (item != null) LibraryResult.ofItem(item, null) else LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to load item: $mediaId")
                 future.set(LibraryResult.ofError(SessionError.ERROR_UNKNOWN))
             }
         }

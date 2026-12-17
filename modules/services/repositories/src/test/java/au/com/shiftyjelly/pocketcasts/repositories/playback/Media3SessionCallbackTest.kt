@@ -1,11 +1,13 @@
 package au.com.shiftyjelly.pocketcasts.repositories.playback
 
+import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.media3.common.HeartRating
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
@@ -20,6 +22,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -27,21 +30,25 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doCallRealMethod
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -88,6 +95,9 @@ class Media3SessionCallbackTest {
         assertTrue(sessionCommands.contains(SessionCommand(APP_ACTION_CHANGE_SPEED, Bundle.EMPTY)))
         assertTrue(sessionCommands.contains(SessionCommand(APP_ACTION_ARCHIVE, Bundle.EMPTY)))
         assertTrue(sessionCommands.contains(SessionCommand(APP_ACTION_PLAY_NEXT, Bundle.EMPTY)))
+        assertTrue(sessionCommands.contains(SessionCommand(APP_ACTION_UP_NEXT_PLAY_NEXT, Bundle.EMPTY)))
+        assertTrue(sessionCommands.contains(SessionCommand(APP_ACTION_UP_NEXT_PLAY_LAST, Bundle.EMPTY)))
+        assertTrue(sessionCommands.contains(SessionCommand(APP_ACTION_UP_NEXT_REMOVE, Bundle.EMPTY)))
     }
 
     @Test
@@ -206,6 +216,97 @@ class Media3SessionCallbackTest {
 
         assertEquals(SessionError.ERROR_NOT_SUPPORTED, result.get().resultCode)
     }
+
+    @Test
+    fun `Up Next play next browse action adds the episode to the top of Up Next`() = runTest {
+        val episode = upNextEpisode()
+        whenever(mockController.packageName).thenReturn(ANDROID_AUTO_PACKAGE_NAME)
+
+        val result = callback.sendUpNextAction(APP_ACTION_UP_NEXT_PLAY_NEXT)
+
+        verify(playbackManager).playNext(episode = episode, source = SourceView.ANDROID_AUTO)
+        verify(playbackManager, never()).playLast(any(), any(), any())
+        assertEquals(SessionResult.RESULT_SUCCESS, result.get().resultCode)
+        val extras = result.get().extras
+        assertEquals(UP_NEXT_MEDIA_ID, extras.getString(EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_REFRESH_ITEM))
+        assertEquals("Added to Up Next", extras.getString(EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_MESSAGE))
+    }
+
+    @Test
+    fun `Up Next remove browse action waits for the removal and refreshes the row`() = runTest {
+        val episode = upNextEpisode()
+        val removal = Job()
+        whenever(playbackManager.removeEpisode(any(), any(), any(), any())).thenReturn(removal)
+
+        val result = createCallback(isAutomotive = true).sendUpNextAction(APP_ACTION_UP_NEXT_REMOVE)
+
+        verify(playbackManager).removeEpisode(episodeToRemove = episode, source = SourceView.AUTOMOTIVE)
+        assertFalse(result.isDone)
+
+        removal.complete()
+        testScope.advanceUntilIdle()
+
+        assertEquals(SessionResult.RESULT_SUCCESS, result.get().resultCode)
+        val extras = result.get().extras
+        assertEquals(UP_NEXT_MEDIA_ID, extras.getString(EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_REFRESH_ITEM))
+        assertEquals("Removed from Up Next", extras.getString(EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_MESSAGE))
+    }
+
+    @Test
+    fun `Up Next play last browse action adds the episode to the bottom of Up Next`() = runTest {
+        val episode = upNextEpisode()
+
+        val result = createCallback(isAutomotive = true).sendUpNextAction(APP_ACTION_UP_NEXT_PLAY_LAST)
+
+        verify(playbackManager).playLast(episode = episode, source = SourceView.AUTOMOTIVE)
+        verify(playbackManager, never()).playNext(any(), any(), any())
+        assertEquals(SessionResult.RESULT_SUCCESS, result.get().resultCode)
+    }
+
+    @Test
+    fun `Up Next browse action on the playing episode only refreshes its row`() = runTest {
+        val episode = upNextEpisode()
+        whenever(playbackManager.getCurrentEpisode()).thenReturn(episode)
+
+        val result = callback.sendUpNextAction(APP_ACTION_UP_NEXT_REMOVE)
+
+        verify(playbackManager, never()).removeEpisode(any(), any(), any(), any())
+        assertEquals(SessionResult.RESULT_SUCCESS, result.get().resultCode)
+        val extras = result.get().extras
+        assertEquals(UP_NEXT_MEDIA_ID, extras.getString(EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_REFRESH_ITEM))
+        assertNull(extras.getString(EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_MESSAGE))
+    }
+
+    @Test
+    fun `Up Next browse action without a media id returns an error`() = runTest {
+        val result = callback.sendUpNextAction(APP_ACTION_UP_NEXT_PLAY_NEXT, mediaId = null)
+
+        assertEquals(SessionError.ERROR_BAD_VALUE, result.get().resultCode)
+        verify(episodeManager, never()).findEpisodeByUuid(any())
+    }
+
+    @Test
+    fun `Up Next browse action for an unknown episode returns an error`() = runTest {
+        whenever(episodeManager.findEpisodeByUuid("unknown-uuid")).thenReturn(null)
+
+        val result = callback.sendUpNextAction(APP_ACTION_UP_NEXT_PLAY_LAST, mediaId = "pod-uuid-1#unknown-uuid")
+
+        assertEquals(SessionError.ERROR_UNKNOWN, result.get().resultCode)
+        verify(playbackManager, never()).playLast(any(), any(), any())
+    }
+
+    private suspend fun upNextEpisode(): PodcastEpisode {
+        val episode = PodcastEpisode(uuid = "ep-uuid-1", publishedDate = Date(), podcastUuid = "pod-uuid-1")
+        whenever(episodeManager.findEpisodeByUuid("ep-uuid-1")).thenReturn(episode)
+        return episode
+    }
+
+    private fun Media3SessionCallback.sendUpNextAction(action: String, mediaId: String? = UP_NEXT_MEDIA_ID) = onCustomCommand(
+        mockSession,
+        mockController,
+        SessionCommand(action, Bundle.EMPTY),
+        Bundle().apply { mediaId?.let { putString(MediaConstants.EXTRA_KEY_MEDIA_ID, it) } },
+    ).also { testScope.advanceUntilIdle() }
 
     @Test
     fun `onSetRating stars episode when heart is true`() = runTest {
@@ -771,6 +872,18 @@ class Media3SessionCallbackTest {
 
     // --- Helpers ---
 
+    // This module's Robolectric resources lack the app strings, so the browse action messages are stubbed
+    private val testContext by lazy {
+        val application = RuntimeEnvironment.getApplication()
+        val resources = spy(application.resources).also {
+            doReturn("Added to Up Next").whenever(it).getString(LR.string.episode_added_to_up_next)
+            doReturn("Removed from Up Next").whenever(it).getString(LR.string.episode_removed_from_up_next)
+        }
+        object : ContextWrapper(application) {
+            override fun getResources() = resources
+        }
+    }
+
     private fun createCallback(isAutomotive: Boolean = false) = Media3SessionCallback(
         playbackManager = playbackManager,
         episodeManager = episodeManager,
@@ -779,7 +892,7 @@ class Media3SessionCallbackTest {
         actions = actions,
         bookmarkHelper = bookmarkHelper,
         scopeProvider = { testScope },
-        contextProvider = { RuntimeEnvironment.getApplication() },
+        contextProvider = { testContext },
         isAutomotive = isAutomotive,
     )
 
@@ -813,3 +926,5 @@ class Media3SessionCallbackTest {
         whenever(settings.skipBackInSecs).thenReturn(skipBack)
     }
 }
+
+private const val UP_NEXT_MEDIA_ID = "pod-uuid-1#ep-uuid-1"

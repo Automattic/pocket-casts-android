@@ -24,6 +24,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.lists.ListRepository
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AutoConverter
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AutoConverter.convertFolderToMediaItem
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AutoConverter.convertPodcastToMediaItem
+import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AutoMediaId
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.Playlist
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistPreview
@@ -312,6 +313,7 @@ class BrowseTreeProvider @Inject constructor(
                                 parentPodcast,
                                 sourceId = sourceId,
                                 useEpisodeArtwork = settings.artworkConfiguration.value.useEpisodeArtwork,
+                                supportedCommands = upNextCommands(episode),
                             ),
                         )
                     }
@@ -343,6 +345,7 @@ class BrowseTreeProvider @Inject constructor(
                             podcast,
                             groupTrailers = !podcast.isSubscribed,
                             useEpisodeArtwork = settings.artworkConfiguration.value.useEpisodeArtwork,
+                            supportedCommands = upNextCommands(episode),
                         ),
                     )
                 }
@@ -362,6 +365,7 @@ class BrowseTreeProvider @Inject constructor(
                 it,
                 Podcast.userPodcast,
                 useEpisodeArtwork = settings.artworkConfiguration.value.useEpisodeArtwork,
+                supportedCommands = upNextCommands(it),
             )
         }
     }
@@ -375,6 +379,7 @@ class BrowseTreeProvider @Inject constructor(
                     episode = episode,
                     parentPodcast = podcast,
                     useEpisodeArtwork = settings.artworkConfiguration.value.useEpisodeArtwork,
+                    supportedCommands = upNextCommands(episode),
                 )
             }
         }
@@ -390,6 +395,7 @@ class BrowseTreeProvider @Inject constructor(
                     episode = episode,
                     parentPodcast = podcast,
                     useEpisodeArtwork = settings.artworkConfiguration.value.useEpisodeArtwork,
+                    supportedCommands = upNextCommands(episode),
                 )
             }
         }
@@ -588,9 +594,34 @@ class BrowseTreeProvider @Inject constructor(
                     episode = episode,
                     parentPodcast = podcast,
                     useEpisodeArtwork = settings.artworkConfiguration.value.useEpisodeArtwork,
+                    supportedCommands = upNextCommands(episode),
                 )
             }
         }
+    }
+
+    // Rebuilds one episode row, so the car can refresh its actions after a browse action changes Up Next
+    internal suspend fun loadEpisodeItem(mediaId: String, context: Context): MediaItem? {
+        val autoMediaId = AutoMediaId.fromMediaId(mediaId)
+        val episode = episodeManager.findEpisodeByUuid(autoMediaId.episodeId) ?: return null
+        val podcast = if (episode is PodcastEpisode) podcastManager.findPodcastByUuid(episode.podcastUuid) ?: return null else Podcast.userPodcast
+        val sourceId = autoMediaId.sourceId ?: podcast.uuid
+        return AutoConverter.convertEpisodeToMediaItem(
+            context = context,
+            episode = episode,
+            parentPodcast = podcast,
+            useEpisodeArtwork = settings.artworkConfiguration.value.useEpisodeArtwork,
+            supportedCommands = upNextCommands(episode),
+            // Matches the podcast page, which groups trailers for podcasts the user doesn't follow
+            groupTrailers = episode is PodcastEpisode && sourceId == podcast.uuid && !podcast.isSubscribed,
+            sourceId = sourceId,
+        )
+    }
+
+    internal fun upNextCommands(episode: BaseEpisode): List<String> = when {
+        upNextQueue.isCurrentEpisode(episode) -> emptyList()
+        upNextQueue.contains(episode.uuid) -> listOf(APP_ACTION_UP_NEXT_REMOVE)
+        else -> listOf(APP_ACTION_UP_NEXT_PLAY_NEXT, APP_ACTION_UP_NEXT_PLAY_LAST)
     }
 
     private fun setAutoPlaySource(autoPlaySource: AutoPlaySource) {

@@ -36,6 +36,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.spy
@@ -63,7 +64,16 @@ class MediaSessionManagerObserverRestartTest {
         FeatureFlag.setEnabled(Feature.MEDIA3_SESSION, true)
         // The phone session's tap target is the app's launch activity
         val application = RuntimeEnvironment.getApplication()
-        val resources = spy(application.resources).also { doReturn("Up Next").whenever(it).getString(LR.string.up_next) }
+        val resources = spy(application.resources).also {
+            doReturn("Up Next").whenever(it).getString(LR.string.up_next)
+            doReturn("Play next").whenever(it).getString(LR.string.play_next)
+            doReturn("Play last").whenever(it).getString(LR.string.play_last)
+            doReturn("Remove from Up Next").whenever(it).getString(LR.string.remove_from_up_next)
+            // Browse action icon URIs look up drawable names, which this module's Robolectric resources lack
+            doReturn(application.packageName).whenever(it).getResourcePackageName(any())
+            doReturn("drawable").whenever(it).getResourceTypeName(any())
+            doReturn("icon").whenever(it).getResourceEntryName(any())
+        }
         val context = object : ContextWrapper(application) {
             override fun getResources() = resources
         }

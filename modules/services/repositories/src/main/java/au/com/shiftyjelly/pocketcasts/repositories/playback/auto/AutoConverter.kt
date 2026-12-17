@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import androidx.annotation.DrawableRes
+import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_KEY_COMPLETION_PERCENTAGE
 import androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_KEY_COMPLETION_STATUS
@@ -15,6 +16,7 @@ import androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_VALUE_COMPLETION_S
 import androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_VALUE_COMPLETION_STATUS_PARTIALLY_PLAYED
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.util.UnstableApi
 import au.com.shiftyjelly.pocketcasts.localization.helper.RelativeDateFormatter
 import au.com.shiftyjelly.pocketcasts.localization.helper.tryToLocaliseFilters
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
@@ -67,7 +69,16 @@ object AutoConverter {
     private const val STATUS_DOWNLOADED = 2L
     private const val STATUS_NOT_DOWNLOADED = 0L
 
-    fun convertEpisodeToMediaItem(context: Context, episode: BaseEpisode, parentPodcast: Podcast, useEpisodeArtwork: Boolean, groupTrailers: Boolean = false, sourceId: String = parentPodcast.uuid): MediaItem {
+    @OptIn(UnstableApi::class)
+    fun convertEpisodeToMediaItem(
+        context: Context,
+        episode: BaseEpisode,
+        parentPodcast: Podcast,
+        useEpisodeArtwork: Boolean,
+        supportedCommands: List<String>,
+        groupTrailers: Boolean = false,
+        sourceId: String = parentPodcast.uuid,
+    ): MediaItem {
         val localUri = getPodcastArtworkUri(parentPodcast, episode, context, useEpisodeArtwork)
 
         val extras = extrasForEpisode(episode)
@@ -85,6 +96,7 @@ object AutoConverter {
             .setIsBrowsable(false)
             .setIsPlayable(true)
             .setExtras(extras)
+            .setSupportedCommands(supportedCommands)
             .build()
 
         return MediaItem.Builder()

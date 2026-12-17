@@ -13,6 +13,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.Rating
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionCommands
@@ -43,6 +44,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 /**
  * Media3 [MediaSession.Callback] that mirrors the behaviour of the legacy
@@ -112,6 +114,9 @@ internal class Media3SessionCallback(
             .add(SessionCommand(APP_ACTION_ARCHIVE, Bundle.EMPTY))
             .add(SessionCommand(APP_ACTION_PLAY_NEXT, Bundle.EMPTY))
             .add(SessionCommand(APP_ACTION_ADD_BOOKMARK, Bundle.EMPTY))
+            .add(SessionCommand(APP_ACTION_UP_NEXT_PLAY_NEXT, Bundle.EMPTY))
+            .add(SessionCommand(APP_ACTION_UP_NEXT_PLAY_LAST, Bundle.EMPTY))
+            .add(SessionCommand(APP_ACTION_UP_NEXT_REMOVE, Bundle.EMPTY))
             .add(SessionCommand(SessionCommand.COMMAND_CODE_SESSION_SET_RATING))
             .build()
 
@@ -149,7 +154,34 @@ internal class Media3SessionCallback(
 
             APP_ACTION_ADD_BOOKMARK -> launchCommandFuture("Bookmark") { addBookmark(fromMediaAction = true) }
 
+            APP_ACTION_UP_NEXT_PLAY_NEXT, APP_ACTION_UP_NEXT_PLAY_LAST, APP_ACTION_UP_NEXT_REMOVE -> updateUpNext(
+                action = customCommand.customAction,
+                mediaId = args.getString(MediaConstants.EXTRA_KEY_MEDIA_ID),
+                source = controller.toSource(),
+            )
+
             else -> Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+        }
+    }
+
+    private fun updateUpNext(action: String, mediaId: String?, source: SourceView): ListenableFuture<SessionResult> {
+        if (mediaId.isNullOrEmpty()) {
+            return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
+        }
+        // Asks the car to reload the row, so it swaps to the actions that fit its new Up Next state
+        val resultExtras = Bundle().apply { putString(EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_REFRESH_ITEM, mediaId) }
+        val episodeId = AutoMediaId.fromMediaId(mediaId).episodeId
+        return launchCommandFuture("Update Up Next", resultExtras) {
+            // Rows refresh only when acted on, so a stale row can still target the episode now playing
+            if (playbackManager.getCurrentEpisode()?.uuid == episodeId) return@launchCommandFuture
+            val episode = episodeManager.findEpisodeByUuid(episodeId) ?: error("Episode $episodeId not found")
+            when (action) {
+                APP_ACTION_UP_NEXT_PLAY_NEXT -> playbackManager.playNext(episode = episode, source = source)
+                APP_ACTION_UP_NEXT_PLAY_LAST -> playbackManager.playLast(episode = episode, source = source)
+                else -> playbackManager.removeEpisode(episodeToRemove = episode, source = source).join()
+            }
+            val message = if (action == APP_ACTION_UP_NEXT_REMOVE) LR.string.episode_removed_from_up_next else LR.string.episode_added_to_up_next
+            resultExtras.putString(EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_MESSAGE, contextProvider().getString(message))
         }
     }
 
@@ -332,13 +364,13 @@ internal class Media3SessionCallback(
      * actual outcome — [SessionResult.RESULT_SUCCESS] on completion or
      * [SessionError.ERROR_UNKNOWN] on failure.
      */
-    private fun launchCommandFuture(tag: String, block: suspend () -> Unit): ListenableFuture<SessionResult> {
+    private fun launchCommandFuture(tag: String, resultExtras: Bundle = Bundle.EMPTY, block: suspend () -> Unit): ListenableFuture<SessionResult> {
         val future = SettableFuture.create<SessionResult>()
         scope.launch {
             commandMutex.withLock {
                 try {
                     block()
-                    future.set(SessionResult(SessionResult.RESULT_SUCCESS))
+                    future.set(SessionResult(SessionResult.RESULT_SUCCESS, resultExtras))
                 } catch (e: Exception) {
                     Timber.e(e, "$tag failed")
                     future.set(SessionResult(SessionError.ERROR_UNKNOWN))
@@ -459,3 +491,7 @@ internal fun buildEpisodeMediaItem(
         )
         .build()
 }
+
+// Browse action result keys from androidx.media 1.7.0 MediaConstants; we compile against 1.6.0, which lacks them
+internal const val EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_MESSAGE = "androidx.media.utils.extras.KEY_CUSTOM_BROWSER_ACTION_RESULT_MESSAGE"
+internal const val EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_REFRESH_ITEM = "androidx.media.utils.extras.KEY_CUSTOM_BROWSER_ACTION_RESULT_REFRESH_ITEM"

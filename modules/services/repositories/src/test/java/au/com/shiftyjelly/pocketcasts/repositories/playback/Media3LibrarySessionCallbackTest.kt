@@ -216,6 +216,33 @@ class Media3LibrarySessionCallbackTest {
     }
 
     @Test
+    fun `onGetItem returns the episode item from provider`() = runTest {
+        val item = createMediaItem("pod-1#ep-1", "Episode", playable = true)
+        whenever(browseTreeProvider.loadEpisodeItem(eq("pod-1#ep-1"), any())).thenReturn(item)
+
+        val result = callback.onGetItem(mockSession, mockController, "pod-1#ep-1").get()
+
+        assertEquals("pod-1#ep-1", result.value?.mediaId)
+    }
+
+    @Test
+    fun `onGetItem keeps the default not supported answer for ids that are not episodes`() = runTest {
+        val result = callback.onGetItem(mockSession, mockController, "playlist-uuid").get()
+
+        assertEquals(SessionError.ERROR_NOT_SUPPORTED, result.resultCode)
+        verify(browseTreeProvider, never()).loadEpisodeItem(any(), any())
+    }
+
+    @Test
+    fun `onGetItem returns an error when the episode no longer exists`() = runTest {
+        whenever(browseTreeProvider.loadEpisodeItem(eq("pod-1#missing"), any())).thenReturn(null)
+
+        val result = callback.onGetItem(mockSession, mockController, "pod-1#missing").get()
+
+        assertEquals(SessionError.ERROR_BAD_VALUE, result.resultCode)
+    }
+
+    @Test
     fun `onGetChildren paginates correctly`() = runTest {
         val items = (1..10).map { createMediaItem("id$it", "Title $it", browsable = true) }
         whenever(browseTreeProvider.loadChildren(eq(MEDIA_ID_ROOT), any())).thenReturn(items)

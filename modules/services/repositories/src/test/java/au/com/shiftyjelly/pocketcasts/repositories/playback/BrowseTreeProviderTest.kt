@@ -320,6 +320,55 @@ class BrowseTreeProviderTest {
         assertEquals(AutoMediaId(latestEpisode.uuid, podcastTwo.uuid).toMediaId(), mediaItems[4].mediaId)
     }
 
+    // --- Up Next browse actions ---
+
+    @Test
+    fun `upNextCommands offers play next and play last for episodes not in Up Next`() {
+        val episode = PodcastEpisode(uuid = "ep-1", publishedDate = Date())
+        whenever(upNextQueue.contains("ep-1")).thenReturn(false)
+
+        assertEquals(listOf(APP_ACTION_UP_NEXT_PLAY_NEXT, APP_ACTION_UP_NEXT_PLAY_LAST), provider.upNextCommands(episode))
+    }
+
+    @Test
+    fun `upNextCommands offers only remove for queued episodes`() {
+        val episode = PodcastEpisode(uuid = "ep-1", publishedDate = Date())
+        whenever(upNextQueue.contains("ep-1")).thenReturn(true)
+
+        assertEquals(listOf(APP_ACTION_UP_NEXT_REMOVE), provider.upNextCommands(episode))
+    }
+
+    @Test
+    fun `upNextCommands offers nothing for the current episode`() {
+        val episode = PodcastEpisode(uuid = "ep-1", publishedDate = Date())
+        whenever(upNextQueue.isCurrentEpisode(episode)).thenReturn(true)
+        whenever(upNextQueue.contains("ep-1")).thenReturn(true)
+
+        assertEquals(emptyList<String>(), provider.upNextCommands(episode))
+    }
+
+    @Test
+    fun `loadEpisodeItem rebuilds the row with its source and current Up Next actions`() = runTest {
+        val podcast = Podcast(uuid = "pod-1", isSubscribed = true)
+        val episode = PodcastEpisode(uuid = "ep-1", podcastUuid = podcast.uuid, publishedDate = Date(), title = "Episode")
+        whenever(episodeManager.findEpisodeByUuid("ep-1")).thenReturn(episode)
+        whenever(podcastManager.findPodcastByUuid("pod-1")).thenReturn(podcast)
+        whenever(upNextQueue.contains("ep-1")).thenReturn(true)
+        mockArtworkConfiguration()
+
+        val item = provider.loadEpisodeItem("playlist-1#ep-1", RuntimeEnvironment.getApplication())
+
+        assertEquals("playlist-1#ep-1", item?.mediaId)
+        assertEquals(listOf(APP_ACTION_UP_NEXT_REMOVE), item?.mediaMetadata?.supportedCommands)
+    }
+
+    @Test
+    fun `loadEpisodeItem returns null for an unknown episode`() = runTest {
+        whenever(episodeManager.findEpisodeByUuid("missing")).thenReturn(null)
+
+        assertNull(provider.loadEpisodeItem("pod-1#missing", RuntimeEnvironment.getApplication()))
+    }
+
     private fun mockAutoShowPlayed(value: Boolean) {
         val mockAutoShowPlayed = mock<au.com.shiftyjelly.pocketcasts.preferences.UserSetting<Boolean>>()
         whenever(mockAutoShowPlayed.value).thenReturn(value)

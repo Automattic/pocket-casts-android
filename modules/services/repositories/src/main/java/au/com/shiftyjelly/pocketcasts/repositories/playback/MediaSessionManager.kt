@@ -18,6 +18,7 @@ import android.view.KeyEvent
 import androidx.annotation.DrawableRes
 import androidx.annotation.MainThread
 import androidx.annotation.OptIn
+import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
@@ -449,6 +450,7 @@ class MediaSessionManager(
                     putBoolean("com.google.android.gms.car.media.ALWAYS_RESERVE_SPACE_FOR.ACTION_QUEUE", true)
                 },
             )
+            .setCommandButtonsForMediaItems(buildMediaItemCommandButtons())
             .apply {
                 if (!isAutomotive && !isTv) {
                     setSessionActivity(context.getLaunchActivityPendingIntent())
@@ -1018,6 +1020,21 @@ class MediaSessionManager(
 
     private fun buildCustomActionButton(mediaControl: MediaNotificationControls, currentEpisode: BaseEpisode?): CommandButton? {
         return customActionButtonBuilder(mediaControl, currentEpisode)?.build()
+    }
+
+    // Android Auto reads browse action icons from the icon URI, the ICON_ constant is for Media3 controllers
+    @OptIn(UnstableApi::class)
+    private fun buildMediaItemCommandButtons(): List<CommandButton> {
+        fun button(icon: Int, action: String, @StringRes label: Int, @DrawableRes drawable: Int) = CommandButton.Builder(icon)
+            .setSessionCommand(SessionCommand(action, Bundle.EMPTY))
+            .setDisplayName(context.getString(label))
+            .setIconUri(AutoConverter.getBitmapUri(drawable, context))
+            .build()
+        return listOf(
+            button(CommandButton.ICON_QUEUE_NEXT, APP_ACTION_UP_NEXT_PLAY_NEXT, LR.string.play_next, IR.drawable.auto_play_next),
+            button(CommandButton.ICON_QUEUE_ADD, APP_ACTION_UP_NEXT_PLAY_LAST, LR.string.play_last, IR.drawable.auto_play_last),
+            button(CommandButton.ICON_QUEUE_REMOVE, APP_ACTION_UP_NEXT_REMOVE, LR.string.remove_from_up_next, IR.drawable.auto_remove_from_up_next),
+        )
     }
 
     // Pinned to overflow so a button like Play next (ICON_NEXT) can't claim the forward slot
@@ -1789,6 +1806,11 @@ internal const val APP_ACTION_CHANGE_SPEED = "changeSpeed"
 internal const val APP_ACTION_ARCHIVE = "archive"
 internal const val APP_ACTION_PLAY_NEXT = "playNext"
 internal const val APP_ACTION_ADD_BOOKMARK = "addBookmark"
+
+// Per-episode browse actions; unlike APP_ACTION_PLAY_NEXT these edit Up Next instead of skipping to an episode
+internal const val APP_ACTION_UP_NEXT_PLAY_NEXT = "upNextPlayNext"
+internal const val APP_ACTION_UP_NEXT_PLAY_LAST = "upNextPlayLast"
+internal const val APP_ACTION_UP_NEXT_REMOVE = "upNextRemove"
 
 private val NOTHING_PLAYING: MediaMetadataCompat = MediaMetadataCompat.Builder()
     .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, "")
