@@ -22,13 +22,19 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +69,7 @@ internal fun TranscriptLines(
     modifier: Modifier = Modifier,
     isContentObscured: Boolean = false,
     highlightState: HighlightState = HighlightState(),
+    onCurrentWordLine: ((CurrentWordLine) -> Unit)? = null,
     onEntryClick: ((TranscriptEntry, Int) -> Unit)? = null,
     state: LazyListState = rememberLazyListState(),
     theme: TranscriptTheme = TranscriptTheme.default(MaterialTheme.theme.colors),
@@ -117,6 +124,7 @@ internal fun TranscriptLines(
                             entry = entry,
                             searchState = searchState,
                             highlightState = highlightState,
+                            onCurrentWordLine = onCurrentWordLine,
                             theme = theme,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -173,6 +181,7 @@ private fun TranscriptLine(
     entry: TranscriptEntry,
     searchState: SearchState,
     highlightState: HighlightState,
+    onCurrentWordLine: ((CurrentWordLine) -> Unit)?,
     theme: TranscriptTheme,
     modifier: Modifier = Modifier,
 ) {
@@ -199,11 +208,29 @@ private fun TranscriptLine(
     } else {
         null
     }
-    val textColor = if (isEntryHighlighted && highlightWord == null) theme.highlightText else theme.primaryText
+    // With the word highlight, the entry being read is lit from its start through the current word.
+    val litCharCount = highlightState.litCharCount?.takeIf { isEntryHighlighted }?.coerceIn(0, entryText.length)
+    val textColor = if (isEntryHighlighted && highlightWord == null && litCharCount == null) theme.highlightText else theme.primaryText
+
+    var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    if (litCharCount != null && litCharCount > 0 && onCurrentWordLine != null) {
+        val layout = textLayout
+        if (layout != null && layout.layoutInput.text.length == entryText.length) {
+            val line = layout.getLineForOffset(litCharCount - 1)
+            val currentWordLine = CurrentWordLine(entryIndex = entryIndex, bottomPx = layout.getLineBottom(line))
+            val latestOnCurrentWordLine by rememberUpdatedState(onCurrentWordLine)
+            LaunchedEffect(currentWordLine) {
+                latestOnCurrentWordLine(currentWordLine)
+            }
+        }
+    }
 
     Text(
         text = buildAnnotatedString {
             append(entryText)
+            if (litCharCount != null && litCharCount > 0) {
+                addStyle(SpanStyle(color = theme.highlightText), 0, litCharCount)
+            }
             if (highlightWord != null) {
                 addStyle(
                     SpanStyle(color = theme.highlightText),
@@ -223,9 +250,19 @@ private fun TranscriptLine(
         },
         style = entry.textStyle(),
         color = textColor,
+        onTextLayout = { textLayout = it },
         modifier = modifier,
     )
 }
+
+/**
+ * Where the line holding the word being read ends, measured from the top of its entry, so the list
+ * can follow an entry taller than the screen line by line.
+ */
+internal data class CurrentWordLine(
+    val entryIndex: Int,
+    val bottomPx: Float,
+)
 
 private fun Modifier.obsureContent(): Modifier {
     return if (Build.VERSION.SDK_INT >= 31) {
