@@ -252,6 +252,7 @@ class PodcastsFragment :
         super.onViewCreated(view, savedInstanceState)
 
         viewLifecycleOwner.lifecycleScope.launch {
+            var shownSortType: PodcastsSortType? = null
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.uiState.collect { uiState ->
                     if (folderUuid != null && uiState.folder == null) {
@@ -286,7 +287,17 @@ class PodcastsFragment :
                     toolbar.menu.findItem(R.id.create_folder)?.isVisible = rootFolder && isSignedInAsPlusOrPatron
                     toolbar.menu.findItem(R.id.search_podcasts)?.isVisible = rootFolder
 
-                    folderAdapter?.setFolderItems(uiState.items)
+                    // A new sort order should start from the top. Dragging a podcast also switches to the
+                    // drag and drop order, and that shouldn't move the list.
+                    val scrollToTop = shownSortType != null &&
+                        uiState.sortType != shownSortType &&
+                        uiState.sortType != PodcastsSortType.DRAG_DROP
+                    shownSortType = uiState.sortType
+                    folderAdapter?.setFolderItems(uiState.items) {
+                        if (scrollToTop) {
+                            realBinding?.recyclerView?.scrollToPosition(0)
+                        }
+                    }
 
                     val isEmpty = uiState.items.isEmpty() && !uiState.hasHiddenPodcasts
                     binding.emptyView.isVisible = isEmpty && !uiState.isLoadingItems

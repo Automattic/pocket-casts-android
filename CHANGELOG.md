@@ -5,6 +5,8 @@
         ([#6503](https://github.com/Automattic/pocket-casts-android/pull/6503))
     *   Fix the app freezing when opening Up Next from the full screen player with a very large Up Next
         ([#6504](https://github.com/Automattic/pocket-casts-android/pull/6504))
+    *   Start the Podcasts tab and folders from the top after changing the sort order
+        ([#6524](https://github.com/Automattic/pocket-casts-android/pull/6524))
     *   Fix the Add File screen showing the previous file's artwork when adding several files in one session
         ([#6515](https://github.com/Automattic/pocket-casts-android/pull/6515))
     *   Update a podcast's website link when the podcast's website changes

@@ -173,6 +173,29 @@ class PodcastsViewModelTest {
         )
     }
 
+    @Test
+    fun `reports the podcasts sort type on the home list`() = runTest {
+        val viewModel = createViewModel(
+            hidePlayedPodcasts = false,
+            subscription = plusSubscription,
+            sortType = PodcastsSortType.NAME_A_TO_Z,
+        )
+
+        assertEquals(PodcastsSortType.NAME_A_TO_Z, viewModel.uiState.first { !it.isLoadingItems }.sortType)
+    }
+
+    @Test
+    fun `reports the folder sort type inside a folder`() = runTest {
+        val viewModel = createViewModel(
+            hidePlayedPodcasts = false,
+            subscription = plusSubscription,
+            folderUuid = folder.uuid,
+            sortType = PodcastsSortType.NAME_A_TO_Z,
+        )
+
+        assertEquals(folder.podcastsSortType, viewModel.uiState.first { !it.isLoadingItems }.sortType)
+    }
+
     private suspend fun PodcastsViewModel.loadedItems(): List<FolderItem> {
         return uiState.first { !it.isLoadingItems }.items
     }
@@ -181,9 +204,10 @@ class PodcastsViewModelTest {
         hidePlayedPodcasts: Boolean,
         subscription: Subscription?,
         folderUuid: String? = null,
+        sortType: PodcastsSortType = PodcastsSortType.EPISODE_DATE_NEWEST_TO_OLDEST,
     ): PodcastsViewModel {
         val settings = mock<Settings> {
-            on { podcastsSortType } doReturn UserSetting.Mock(PodcastsSortType.EPISODE_DATE_NEWEST_TO_OLDEST, mock())
+            on { podcastsSortType } doReturn UserSetting.Mock(sortType, mock())
             on { this.hidePlayedPodcasts } doReturn UserSetting.Mock(hidePlayedPodcasts, mock())
             on { notificationsPromptAcknowledged } doReturn UserSetting.Mock(true, mock())
             on { podcastBadgeType } doReturn UserSetting.Mock(BadgeType.OFF, mock())
