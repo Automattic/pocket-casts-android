@@ -307,6 +307,10 @@ open class PlaybackManager @Inject constructor(
     var lastPlaybackSource: SourceView? = null
         private set
 
+    // The last player the pause timer released, so a play request can tell that apart from a Stop.
+    @Volatile
+    private var playerReleasedByPauseTimer: Player? = null
+
     private class PendingContentTypeEvent(
         val episodeUuid: String,
         val build: (PlaybackContentType) -> Trackable,
@@ -962,14 +966,27 @@ open class PlaybackManager @Inject constructor(
         sourceView: SourceView = SourceView.UNKNOWN,
         showedStreamWarning: Boolean = false,
     ) {
+        val requestPlayer = player
         if (isPlayerSwitchRequired()) {
             loadCurrentEpisode(
                 play = true,
                 showedStreamWarning = showedStreamWarning,
                 sourceView = sourceView,
             )
-        } else {
-            play(sourceView)
+        } else if (
+            play(sourceView) == PlayOutcome.PlayerReleased &&
+            requestPlayer != null &&
+            requestPlayer === playerReleasedByPauseTimer
+        ) {
+            // The pause timer can release the player while this request is checking it, e.g. when the play
+            // press is what wakes a frozen app with an overdue timer. Load the episode again so the press isn't lost.
+            // Other releases, such as a Stop, are left alone.
+            LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Player released before playback started, reloading the episode")
+            loadCurrentEpisode(
+                play = true,
+                showedStreamWarning = showedStreamWarning,
+                sourceView = sourceView,
+            )
         }
     }
 
@@ -1121,6 +1138,10 @@ open class PlaybackManager @Inject constructor(
     }
 
     suspend fun stop() {
+        stop(releasedByPauseTimer = false)
+    }
+
+    private suspend fun stop(releasedByPauseTimer: Boolean) {
         LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Stopping playback")
 
         flushPendingContentTypeEvents()
@@ -1132,6 +1153,8 @@ open class PlaybackManager @Inject constructor(
         cancelBufferUpdateTimer()
 
         withContext(Dispatchers.Main) {
+            // Record a pause timer release. Any other stop clears it, so a play request never undoes a Stop.
+            playerReleasedByPauseTimer = if (releasedByPauseTimer) player else null
             if (player != null) {
                 player?.stop()
                 player = null
@@ -1166,7 +1189,7 @@ open class PlaybackManager @Inject constructor(
             return
         }
 
-        stop()
+        stop(releasedByPauseTimer = true)
     }
 
     fun seekToTimeMs(positionMs: Int, seekComplete: (() -> Unit)? = null) {
@@ -2463,7 +2486,23 @@ open class PlaybackManager @Inject constructor(
             if (sameEpisode && currentPositionMs != null) {
                 player?.seekToTimeMs(currentPositionMs)
             }
-            play(sourceView, posUpdatedOnPlayerReset)
+            if (play(sourceView, posUpdatedOnPlayerReset) == PlayOutcome.PlayerReleased) {
+                LogBuffer.e(LogBuffer.TAG_PLAYBACK, "Player released before playback of the loaded episode started")
+                mediaSessionManager.isSwitchingPlayer = false
+                withContext(Dispatchers.Main) {
+                    // Undo only the PLAYING set above. A Stop or shutdown that released the player may have
+                    // already set its own state, which must be kept.
+                    val currentState = playbackStateRelay.blockingFirst()
+                    if (currentState.state == PlaybackState.State.PLAYING) {
+                        playbackStateRelay.accept(
+                            currentState.copy(
+                                state = PlaybackState.State.PAUSED,
+                                lastChangeFrom = LastChangeFrom.OnLoadCurrentEpisode.value,
+                            ),
+                        )
+                    }
+                }
+            }
         } else {
             player?.load(episode.playedUpToMs)
             onPlayerPaused()
@@ -2557,10 +2596,18 @@ open class PlaybackManager @Inject constructor(
         return PendingIntent.getBroadcast(application, intentId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
+    private enum class PlayOutcome {
+        /** Playback started, or stopped for a reason a new player wouldn't change (no episode, no audio focus). */
+        Finished,
+
+        /** The player was released, e.g. by the pause timer, before playback started. A new player is needed. */
+        PlayerReleased,
+    }
+
     private suspend fun play(
         sourceView: SourceView = SourceView.UNKNOWN,
         posUpdatedOnPlayerReset: Boolean = false,
-    ) {
+    ): PlayOutcome {
         val episode = getCurrentEpisode()?.let {
             if (posUpdatedOnPlayerReset) {
                 // Retrieves latest episode instance to address potential audio skip back issue (PR#1510)
@@ -2569,8 +2616,11 @@ open class PlaybackManager @Inject constructor(
                 it
             }
         }
-        if (episode == null || player == null) {
-            return
+        if (episode == null) {
+            return PlayOutcome.Finished
+        }
+        if (player == null) {
+            return PlayOutcome.PlayerReleased
         }
 
         // Android 17: reach the foreground service before requesting audio focus, otherwise focus is denied.
@@ -2586,16 +2636,21 @@ open class PlaybackManager @Inject constructor(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
                         LogBuffer.e(LogBuffer.TAG_PLAYBACK, "Foreground service start refused, abandoning playback")
                         abandonPlaybackStart()
-                        return
+                        return PlayOutcome.Finished
                     }
                     LogBuffer.e(LogBuffer.TAG_PLAYBACK, "Foreground service start refused, proceeding with fallback")
                 }
             }
         }
 
+        // The pause timer can release the player while this waits for the foreground service.
+        if (player == null) {
+            return PlayOutcome.PlayerReleased
+        }
+
         val hasAudioFocus = player?.isRemote == true || focusManager.tryToGetAudioFocus()
         if (!hasAudioFocus) {
-            return
+            return PlayOutcome.Finished
         }
 
         // Set before the relay emits playing
@@ -2612,7 +2667,12 @@ open class PlaybackManager @Inject constructor(
 
         audioNoisyManager.register(this)
 
-        withContext(Dispatchers.Main) {
+        val playerReleased = withContext(Dispatchers.Main) {
+            // stop() releases the player on the main thread, so this check can't interleave with it.
+            // Without a player, setting PLAYING would leave the app stuck showing Pause with no audio.
+            if (player == null) {
+                return@withContext true
+            }
             playbackStateRelay.blockingFirst().let { playbackState ->
                 playbackStateRelay.accept(playbackState.copy(state = PlaybackState.State.PLAYING, lastChangeFrom = LastChangeFrom.OnPlay.value))
 
@@ -2625,6 +2685,14 @@ open class PlaybackManager @Inject constructor(
                     addPodcastStartFromSettings(episode, playbackState.podcast, isPlaying = true)
                 }
             }
+            false
+        }
+        if (playerReleased) {
+            // Undo the setup above. The caller decides whether to load the episode again.
+            cancelBufferUpdateTimer()
+            audioNoisyManager.unregister()
+            focusManager.giveUpAudioFocus()
+            return PlayOutcome.PlayerReleased
         }
 
         val currentTimeMs = resumptionHelper.adjustedStartTimeMsFor(episode)
@@ -2655,6 +2723,7 @@ open class PlaybackManager @Inject constructor(
         sleepTimer.restartSleepTimerIfApplies(currentEpisodeUuid = episode.uuid)
 
         trackPlaybackPlay(sourceView, episode)
+        return PlayOutcome.Finished
     }
 
     private suspend fun addPodcastStartFromSettings(episode: PodcastEpisode, podcast: Podcast?, isPlaying: Boolean) {
