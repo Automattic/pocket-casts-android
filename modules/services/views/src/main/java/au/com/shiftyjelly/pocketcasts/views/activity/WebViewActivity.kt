@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -77,6 +79,8 @@ class WebViewActivity :
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(context: Context, initialUrl: String?): WebView {
         return WebView(context).apply {
+            // AndroidView defaults to WRAP_CONTENT, which gives WebView zero layout height and breaks CSS 100% heights
+            layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                     super.onPageStarted(view, url, favicon)
