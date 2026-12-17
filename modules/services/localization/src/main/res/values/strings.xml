@@ -735,6 +735,7 @@
     <string name="podcasts_unsubscribe_are_you_sure" translatable="false">@string/are_you_sure</string>
     <string name="podcasts_up_next" translatable="false">@string/up_next</string>
     <string name="podcasts_add_episode">Add</string>
+    <string name="podcasts_in_up_next">In Up Next</string>
     <string name="create_folder">Create folder</string>
     <string name="save_folder">Save folder</string>
     <string name="folder_name">Folder name</string>
@@ -1011,6 +1012,9 @@
     <string name="episode_short_episode">E%d</string>
     <string name="episode_added_to_up_next">Added to Up Next</string>
     <string name="episode_removed_from_up_next">Removed from Up Next</string>
+    <string name="episode_removed_from_up_next_undo">Undo</string>
+    <string name="episode_moved_to_top_of_up_next">Moved to the top of Up Next</string>
+    <string name="episode_moved_to_bottom_of_up_next">Moved to the bottom of Up Next</string>
     <string name="episode_in_up_next">In up next</string>
     <string name="episode_downloading">Downloading</string>
     <string name="remove_downloaded_file">Remove downloaded file</string>

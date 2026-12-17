@@ -38,6 +38,12 @@ interface UpNextQueue {
     suspend fun playAllNext(episodes: List<BaseEpisode>, isUserInitiated: Boolean = true)
     suspend fun playAllLast(episodes: List<BaseEpisode>, isUserInitiated: Boolean = true)
     suspend fun removeEpisode(episode: BaseEpisode, shouldShuffleUpNext: Boolean = false)
+
+    /**
+     * Put an episode back into Up Next at [queueIndex] in [queueEpisodes], moving it there when it's already queued.
+     * Does nothing for the current episode.
+     */
+    suspend fun insertAt(episode: BaseEpisode, queueIndex: Int)
     suspend fun clearAndPlayAll(episodes: List<BaseEpisode>, isUserInitiated: Boolean = true)
     fun moveEpisode(from: Int, to: Int)
     fun changeList(episodes: List<BaseEpisode>)
