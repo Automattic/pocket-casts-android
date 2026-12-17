@@ -26,7 +26,7 @@ steps:
   - label: "🛠 Release Build"
     command: .buildkite/commands/release-build.sh "${RELEASE_VERSION}"
     priority: 1
-    plugins: [$CI_TOOLKIT_ANDROID_SCAN]
+    plugins: [$CI_TOOLKIT]
     artifact_paths:
       - "**/build/reports/lint-results*.*"
       - "artifacts/**"
