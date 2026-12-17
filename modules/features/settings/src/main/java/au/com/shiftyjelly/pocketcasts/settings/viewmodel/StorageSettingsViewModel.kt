@@ -70,14 +70,26 @@ class StorageSettingsViewModel @Inject constructor(
         get() = if (settings.usingCustomFolderStorage()) {
             context.getString(LR.string.settings_storage_custom_folder)
         } else {
-            settings.getStorageChoiceName()
+            storageChoiceName
         }
 
     private val storageFolderSummary: String
         get() = if (settings.usingCustomFolderStorage()) {
             settings.getStorageCustomFolder()
         } else {
-            context.getString(LR.string.settings_storage_using, settings.getStorageChoiceName())
+            context.getString(LR.string.settings_storage_using, storageChoiceName)
+        }
+
+    // The saved name is in the language the choice was made in, so prefer the current label for the saved path.
+    private val storageChoiceName: String?
+        get() {
+            val choice = settings.getStorageChoice()
+            val currentLabel = if (::foldersAvailable.isInitialized) {
+                foldersAvailable.firstOrNull { it.filePath == choice }?.label
+            } else {
+                null
+            }
+            return currentLabel ?: settings.getStorageChoiceName()
         }
 
     private lateinit var foldersAvailable: List<FolderLocation>

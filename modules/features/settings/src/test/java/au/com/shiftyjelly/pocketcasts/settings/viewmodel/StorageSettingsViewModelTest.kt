@@ -128,6 +128,17 @@ class StorageSettingsViewModelTest {
     }
 
     @Test
+    fun `given storage choice saved in another language, when fragment resumed, then current label is shown`() {
+        val folderLocation = FolderLocation("/path", "Phone", "")
+        whenever(settings.getStorageChoice()).thenReturn(folderLocation.filePath)
+        whenever(settings.usingCustomFolderStorage()).thenReturn(false)
+
+        startViewModelAndResumeFragment(folderLocations = listOf(folderLocation), sdkVersion = 29)
+
+        assertEquals("Phone", viewModel.state.value.storageChoiceState.summary)
+    }
+
+    @Test
     fun `given disk write permission granted, when custom folder is changed, then move podcast alert shown`() {
         val alertDialogResult = mutableListOf<StorageSettingsViewModel.AlertDialogState>()
         testCustomFolderChangeMovePodcastAlert(
