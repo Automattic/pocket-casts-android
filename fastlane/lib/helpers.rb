@@ -1,6 +1,16 @@
 # frozen_string_literal: true
 
+require 'fileutils'
+
 SUBMISSION_ROLLOUT_PERCENTAGE = 1
+
+# Buildkite collects artifacts even on failure. Only stage a phone bundle
+# for Buildkite and Play once the scanner has approved it.
+def stage_release_bundle(source:, destination:, scanner:)
+  sh(scanner, source) if scanner
+  FileUtils.mkdir_p(File.dirname(destination))
+  FileUtils.cp(source, destination)
+end
 
 # The rollout announcement message for Slack.
 #
