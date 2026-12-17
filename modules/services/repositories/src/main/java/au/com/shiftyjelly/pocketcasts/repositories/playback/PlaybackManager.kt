@@ -307,6 +307,10 @@ open class PlaybackManager @Inject constructor(
     var lastPlaybackSource: SourceView? = null
         private set
 
+    // The last player the pause timer released, so a play request can tell that apart from a Stop.
+    @Volatile
+    private var playerReleasedByPauseTimer: Player? = null
+
     private class PendingContentTypeEvent(
         val episodeUuid: String,
         val build: (PlaybackContentType) -> Trackable,
@@ -951,15 +955,21 @@ open class PlaybackManager @Inject constructor(
         sourceView: SourceView = SourceView.UNKNOWN,
         showedStreamWarning: Boolean = false,
     ) {
+        val requestPlayer = player
         if (isPlayerSwitchRequired()) {
             loadCurrentEpisode(
                 play = true,
                 showedStreamWarning = showedStreamWarning,
                 sourceView = sourceView,
             )
-        } else if (play(sourceView) == PlayOutcome.PlayerReleased) {
+        } else if (
+            play(sourceView) == PlayOutcome.PlayerReleased &&
+            requestPlayer != null &&
+            requestPlayer === playerReleasedByPauseTimer
+        ) {
             // The pause timer can release the player while this request is checking it, e.g. when the play
             // press is what wakes a frozen app with an overdue timer. Load the episode again so the press isn't lost.
+            // Other releases, such as a Stop, are left alone.
             LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Player released before playback started, reloading the episode")
             loadCurrentEpisode(
                 play = true,
@@ -1117,6 +1127,10 @@ open class PlaybackManager @Inject constructor(
     }
 
     suspend fun stop() {
+        stop(releasedByPauseTimer = false)
+    }
+
+    private suspend fun stop(releasedByPauseTimer: Boolean) {
         LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Stopping playback")
 
         flushPendingContentTypeEvents()
@@ -1128,6 +1142,8 @@ open class PlaybackManager @Inject constructor(
         cancelBufferUpdateTimer()
 
         withContext(Dispatchers.Main) {
+            // Record a pause timer release. Any other stop clears it, so a play request never undoes a Stop.
+            playerReleasedByPauseTimer = if (releasedByPauseTimer) player else null
             if (player != null) {
                 player?.stop()
                 player = null
@@ -1162,7 +1178,7 @@ open class PlaybackManager @Inject constructor(
             return
         }
 
-        stop()
+        stop(releasedByPauseTimer = true)
     }
 
     fun seekToTimeMs(positionMs: Int, seekComplete: (() -> Unit)? = null) {
@@ -2461,6 +2477,8 @@ open class PlaybackManager @Inject constructor(
             }
             if (play(sourceView, posUpdatedOnPlayerReset) == PlayOutcome.PlayerReleased) {
                 LogBuffer.e(LogBuffer.TAG_PLAYBACK, "Player released before playback of the loaded episode started")
+                // The state above was set to PLAYING, so drop it to PAUSED rather than show Pause with no player.
+                abandonPlaybackStart(LastChangeFrom.OnLoadCurrentEpisode)
             }
         } else {
             player?.load(episode.playedUpToMs)
@@ -2647,7 +2665,7 @@ open class PlaybackManager @Inject constructor(
             false
         }
         if (playerReleased) {
-            // Undo the setup above. The caller loads the episode again if a new player is needed.
+            // Undo the setup above. The caller decides whether to load the episode again.
             cancelBufferUpdateTimer()
             audioNoisyManager.unregister()
             focusManager.giveUpAudioFocus()
@@ -3030,14 +3048,14 @@ open class PlaybackManager @Inject constructor(
         }
     }
 
-    private suspend fun abandonPlaybackStart() {
+    private suspend fun abandonPlaybackStart(lastChangeFrom: LastChangeFrom = LastChangeFrom.OnForegroundServiceRefused) {
         mediaSessionManager.isSwitchingPlayer = false
         withContext(Dispatchers.Main) {
             playbackStateRelay.blockingFirst().let { playbackState ->
                 playbackStateRelay.accept(
                     playbackState.copy(
                         state = PlaybackState.State.PAUSED,
-                        lastChangeFrom = LastChangeFrom.OnForegroundServiceRefused.value,
+                        lastChangeFrom = lastChangeFrom.value,
                     ),
                 )
             }
