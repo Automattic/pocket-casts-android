@@ -77,6 +77,9 @@ include(":modules:features:taskerplugin")
 include(":modules:features:transcripts")
 include(":modules:features:widgets")
 
+// lint checks
+include(":modules:lint-rules")
+
 // services
 include(":modules:services:analytics")
 include(":modules:services:analytics:testing")
@@ -89,6 +92,7 @@ include(":modules:services:images")
 include(":modules:services:localization")
 include(":modules:services:media-noop")
 include(":modules:services:model")
+include(":modules:services:mvi")
 include(":modules:services:payment")
 include(":modules:services:preferences")
 include(":modules:services:protobuf")
