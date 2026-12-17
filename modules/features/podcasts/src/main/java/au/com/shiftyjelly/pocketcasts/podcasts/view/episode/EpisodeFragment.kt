@@ -16,7 +16,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
-import androidx.annotation.ColorInt
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -199,9 +198,6 @@ class EpisodeFragment : BaseFragment() {
     var listener: FragmentHostListener? = null
     private var episodeLoadedListener: EpisodeLoadedListener? = null
 
-    @ColorInt
-    private var addEpisodePodcastTint: Int? = null
-
     val activeTheme: Theme.ThemeType
         get() = if (forceDarkTheme && theme.isLightTheme) Theme.ThemeType.DARK else theme.activeTheme
 
@@ -303,7 +299,7 @@ class EpisodeFragment : BaseFragment() {
                         binding.lblAuthor.setTextColor(state.podcastColor)
 
                         binding.btnDownload.tintColor = iconColor
-                        addEpisodePodcastTint = iconColor
+                        binding.btnAddEpisode.tintColor = iconColor
                         updateAddEpisodeButton()
                         binding.btnArchive.tintColor = iconColor
                         binding.btnPlayed.tintColor = iconColor
@@ -769,9 +765,6 @@ class EpisodeFragment : BaseFragment() {
         if (button.isOn != isInUpNext) {
             button.isOn = isInUpNext
         }
-        // While queued, use the episode lists' Up Next colour instead of the podcast colour
-        val tint = if (isInUpNext) button.context.getThemeColor(UR.attr.support_01) else addEpisodePodcastTint
-        tint?.let { button.tintColor = it }
     }
 
     private fun share(state: EpisodeFragmentState.Loaded) {
