@@ -2477,8 +2477,20 @@ open class PlaybackManager @Inject constructor(
             }
             if (play(sourceView, posUpdatedOnPlayerReset) == PlayOutcome.PlayerReleased) {
                 LogBuffer.e(LogBuffer.TAG_PLAYBACK, "Player released before playback of the loaded episode started")
-                // The state above was set to PLAYING, so drop it to PAUSED rather than show Pause with no player.
-                abandonPlaybackStart(LastChangeFrom.OnLoadCurrentEpisode)
+                mediaSessionManager.isSwitchingPlayer = false
+                withContext(Dispatchers.Main) {
+                    // Undo only the PLAYING set above. A Stop or shutdown that released the player may have
+                    // already set its own state, which must be kept.
+                    val currentState = playbackStateRelay.blockingFirst()
+                    if (currentState.state == PlaybackState.State.PLAYING) {
+                        playbackStateRelay.accept(
+                            currentState.copy(
+                                state = PlaybackState.State.PAUSED,
+                                lastChangeFrom = LastChangeFrom.OnLoadCurrentEpisode.value,
+                            ),
+                        )
+                    }
+                }
             }
         } else {
             player?.load(episode.playedUpToMs)
@@ -3048,14 +3060,14 @@ open class PlaybackManager @Inject constructor(
         }
     }
 
-    private suspend fun abandonPlaybackStart(lastChangeFrom: LastChangeFrom = LastChangeFrom.OnForegroundServiceRefused) {
+    private suspend fun abandonPlaybackStart() {
         mediaSessionManager.isSwitchingPlayer = false
         withContext(Dispatchers.Main) {
             playbackStateRelay.blockingFirst().let { playbackState ->
                 playbackStateRelay.accept(
                     playbackState.copy(
                         state = PlaybackState.State.PAUSED,
-                        lastChangeFrom = lastChangeFrom.value,
+                        lastChangeFrom = LastChangeFrom.OnForegroundServiceRefused.value,
                     ),
                 )
             }
