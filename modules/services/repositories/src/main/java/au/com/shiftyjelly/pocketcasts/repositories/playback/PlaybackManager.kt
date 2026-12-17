@@ -975,24 +975,29 @@ open class PlaybackManager @Inject constructor(
 
     suspend fun addEpisodes(episodes: List<Pair<AutoAddUpNext, PodcastEpisode>>) {
         val upNextLimit = settings.autoAddUpNextLimit.value
+        val limitBehaviour = settings.autoAddUpNextLimitBehaviour.value
         episodes
             .filter { !upNextQueue.contains(it.second.uuid) }
             .sortedBy { it.second.publishedDate }
             .forEach {
-                if (upNextQueue.queueEpisodes.size < upNextLimit) {
+                val upNextSize = upNextQueue.queueEpisodes.size
+                if (upNextSize < upNextLimit) {
                     when (it.first) {
                         AutoAddUpNext.OFF -> {}
                         AutoAddUpNext.PLAY_LAST -> playLast(it.second, source = SourceView.UNKNOWN, userInitiated = false)
                         AutoAddUpNext.PLAY_NEXT -> playNext(it.second, source = SourceView.UNKNOWN, userInitiated = false)
                     }
-                } else if (upNextQueue.queueEpisodes.size >= upNextLimit &&
-                    settings.autoAddUpNextLimitBehaviour.value == AutoAddUpNextLimitBehaviour.ONLY_ADD_TO_TOP &&
-                    it.first == AutoAddUpNext.PLAY_NEXT
-                ) {
+                } else if (limitBehaviour == AutoAddUpNextLimitBehaviour.ONLY_ADD_TO_TOP && it.first == AutoAddUpNext.PLAY_NEXT) {
                     playNext(it.second, source = SourceView.UNKNOWN, userInitiated = false)
                     upNextQueue.queueEpisodes.lastOrNull()?.let { lastEpisode ->
                         removeEpisode(lastEpisode, source = SourceView.UNKNOWN, userInitiated = false)
                     }
+                } else {
+                    LogBuffer.i(
+                        LogBuffer.TAG_BACKGROUND_TASKS,
+                        "Auto add to Up Next: skipped episode=${it.second.uuid} (${it.second.title}) mode=${it.first} " +
+                            "because Up Next has $upNextSize episodes and the limit is $upNextLimit ($limitBehaviour)",
+                    )
                 }
             }
     }
