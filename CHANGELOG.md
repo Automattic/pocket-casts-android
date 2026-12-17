@@ -19,6 +19,8 @@
         ([#6546](https://github.com/Automattic/pocket-casts-android/pull/6546))
     *   Refresh a podcast's private flag so sharing becomes available again once a podcast is made public
         ([#6548](https://github.com/Automattic/pocket-casts-android/pull/6548))
+    *   Fix shared clip links opening with the top of the clip cut off
+        ([#6559](https://github.com/Automattic/pocket-casts-android/pull/6559))
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))
