@@ -1,6 +1,8 @@
 8.28
 -----
 *   Bug Fixes
+    *   Keep the episode in the car's media player when another app starts playing on Android Automotive, instead of clearing it
+        ([#6561](https://github.com/Automattic/pocket-casts-android/pull/6561))
     *   Stop showing a playback error when the player times out while being released
         ([#6503](https://github.com/Automattic/pocket-casts-android/pull/6503))
     *   Fix the app freezing when opening Up Next from the full screen player with a very large Up Next
