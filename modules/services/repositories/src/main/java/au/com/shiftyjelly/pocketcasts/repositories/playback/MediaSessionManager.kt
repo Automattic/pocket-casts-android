@@ -1397,12 +1397,12 @@ class MediaSessionManager(
         if (settings.showArtworkOnLockScreen.value) {
             val isPhone = !Util.isWearOs(context) && !Util.isAutomotive(context)
             // SystemUI decodes this uri itself, so phones get an sRGB copy of the artwork. See NowPlayingArtworkStore.
-            val nowPlayingArtworkUri = if (isPhone) {
-                AutoConverter.getNowPlayingArtworkUri(podcast, episode, context, useEpisodeArtwork, nowPlayingArtworkStore)
-            } else {
-                null
-            }
-            val bitmapUri = (nowPlayingArtworkUri ?: AutoConverter.getPodcastArtworkUri(podcast, episode, context, useEpisodeArtwork))?.toString()
+            val bitmapUri = AutoConverter.chooseAlbumArtUri(
+                isPhone = isPhone,
+                nowPlayingArtworkUri = { AutoConverter.getNowPlayingArtworkUri(podcast, episode, context, useEpisodeArtwork, nowPlayingArtworkStore) },
+                originalArtworkUri = { AutoConverter.getPodcastArtworkUri(podcast, episode, context, useEpisodeArtwork) },
+            )?.toString()
+            if (isPhone && bitmapUri == null) Timber.i("MediaSession metadata. No sRGB artwork copy, album art uri left unset.")
             nowPlayingBuilder = nowPlayingBuilder.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, bitmapUri)
             if (Util.isAutomotive(context)) nowPlayingBuilder = nowPlayingBuilder.putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI, bitmapUri)
 

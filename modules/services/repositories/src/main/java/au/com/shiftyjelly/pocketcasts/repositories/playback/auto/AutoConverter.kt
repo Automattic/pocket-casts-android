@@ -161,7 +161,7 @@ object AutoConverter {
     /**
      * The album art uri for the now playing metadata on a phone. It serves an sRGB copy of the artwork, because SystemUI
      * on Android 17 can crash in a loop when it decodes some original images itself. See [NowPlayingArtworkStore].
-     * Returns null when the copy can't be made, so the caller can fall back to [getPodcastArtworkUri].
+     * Returns null when the copy can't be made. See [chooseAlbumArtUri].
      */
     internal fun getNowPlayingArtworkUri(
         podcast: Podcast?,
@@ -176,6 +176,17 @@ object AutoConverter {
         } ?: return null
         return getArtworkUriForContentProvider(artworkFile.path.toUri(), context)
     }
+
+    /**
+     * The album art uri for the now playing metadata. Phones only ever get the sRGB copy: if it can't be made, for
+     * example because the artwork failed to load, they get no uri rather than the original image, which SystemUI could
+     * decode and crash on. The metadata bitmap still carries the artwork on phones. Other platforms keep the original.
+     */
+    internal fun chooseAlbumArtUri(
+        isPhone: Boolean,
+        nowPlayingArtworkUri: () -> Uri?,
+        originalArtworkUri: () -> Uri?,
+    ): Uri? = if (isPhone) nowPlayingArtworkUri() else originalArtworkUri()
 
     // Embedded artwork is rewritten in place, so a local file's key also changes when its contents change.
     internal fun nowPlayingArtworkKey(artworkSource: Uri): String {
