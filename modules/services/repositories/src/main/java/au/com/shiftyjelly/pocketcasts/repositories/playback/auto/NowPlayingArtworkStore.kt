@@ -8,24 +8,11 @@ import androidx.core.graphics.createBitmap
 import au.com.shiftyjelly.pocketcasts.utils.extensions.sha256
 import java.io.File
 
-/**
- * Keeps an sRGB copy of the now playing artwork for the media session's album art uri.
- *
- * On the December 2026 Android 17 update, SystemUI decodes the album art uri with ImageDecoder, which returns a bitmap
- * without a colour space for some ICC profiles, such as Apple's Wide Color Sharing Profile. SystemUI then crashes in
- * WallpaperColors.fromBitmap, restarts, reads the uri again and crashes again until the device reboots. Serving a copy
- * that was redrawn into sRGB avoids the crash.
- *
- * Only the current artwork is kept, so the directory never holds more than one file.
- */
+/** Keeps one sRGB copy of the now playing artwork, as Android 17 SystemUI crash loops on some ICC profiles. */
 internal class NowPlayingArtworkStore(
     private val directory: File,
 ) {
-    /**
-     * Returns the sRGB copy for [sourceKey], writing it from [loadBitmap] when it doesn't exist yet.
-     * Returns null when the artwork can't be loaded or written, so the caller can fall back to the original uri.
-     * [loadBitmap] isn't recycled, because it can belong to the image loader's memory cache.
-     */
+    /** Returns the sRGB copy for [sourceKey], writing it from [loadBitmap] (never recycled) if missing, or null. */
     @Synchronized
     fun artworkFile(sourceKey: String, loadBitmap: () -> Bitmap?): File? {
         val fileName = sourceKey.sha256() ?: return null

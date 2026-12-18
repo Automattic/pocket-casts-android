@@ -21,6 +21,8 @@
         ([#6548](https://github.com/Automattic/pocket-casts-android/pull/6548))
     *   Fix shared clip links opening with the top of the clip cut off
         ([#6559](https://github.com/Automattic/pocket-casts-android/pull/6559))
+    *   Fix Pixel phones on the December Android 17 update restarting during playback when "Use episode artwork" is on
+        ([#6564](https://github.com/Automattic/pocket-casts-android/pull/6564))
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))

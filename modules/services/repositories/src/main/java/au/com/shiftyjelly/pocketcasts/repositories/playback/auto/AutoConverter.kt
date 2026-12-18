@@ -158,11 +158,7 @@ object AutoConverter {
         return getArtworkUriForContentProvider(artworkUri, context)
     }
 
-    /**
-     * The album art uri for the now playing metadata on a phone. It serves an sRGB copy of the artwork, because SystemUI
-     * on Android 17 can crash in a loop when it decodes some original images itself. See [NowPlayingArtworkStore].
-     * Returns null when the copy can't be made. See [chooseAlbumArtUri].
-     */
+    /** The phone's album art uri: an sRGB copy SystemUI can decode on Android 17, or null if it can't be made. */
     internal fun getNowPlayingArtworkUri(
         podcast: Podcast?,
         episode: BaseEpisode,
@@ -177,11 +173,7 @@ object AutoConverter {
         return getArtworkUriForContentProvider(artworkFile.path.toUri(), context)
     }
 
-    /**
-     * The album art uri for the now playing metadata. Phones only ever get the sRGB copy: if it can't be made, for
-     * example because the artwork failed to load, they get no uri rather than the original image, which SystemUI could
-     * decode and crash on. The metadata bitmap still carries the artwork on phones. Other platforms keep the original.
-     */
+    /** Phones only get the sRGB copy, or no uri if it fails, because SystemUI could crash on the original image. */
     internal fun chooseAlbumArtUri(
         isPhone: Boolean,
         nowPlayingArtworkUri: () -> Uri?,
