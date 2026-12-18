@@ -63,7 +63,7 @@ class FireTvBuildkite
     marker = key(version, edit_id)
     builds = pipeline_builds(branch: 'main', exclude_jobs: true, "meta_data[#{field}]" => marker)
 
-    # The shared Buildkite upload step records the selected YAML file in meta_data.pipeline_file.
+    # `pipeline_file` is set outside this repo, by the upload step in the pipeline's Buildkite settings.
     builds.select do |build|
       build[:pull_request].nil? && build[:source] == 'trigger_job' &&
         build.dig(:meta_data, :pipeline_file) == 'release-pipelines/fire-tv.yml' &&
