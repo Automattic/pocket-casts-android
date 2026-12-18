@@ -99,6 +99,9 @@ SLACK_CHANNEL = '#pocket-casts-android'
 FIREBASE_APP_ID = '1:124902176124:android:ad0ff1c7193b55ee1620f9'
 FIREBASE_TESTERS_GROUP = 'pocketcasts-android---prototype-builds'
 
+require File.join(PROJECT_ROOT_FOLDER, 'fastlane/lib/fire_tv_release')
+require File.join(PROJECT_ROOT_FOLDER, 'fastlane/lib/fire_tv_buildkite')
+
 import 'lib/helpers.rb'
 
 before_all do |_lane|
@@ -538,6 +541,7 @@ platform :android do
     pipeline_args = {
       pipeline_file: 'release-builds.yml',
       environment: {
+        FIRE_TV_BUILD_KIND: beta_version?(version_name_current) ? 'rc' : 'final',
         RELEASE_VERSION: release_version_current
       }
     }
@@ -551,6 +555,26 @@ platform :android do
         **pipeline_args
       )
     end
+  end
+
+  desc 'Prepare the Fire TV draft from the signed TV release artifact'
+  lane :prepare_fire_tv do |version:, build_code:, apk:, notes:|
+    release = fire_tv_release(version, build_code)
+    UI.success(release.prepare(apk_path: apk, notes: JSON.parse(File.read(notes))))
+  end
+
+  desc 'Submit the prepared Fire TV draft for Amazon review'
+  lane :submit_fire_tv do |version:|
+    UI.user_error!("Rollout checkout is for #{version_name_current}, expected #{version}") unless version_name_current == version
+
+    UI.success(fire_tv_release(version, build_code_current).submit)
+  end
+
+  def fire_tv_release(version, build_code)
+    store = AmazonAppstore.new(client_id: ENV.fetch('AMAZON_APPSTORE_CLIENT_ID'),
+                               client_secret: ENV.fetch('AMAZON_APPSTORE_CLIENT_SECRET'))
+    tv_code = version_code_for_app(app: APPS_TV, version_code: Integer(build_code))
+    FireTvRelease.new(store: store, receipts: FireTvBuildkite.new, version: version, version_code: Integer(tv_code))
   end
 
   # Builds and uploads a new build to Google Play (without releasing it)
