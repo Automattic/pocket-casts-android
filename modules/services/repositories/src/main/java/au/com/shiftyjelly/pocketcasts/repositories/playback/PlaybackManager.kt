@@ -2073,16 +2073,7 @@ open class PlaybackManager @Inject constructor(
             return
         }
 
-        // On Automotive OS stop playback on a permanent focus loss to deactivate the MediaSession.
-        if (!transientLoss && Util.isAutomotive(application)) {
-            LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Focus lost permanently, stopping playback")
-            focusWasPlaying = null
-            focusManager.giveUpAudioFocus()
-            stopAsync(sourceView = SourceView.AUTO_PAUSE)
-            return
-        }
-
-        // if we are playing but can't just reduce the volume then play when focus gained
+        // Pause, not stop, so Automotive keeps showing the episode, and resume when focus is regained
         val playing = isPlaying()
         if ((playOverNotification == PlayOverNotificationSetting.NEVER) && playing) {
             LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Focus lost while playing")
