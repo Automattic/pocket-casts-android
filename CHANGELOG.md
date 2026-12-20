@@ -1,6 +1,7 @@
 8.28
 -----
 *   Bug Fixes
+    *   Rearrange player toolbar actions by dragging their handles without a long press.
     *   Stop showing a playback error when the player times out while being released
         ([#6503](https://github.com/Automattic/pocket-casts-android/pull/6503))
     *   Fix the app freezing when opening Up Next from the full screen player with a very large Up Next
