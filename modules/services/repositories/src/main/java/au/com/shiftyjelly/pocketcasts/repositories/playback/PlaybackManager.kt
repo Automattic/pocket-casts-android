@@ -957,27 +957,19 @@ open class PlaybackManager @Inject constructor(
         showedStreamWarning: Boolean = false,
     ) {
         val requestPlayer = player
-        if (isPlayerSwitchRequired()) {
-            loadCurrentEpisode(
-                play = true,
-                showedStreamWarning = showedStreamWarning,
-                sourceView = sourceView,
-            )
-        } else if (
-            play(sourceView) == PlayOutcome.PlayerReleased &&
-            requestPlayer != null &&
-            requestPlayer === playerReleasedByPauseTimer?.get()
-        ) {
-            // The pause timer can release the player while this request is checking it, e.g. when the play
-            // press is what wakes a frozen app with an overdue timer. Load the episode again so the press isn't lost.
-            // Other releases, such as a Stop, are left alone.
+        if (!isPlayerSwitchRequired()) {
+            val releasedByPauseTimer = play(sourceView) == PlayOutcome.PlayerReleased &&
+                requestPlayer != null &&
+                requestPlayer === playerReleasedByPauseTimer?.get()
+            // Only a pause timer release mid request (e.g. the press woke a frozen app) reloads, never a Stop.
+            if (!releasedByPauseTimer) return
             LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Player released before playback started, reloading the episode")
-            loadCurrentEpisode(
-                play = true,
-                showedStreamWarning = showedStreamWarning,
-                sourceView = sourceView,
-            )
         }
+        loadCurrentEpisode(
+            play = true,
+            showedStreamWarning = showedStreamWarning,
+            sourceView = sourceView,
+        )
     }
 
     suspend fun addEpisodes(episodes: List<Pair<AutoAddUpNext, PodcastEpisode>>) {
