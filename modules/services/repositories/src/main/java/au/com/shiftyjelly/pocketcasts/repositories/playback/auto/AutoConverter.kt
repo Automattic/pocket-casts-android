@@ -173,13 +173,6 @@ object AutoConverter {
         return getArtworkUriForContentProvider(artworkFile.path.toUri(), context)
     }
 
-    /** Phones only get the sRGB copy, or no uri if it fails, because SystemUI could crash on the original image. */
-    internal fun chooseAlbumArtUri(
-        isPhone: Boolean,
-        nowPlayingArtworkUri: () -> Uri?,
-        originalArtworkUri: () -> Uri?,
-    ): Uri? = if (isPhone) nowPlayingArtworkUri() else originalArtworkUri()
-
     // Embedded artwork is rewritten in place, so a local file's key also changes when its contents change.
     internal fun nowPlayingArtworkKey(artworkSource: Uri): String {
         if (artworkSource.scheme != null) return artworkSource.toString()
