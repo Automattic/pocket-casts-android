@@ -253,6 +253,10 @@ private fun AboutPage(
             title = stringResource(LR.string.settings_title_about),
             onNavigationClick = onBackPress,
         )
+        // Hidden for internal testers, so it deliberately adds no accessibility action.
+        val copyDeveloperInfoOnLongPress = Modifier.pointerInput(Unit) {
+            detectTapGestures(onLongPress = { copyDeveloperInfo(context) })
+        }
         LazyColumn(
             horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(bottom = bottomInset),
@@ -263,15 +267,16 @@ private fun AboutPage(
                     contentDescription = stringResource(LR.string.settings_app_icon),
                     modifier = Modifier
                         .padding(top = 56.dp)
-                        // Hidden for internal testers, so it deliberately adds no accessibility action.
-                        .pointerInput(Unit) { detectTapGestures(onLongPress = { copyDeveloperInfo(context) }) },
+                        .then(copyDeveloperInfoOnLongPress),
                 )
             }
             item {
                 Text(
                     text = stringResource(LR.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString()),
                     style = MaterialTheme.typography.body1,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .then(copyDeveloperInfoOnLongPress),
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.theme.colors.primaryText02,
                 )
