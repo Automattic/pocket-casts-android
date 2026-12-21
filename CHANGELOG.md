@@ -7,6 +7,8 @@
         ([#6548](https://github.com/Automattic/pocket-casts-android/pull/6548))
     *   Fix shared clip links opening with the top of the clip cut off
         ([#6559](https://github.com/Automattic/pocket-casts-android/pull/6559))
+    *   Fix plan names on the upgrade screen showing in English in other languages
+        ([#6571](https://github.com/Automattic/pocket-casts-android/pull/6571))
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))
