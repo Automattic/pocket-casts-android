@@ -40,13 +40,36 @@ class EpisodeSyncTest {
     }
 
     @Test
-    fun `a zero server playing status keeps the local status`() = runTest {
-        val episode = episode(EpisodePlayingStatus.COMPLETED)
+    fun `a zero server playing status keeps the local status and its unsynced change`() = runTest {
+        val episode = episode(EpisodePlayingStatus.COMPLETED, playingStatusModified = 1000L)
         whenever(episodeManager.findByUuids(any())).thenReturn(listOf(episode))
 
         episodeSync.processIncrementalResponse(listOf(serverEpisode(episode.uuid, playingStatus = 0)))
 
         assertEquals(EpisodePlayingStatus.COMPLETED, episode.playingStatus)
+        assertEquals(1000L, episode.playingStatusModified)
+    }
+
+    @Test
+    fun `a missing server playing status keeps the local status and its unsynced change`() = runTest {
+        val episode = episode(EpisodePlayingStatus.COMPLETED, playingStatusModified = 1000L)
+        whenever(episodeManager.findByUuids(any())).thenReturn(listOf(episode))
+
+        episodeSync.processIncrementalResponse(listOf(serverEpisode(episode.uuid, playingStatus = null)))
+
+        assertEquals(EpisodePlayingStatus.COMPLETED, episode.playingStatus)
+        assertEquals(1000L, episode.playingStatusModified)
+    }
+
+    @Test
+    fun `a known server playing status equal to the local one clears the unsynced change`() = runTest {
+        val episode = episode(EpisodePlayingStatus.COMPLETED, playingStatusModified = 1000L)
+        whenever(episodeManager.findByUuids(any())).thenReturn(listOf(episode))
+
+        episodeSync.processIncrementalResponse(listOf(serverEpisode(episode.uuid, playingStatus = 3)))
+
+        assertEquals(EpisodePlayingStatus.COMPLETED, episode.playingStatus)
+        assertNull(episode.playingStatusModified)
     }
 
     @Test
@@ -70,8 +93,10 @@ class EpisodeSyncTest {
         playingStatusModified = playingStatusModified,
     )
 
-    private fun serverEpisode(uuid: String, playingStatus: Int) = syncUserEpisode {
+    private fun serverEpisode(uuid: String, playingStatus: Int?) = syncUserEpisode {
         this.uuid = uuid
-        this.playingStatus = int32Value { value = playingStatus }
+        if (playingStatus != null) {
+            this.playingStatus = int32Value { value = playingStatus }
+        }
     }
 }
