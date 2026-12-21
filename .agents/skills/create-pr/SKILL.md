@@ -28,7 +28,9 @@ does, written for someone who has not seen the code: no file names, class names,
 API names. Then, in following paragraphs, explain why the change was needed and how it
 works (not just *what* files changed). Keep the whole description proportionate to the
 size of the change: a small change needs little more than the opening sentence.
-- **Fixes**: Link the Linear/GitHub issue. If unknown, ask the user.
+- **Fixes**: Link the Linear/GitHub issue by its full URL so it can be clicked, not just its ID:
+`Fixes https://linear.app/a8c/issue/<ID>` (for example `https://linear.app/a8c/issue/PCDROID-123`).
+A GitHub issue in this repo can stay `Fixes #123`. If unknown, ask the user.
 - **Testing Instructions**: Concrete numbered steps someone can follow to verify.
 - **Screenshots**: Note whether screenshots are applicable. If UI changed and screenshots or
 recordings exist (for example from a device test in this session), attach them yourself: see
