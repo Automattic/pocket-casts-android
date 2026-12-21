@@ -11,6 +11,7 @@ export CI_TOOLKIT="automattic/a8c-ci-toolkit#8.4.0"
 diff_base=''
 if [ "${PIPELINE:-pipeline.yml}" = pipeline.yml ] &&
   command -v buildkite_diff_base >/dev/null 2>&1; then
+  # On main we check only this push. Use CI_FULL_BUILD=1 to cover an earlier skipped or failed push.
   diff_base=$(buildkite_diff_base) || diff_base=''
 fi
 for job_type in validation lint unit-tests instrumented-tests app-build automotive-build wear-build tv-build; do
