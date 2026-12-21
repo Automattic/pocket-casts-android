@@ -43,6 +43,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkHelper
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.extensions.getArtworkUrl
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AutoConverter
+import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.NowPlayingArtworkStore
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.PackageValidator
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.asAlbumArtContentUri
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.isNightMode
@@ -65,6 +66,7 @@ import io.reactivex.rxkotlin.Observables
 import io.reactivex.rxkotlin.addTo
 import io.reactivex.rxkotlin.subscribeBy
 import io.reactivex.schedulers.Schedulers
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -121,6 +123,7 @@ class MediaSessionManager(
 
         // shortcut: Media3 loads artwork per queue item so the queue is capped, raise it for deeper queues in the car
         private const val MEDIA3_QUEUE_MAX_ITEMS = 100
+        private const val NOW_PLAYING_ARTWORK_DIRECTORY = "now_playing_artwork"
 
         // These manufacturers have issues when the skip to next/previous track are missing from the media session.
         private val MANUFACTURERS_TO_HIDE_CUSTOM_SKIP_BUTTONS = listOf("mercedes-benz")
@@ -183,6 +186,8 @@ class MediaSessionManager(
     @Volatile
     private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val commandMutex = Mutex()
+
+    private val nowPlayingArtworkStore by lazy { NowPlayingArtworkStore(File(context.cacheDir, NOW_PLAYING_ARTWORK_DIRECTORY)) }
 
     @Volatile
     private var hasStartedObserving = false
@@ -1363,6 +1368,7 @@ class MediaSessionManager(
         if (episode == null) {
             Timber.i("MediaSession metadata. Nothing Playing.")
             mediaSession?.setMetadata(NOTHING_PLAYING)
+            nowPlayingArtworkStore.clear()
             return
         }
 
@@ -1389,16 +1395,26 @@ class MediaSessionManager(
         Timber.i("MediaSession metadata. Episode: ${episode.uuid} ${episode.title} Duration: ${episode.durationMs.toLong()}")
 
         if (settings.showArtworkOnLockScreen.value) {
-            val bitmapUri = AutoConverter.getPodcastArtworkUri(podcast, episode, context, useEpisodeArtwork)?.toString()
+            val isPhone = !Util.isWearOs(context) && !Util.isAutomotive(context)
+            // PCDROID-867: Android 17 SystemUI crashes on some ICC profiles. Remove the sRGB copy once that's fixed.
+            val artworkUri = if (isPhone) {
+                AutoConverter.getNowPlayingArtworkUri(podcast, episode, context, useEpisodeArtwork, nowPlayingArtworkStore)
+            } else {
+                AutoConverter.getPodcastArtworkUri(podcast, episode, context, useEpisodeArtwork)
+            }
+            val bitmapUri = artworkUri?.toString()
+            if (isPhone && bitmapUri == null) Timber.i("MediaSession metadata. No sRGB artwork copy, album art uri left unset.")
             nowPlayingBuilder = nowPlayingBuilder.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, bitmapUri)
             if (Util.isAutomotive(context)) nowPlayingBuilder = nowPlayingBuilder.putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI, bitmapUri)
 
-            if (!Util.isWearOs(context) && !Util.isAutomotive(context)) {
+            if (isPhone) {
                 AutoConverter.getPodcastArtworkBitmap(episode, context, useEpisodeArtwork)?.let { bitmap ->
                     nowPlayingBuilder = nowPlayingBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, bitmap)
                 }
             }
             Timber.i("MediaSession metadata. With artwork.")
+        } else {
+            nowPlayingArtworkStore.clear()
         }
 
         val nowPlaying = nowPlayingBuilder.build()
