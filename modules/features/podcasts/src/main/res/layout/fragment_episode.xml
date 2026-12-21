@@ -129,7 +129,6 @@
                 android:paddingBottom="5dp"
                 android:gravity="top"
                 tools:background="@tools:sample/avatars"
-                android:contentDescription="@string/podcasts_add_episode"
                 app:layout_constraintStart_toEndOf="@+id/btnDownload"
                 app:layout_constraintEnd_toStartOf="@+id/btnPadding"
                 app:layout_constraintTop_toTopOf="@+id/btnDownload"

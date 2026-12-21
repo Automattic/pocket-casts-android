@@ -18,6 +18,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadProgressCach
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadType
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
+import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.shownotes.ShowNotesManager
@@ -30,6 +31,7 @@ import com.automattic.eventhorizon.DiscoverListEpisodePlayEvent
 import com.automattic.eventhorizon.EpisodeArchivedEvent
 import com.automattic.eventhorizon.EpisodeMarkedAsPlayedEvent
 import com.automattic.eventhorizon.EpisodeMarkedAsUnplayedEvent
+import com.automattic.eventhorizon.EpisodeRemovedFromUpNextUndoneEvent
 import com.automattic.eventhorizon.EpisodeUnarchivedEvent
 import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -45,6 +47,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -54,6 +58,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -100,6 +105,20 @@ class EpisodeFragmentViewModel @Inject constructor(
     private val _pageState = MutableStateFlow(EpisodePageState())
     val pageState = _pageState.asStateFlow()
 
+    private val upNextEpisodeUuid = MutableStateFlow<String?>(null)
+
+    /**
+     * Whether the episode is queued in Up Next or is the current episode, updated when Up Next changes anywhere.
+     */
+    val upNextStatus: StateFlow<UpNextStatus> = combine(
+        upNextEpisodeUuid,
+        playbackManager.upNextQueue.changesFlow,
+    ) { uuid, state ->
+        state.upNextStatusOf(uuid)
+    }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, UpNextStatus.NotInUpNext)
+
     fun setup(
         episodeUuid: String,
         podcastUuid: String?,
@@ -109,6 +128,7 @@ class EpisodeFragmentViewModel @Inject constructor(
     ) {
         startPlaybackTimestamp = timestamp
         autoDispatchPlay = autoPlay
+        upNextEpisodeUuid.value = episodeUuid
         val isDarkTheme = forceDark || theme.isDarkTheme
         val downloadProgressFlow = downloadProgressCache
             .progressFlow(episodeUuid)
@@ -253,14 +273,28 @@ class EpisodeFragmentViewModel @Inject constructor(
         }
     }
 
-    fun removeFromUpNext() {
-        episode?.let { episode ->
-            launch { playbackManager.removeEpisode(episodeToRemove = episode, source = source) }
-        }
+    /**
+     * Returns the episode's index in the Up Next queue before it was removed, or null when it was the current
+     * episode or wasn't queued. Removing the current episode moves playback on, so it can't be undone.
+     */
+    fun removeFromUpNext(): Int? {
+        val episode = episode ?: return null
+        val queueIndex = playbackManager.upNextQueue.queueEpisodes
+            .indexOfFirst { it.uuid == episode.uuid }
+            .takeIf { it >= 0 }
+        launch { playbackManager.removeEpisode(episodeToRemove = episode, source = source) }
+        return queueIndex
     }
 
-    fun isEpisodeInUpNext(): Boolean {
-        return playbackManager.upNextQueue.allEpisodes.any { it.uuid == episode?.uuid }
+    fun undoRemoveFromUpNext(queueIndex: Int) {
+        val episode = episode ?: return
+        eventHorizon.track(
+            EpisodeRemovedFromUpNextUndoneEvent(
+                episodeUuid = episode.uuid,
+                source = source.analyticsValue,
+            ),
+        )
+        launch { playbackManager.insertIntoUpNext(episode, queueIndex) }
     }
 
     fun isUpNextEmpty(): Boolean {
@@ -379,4 +413,21 @@ sealed class EpisodeFragmentState {
     ) : EpisodeFragmentState()
 
     data class Error(val error: Throwable) : EpisodeFragmentState()
+}
+
+enum class UpNextStatus {
+    NotInUpNext,
+    Queued,
+    Current,
+}
+
+internal fun UpNextQueue.State.upNextStatusOf(episodeUuid: String?): UpNextStatus {
+    if (episodeUuid == null || this !is UpNextQueue.State.Loaded) {
+        return UpNextStatus.NotInUpNext
+    }
+    return when {
+        episode.uuid == episodeUuid -> UpNextStatus.Current
+        queue.any { it.uuid == episodeUuid } -> UpNextStatus.Queued
+        else -> UpNextStatus.NotInUpNext
+    }
 }
