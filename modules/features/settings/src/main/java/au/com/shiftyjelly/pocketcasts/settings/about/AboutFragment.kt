@@ -1,10 +1,14 @@
 package au.com.shiftyjelly.pocketcasts.settings.about
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.annotation.AttrRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -12,6 +16,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +44,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -48,6 +54,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,6 +87,7 @@ import com.automattic.eventhorizon.SettingsAboutShownEvent
 import com.automattic.eventhorizon.SettingsAboutTwitterTappedEvent
 import com.automattic.eventhorizon.SettingsAboutWebsiteTappedEvent
 import com.automattic.eventhorizon.SettingsAboutWorkWithUsTappedEvent
+import com.google.firebase.installations.FirebaseInstallations
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import timber.log.Timber
@@ -253,7 +261,10 @@ private fun AboutPage(
                 Image(
                     painter = painterResource(context.getThemeDrawable(UR.attr.logo_title_vertical)),
                     contentDescription = stringResource(LR.string.settings_app_icon),
-                    modifier = Modifier.padding(top = 56.dp),
+                    modifier = Modifier
+                        .padding(top = 56.dp)
+                        // Hidden for internal testers, so it deliberately adds no accessibility action.
+                        .pointerInput(Unit) { detectTapGestures(onLongPress = { copyDeveloperInfo(context) }) },
                 )
             }
             item {
@@ -514,6 +525,26 @@ private fun openUrl(url: String, context: Context) {
 }
 
 private data class AppIcon(@AttrRes val image: Int, @StringRes val text: Int, val url: String, @AttrRes val color: Int, val x: Double, val y: Double, val rotate: Int)
+
+private fun copyDeveloperInfo(context: Context) {
+    val appContext = context.applicationContext
+    FirebaseInstallations.getInstance().id.addOnCompleteListener { task ->
+        val installationId = if (task.isSuccessful) task.result else "Unavailable (${task.exception?.message})"
+        val info = """
+            App version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})
+            Build type: ${BuildConfig.BUILD_TYPE}
+            Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})
+            Device: ${Build.MANUFACTURER} ${Build.MODEL}
+            Firebase installation ID: $installationId
+        """.trimIndent()
+        requireNotNull(appContext.getSystemService<ClipboardManager>())
+            .setPrimaryClip(ClipData.newPlainText("Developer info", info))
+        // Android 13+ shows its own clipboard confirmation.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(appContext, LR.string.settings_about_developer_info_copied, Toast.LENGTH_SHORT).show()
+        }
+    }
+}
 
 @Composable
 private fun AppLogoImage(
