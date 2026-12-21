@@ -3,7 +3,7 @@
 # Usage: should-skip-job.sh <job> [diff-base]
 # Prints the reason to skip the job, or `false` to run it. Exits 0 either way, and 15 for invalid arguments.
 # `shared-pipeline-vars` exports the result as SKIP_<JOB TYPE>, used as the step's `skip:` (`false` runs the step).
-# CI_FULL_BUILD=1 disables file-based skips. POCKET_CASTS_CI_FULL_BUILD is a legacy alias.
+# CI_FULL_BUILD=1 disables file-based skips.
 
 run_job() { echo false; exit 0; }
 skip_job() { echo "$1"; exit 0; }

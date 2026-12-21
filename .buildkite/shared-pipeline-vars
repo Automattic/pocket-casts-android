@@ -9,7 +9,7 @@ export CI_TOOLKIT="automattic/a8c-ci-toolkit#8.4.0"
 # One variable per job type: `false` runs the step, anything else is the reason to skip it. The pipeline uses them as `skip: "$SKIP_…"`.
 # This file is also sourced with `sh` (release-toolkit's `buildkite_pipeline_upload`), so keep it POSIX. Any error runs the job.
 diff_base=''
-if [ "${PIPELINE:-pipeline.yml}" = pipeline.yml ] && [ "${POCKET_CASTS_CI_FULL_BUILD:-}" != 1 ] &&
+if [ "${PIPELINE:-pipeline.yml}" = pipeline.yml ] &&
   command -v buildkite_diff_base >/dev/null 2>&1; then
   diff_base=$(buildkite_diff_base) || diff_base=''
 fi
