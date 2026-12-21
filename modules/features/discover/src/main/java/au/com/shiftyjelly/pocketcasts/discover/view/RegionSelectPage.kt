@@ -37,6 +37,8 @@ import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverRegion
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import java.text.Collator
+import java.util.Locale
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -111,4 +113,16 @@ private fun RegionRow(
             )
         }
     }
+}
+
+/**
+ * Sorts regions by the name the user sees, in the alphabetical order of [locale], so names with
+ * accents or umlauts (Österreich, Dänemark) land where that language puts them.
+ */
+internal fun List<DiscoverRegion>.sortedByLocalizedName(
+    localize: (String) -> String,
+    locale: Locale,
+): List<DiscoverRegion> {
+    val collator = Collator.getInstance(locale)
+    return sortedWith(compareBy(collator) { localize(it.name) })
 }

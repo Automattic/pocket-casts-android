@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
+import au.com.shiftyjelly.pocketcasts.localization.helper.tryToLocalise
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverRegion
 import au.com.shiftyjelly.pocketcasts.utils.extensions.findParcelableList
@@ -63,7 +64,12 @@ class RegionSelectFragment : BaseFragment() {
         val bottomInset = with(LocalDensity.current) { bottomInsetPx.toDp() }
         AppTheme(theme.activeTheme) {
             RegionSelectPage(
-                regions = remember { regionList.sortedBy { it.name } },
+                regions = remember {
+                    regionList.sortedByLocalizedName(
+                        localize = { it.tryToLocalise(resources) },
+                        locale = resources.configuration.locales[0],
+                    )
+                },
                 selectedRegionCode = remember { arguments?.getString(ARG_SELECTED_REGION) },
                 bottomInset = PaddingValues(bottom = bottomInset),
                 onRegionClick = ::onRegionClick,
