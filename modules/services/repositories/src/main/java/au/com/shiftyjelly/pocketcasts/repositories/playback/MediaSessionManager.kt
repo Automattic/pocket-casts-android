@@ -1396,7 +1396,7 @@ class MediaSessionManager(
 
         if (settings.showArtworkOnLockScreen.value) {
             val isPhone = !Util.isWearOs(context) && !Util.isAutomotive(context)
-            // SystemUI decodes this uri itself, so phones get an sRGB copy of the artwork. See NowPlayingArtworkStore.
+            // PCDROID-867: Android 17 SystemUI crashes on some ICC profiles. Remove the sRGB copy once that's fixed.
             val artworkUri = if (isPhone) {
                 AutoConverter.getNowPlayingArtworkUri(podcast, episode, context, useEpisodeArtwork, nowPlayingArtworkStore)
             } else {
