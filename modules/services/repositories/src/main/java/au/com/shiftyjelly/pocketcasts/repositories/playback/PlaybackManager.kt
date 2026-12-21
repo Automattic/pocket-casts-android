@@ -112,6 +112,7 @@ import io.reactivex.schedulers.Schedulers
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
+import java.lang.ref.WeakReference
 import java.util.Date
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -307,9 +308,9 @@ open class PlaybackManager @Inject constructor(
     var lastPlaybackSource: SourceView? = null
         private set
 
-    // The last player the pause timer released, so a play request can tell that apart from a Stop.
+    // The last player the pause timer released, held weakly because a stopped player can still reference its video view.
     @Volatile
-    private var playerReleasedByPauseTimer: Player? = null
+    private var playerReleasedByPauseTimer: WeakReference<Player>? = null
 
     private class PendingContentTypeEvent(
         val episodeUuid: String,
@@ -965,7 +966,7 @@ open class PlaybackManager @Inject constructor(
         } else if (
             play(sourceView) == PlayOutcome.PlayerReleased &&
             requestPlayer != null &&
-            requestPlayer === playerReleasedByPauseTimer
+            requestPlayer === playerReleasedByPauseTimer?.get()
         ) {
             // The pause timer can release the player while this request is checking it, e.g. when the play
             // press is what wakes a frozen app with an overdue timer. Load the episode again so the press isn't lost.
@@ -1143,7 +1144,7 @@ open class PlaybackManager @Inject constructor(
 
         withContext(Dispatchers.Main) {
             // Record a pause timer release. Any other stop clears it, so a play request never undoes a Stop.
-            playerReleasedByPauseTimer = if (releasedByPauseTimer) player else null
+            playerReleasedByPauseTimer = if (releasedByPauseTimer) player?.let(::WeakReference) else null
             if (player != null) {
                 player?.stop()
                 player = null
