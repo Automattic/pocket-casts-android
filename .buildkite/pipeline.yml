@@ -8,7 +8,7 @@
 # The Required checks of this repo are Buildkite's per-step statuses (`buildkite/pocket-casts-android/<step label>`), so those steps repeat that context in an explicit `github_commit_status`.
 
 agents:
-  queue: "android"
+  queue: "android-staging"
 
 steps:
   - label: Gradle Wrapper Validation
