@@ -947,6 +947,17 @@ open class PlaybackManager @Inject constructor(
         }
     }
 
+    /**
+     * Put an episode back into Up Next at [queueIndex], such as when undoing its removal.
+     */
+    suspend fun insertIntoUpNext(episode: BaseEpisode, queueIndex: Int) {
+        val wasEmpty = upNextQueue.isEmpty
+        upNextQueue.insertAt(episode, queueIndex)
+        if (wasEmpty) {
+            loadCurrentEpisode(play = false)
+        }
+    }
+
     private suspend fun loadEpisodeWhenRequired(
         sourceView: SourceView = SourceView.UNKNOWN,
         showedStreamWarning: Boolean = false,

@@ -108,7 +108,7 @@ class AutomotiveSettingsFragment : BaseFragment() {
             infoFontScale = 1.6f,
             spacingScale = 2f,
         )
-        val headerStateFlow = userManager.getSignInState().asFlow().map { state ->
+        val headerStateFlow = userManager.getSignInState().asFlow().map { state: SignInState ->
             when (state) {
                 is SignInState.SignedIn -> ProfileHeaderState(
                     imageUrl = Gravatar.getUrl(state.email),

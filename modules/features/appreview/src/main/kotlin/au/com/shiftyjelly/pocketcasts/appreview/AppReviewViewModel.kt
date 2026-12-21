@@ -18,6 +18,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
+import timber.log.Timber
 
 @HiltViewModel(assistedFactory = AppReviewViewModel.Factory::class)
 class AppReviewViewModel @AssistedInject constructor(
@@ -37,7 +38,7 @@ class AppReviewViewModel @AssistedInject constructor(
 
     suspend fun launchReview(activity: Activity, reviewInfo: ReviewInfo) {
         eventHorizon.track(AppStoreReviewRequestedEvent)
-        runCatching { reviewManager.launchReview(activity, reviewInfo) }
+        runCatching { reviewManager.launchReview(activity, reviewInfo) }.onFailure { Timber.e(it, "Failed to launch app review") }
     }
 
     fun trackPageShown() {

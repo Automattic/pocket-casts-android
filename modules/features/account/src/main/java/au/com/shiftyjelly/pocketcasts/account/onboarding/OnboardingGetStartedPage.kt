@@ -286,7 +286,7 @@ private fun Artwork(
             .fillMaxWidth()
             .offset(x = artworkWidth * Artwork.getOffsetFactor(googleSignInShown)),
     ) {
-        Artwork.coverModels.mapIndexed { index, model ->
+        Artwork.coverModels.forEachIndexed { index, model ->
             val coverWidth = (artworkWidth * model.size).coerceAtMost(artworkHeight / 2f)
             val modifier = Modifier
                 .offset(

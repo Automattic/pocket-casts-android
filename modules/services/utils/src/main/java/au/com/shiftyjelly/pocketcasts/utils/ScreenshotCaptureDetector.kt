@@ -10,6 +10,7 @@ import android.os.Handler
 import android.provider.MediaStore.Images.Media
 import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
+import timber.log.Timber
 
 class ScreenshotCaptureDetector private constructor(
     private val registerCallback: () -> Unit,
@@ -81,7 +82,7 @@ class ScreenshotCaptureDetector private constructor(
                             Build.VERSION.SDK_INT >= 29 -> activity.contentResolver.detectScreenshotBasedOnPath(uri, onScreenshot)
                             else -> activity.contentResolver.detectScreenshotBasedOnData(uri, onScreenshot)
                         }
-                    }
+                    }.onFailure { Timber.e(it, "Failed to detect screenshot") }
                 }
             }
         }

@@ -130,7 +130,7 @@ class EpisodeFileMetadata(val filenamePrefix: String? = null) {
         // check the embedded artwork can be decoded
         if (bitmap == null) {
             Timber.i("Failed to decode embedded artwork.")
-            runCatching { file.delete() }
+            runCatching { file.delete() }.onFailure { Timber.e(it, "Failed to delete file") }
             return null
         }
 
@@ -164,7 +164,7 @@ class EpisodeFileMetadata(val filenamePrefix: String? = null) {
             return file.absolutePath
         } catch (e: IOException) {
             Timber.e(e)
-            runCatching { file.delete() }
+            runCatching { file.delete() }.onFailure { Timber.e(it, "Failed to delete file") }
         }
         return null
     }

@@ -103,6 +103,7 @@ import au.com.shiftyjelly.pocketcasts.theme.tvTypography
 import java.util.Date
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -433,7 +434,7 @@ private fun TvSearchContent(
                 .focusProperties {
                     onExit = {
                         if (requestedFocusDirection == FocusDirection.Up && isSearchActive) {
-                            runCatching { filtersFocusRequester.requestFocus() }
+                            runCatching { filtersFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
                         }
                     }
                 }
@@ -543,7 +544,7 @@ private fun TvSearchDiscover(
         if (isInitialComposition) {
             isInitialComposition = false
         } else {
-            runCatching { rowFocusRequesters.getOrNull(lastFocusedRowIndex)?.requestFocus() }
+            runCatching { rowFocusRequesters.getOrNull(lastFocusedRowIndex)?.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
         }
     }
 
@@ -719,7 +720,7 @@ private fun TvSearchTopResults(
         if (isInitialComposition) {
             isInitialComposition = false
         } else {
-            runCatching { restoreFocusRequester.requestFocus() }
+            runCatching { restoreFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
         }
     }
 
@@ -842,7 +843,7 @@ private fun TvSearchEpisodeGrid(
         if (isInitialComposition) {
             isInitialComposition = false
         } else {
-            runCatching { gridFocusRequester.requestFocus() }
+            runCatching { gridFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
         }
     }
 
@@ -862,7 +863,7 @@ private fun TvSearchEpisodeGrid(
                     val target = episodes.indexOfFirst { it.uuid == lastFocusedKey }
                         .takeIf { index -> index >= 0 && visible.any { it.index == index } }
                         ?: visible.firstOrNull()?.index
-                    target?.let { runCatching { focusRequesters.getOrNull(it)?.requestFocus() } }
+                    target?.let { runCatching { focusRequesters.getOrNull(it)?.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") } }
                 }
             },
     ) {

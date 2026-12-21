@@ -58,7 +58,7 @@ fun TvTabBar(
     val currentOnSelectedTabFocus by rememberUpdatedState(onSelectedTabFocus)
     LaunchedEffect(autoFocusSelectedTab) {
         if (autoFocusSelectedTab) {
-            requestSelectedTabFocus()
+            val _ = requestSelectedTabFocus()
             currentOnSelectedTabFocus()
         }
     }
@@ -85,7 +85,7 @@ fun TvTabBar(
         TabRow(
             selectedTabIndex = selectedTabIndex,
             modifier = Modifier.focusProperties {
-                onEnter = { requestSelectedTabFocus() }
+                onEnter = { val _ = requestSelectedTabFocus() }
             },
             containerColor = Color.Transparent,
             indicator = @Composable { tabPositions, doesTabRowHaveFocus ->
