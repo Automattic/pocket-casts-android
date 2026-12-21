@@ -14,6 +14,7 @@ import au.com.shiftyjelly.pocketcasts.servers.sync.FilePost
 import au.com.shiftyjelly.pocketcasts.servers.sync.PodcastEpisodesResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.SyncServiceManager
 import au.com.shiftyjelly.pocketcasts.servers.sync.UserChangeResponse
+import au.com.shiftyjelly.pocketcasts.servers.sync.forgotpassword.ForgotPasswordResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.login.DeviceTokenResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.login.LoginTokenResponse
 import com.automattic.eventhorizon.EventHorizon
@@ -44,6 +45,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import retrofit2.HttpException
 import retrofit2.Response
+import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @RunWith(MockitoJUnitRunner::class)
 class SyncManagerImplTest {
@@ -326,6 +328,47 @@ class SyncManagerImplTest {
 
         assertEquals(usage, syncManager.getFileUsage())
         verify(syncAccountManager).invalidateAccessToken()
+    }
+
+    @Test
+    fun `forgot password failure shows the translated message for a known message id`() = runTest {
+        val resources = mock<Resources>()
+        whenever(context.resources).thenReturn(resources)
+        whenever(resources.getString(LR.string.server_login_email_invalid)).thenReturn("유효하지 않은 이메일")
+        whenever(syncServiceManager.forgotPassword(any())).thenReturn(
+            ForgotPasswordResponse(success = false, message = "Invalid email", messageId = "login_email_invalid"),
+        )
+
+        val errors = mutableListOf<String>()
+        syncManager.forgotPassword("someone@example.com", onSuccess = {}, onError = { errors += it })
+
+        assertEquals(listOf("유효하지 않은 이메일"), errors)
+    }
+
+    @Test
+    fun `forgot password failure falls back to the server message for an unknown message id`() = runTest {
+        whenever(context.resources).thenReturn(mock<Resources>())
+        whenever(syncServiceManager.forgotPassword(any())).thenReturn(
+            ForgotPasswordResponse(success = false, message = "Something new", messageId = "not_a_known_id"),
+        )
+
+        val errors = mutableListOf<String>()
+        syncManager.forgotPassword("someone@example.com", onSuccess = {}, onError = { errors += it })
+
+        assertEquals(listOf("Something new"), errors)
+    }
+
+    @Test
+    fun `forgot password failure falls back to the server message without a message id`() = runTest {
+        whenever(context.resources).thenReturn(mock<Resources>())
+        whenever(syncServiceManager.forgotPassword(any())).thenReturn(
+            ForgotPasswordResponse(success = false, message = "Invalid email"),
+        )
+
+        val errors = mutableListOf<String>()
+        syncManager.forgotPassword("someone@example.com", onSuccess = {}, onError = { errors += it })
+
+        assertEquals(listOf("Invalid email"), errors)
     }
 
     private fun stubResources() {

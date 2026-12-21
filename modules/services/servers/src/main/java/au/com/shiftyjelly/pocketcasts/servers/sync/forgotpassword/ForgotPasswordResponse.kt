@@ -7,4 +7,5 @@ import com.squareup.moshi.JsonClass
 data class ForgotPasswordResponse(
     @Json(name = "success") val success: Boolean,
     @Json(name = "message") val message: String,
+    @Json(name = "messageId") val messageId: String? = null,
 )

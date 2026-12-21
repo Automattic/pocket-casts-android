@@ -3,6 +3,7 @@ package au.com.shiftyjelly.pocketcasts.repositories.sync
 import android.accounts.Account
 import android.content.Context
 import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
+import au.com.shiftyjelly.pocketcasts.localization.helper.LocaliseHelper
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.entity.PlaylistEntity
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
@@ -319,7 +320,9 @@ class SyncManagerImpl @Inject constructor(
                 eventHorizon.track(UserPasswordResetEvent)
                 onSuccess()
             } else {
-                onError(response.message)
+                // The server's message is in English; translate it from its ID when we know the ID
+                val localizedMessage = LocaliseHelper.serverMessageIdToMessage(response.messageId, context.resources::getString)
+                onError(localizedMessage ?: response.message)
             }
         } catch (ex: Exception) {
             Timber.e(ex, "Failed to reset password.")
