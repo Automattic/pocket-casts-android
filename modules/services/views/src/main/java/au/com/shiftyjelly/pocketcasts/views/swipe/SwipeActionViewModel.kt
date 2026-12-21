@@ -72,7 +72,7 @@ class SwipeActionViewModel @AssistedInject constructor(
     }
 
     fun removeFromUpNext(episodeUuid: String) {
-        trackAction(SwipeAction.RemoveFromPlaylist)
+        trackAction(SwipeAction.RemoveFromUpNext)
 
         // Using dispatcher because playback manager has some broken internal logic
         // and runs blocking code on the main thread.
