@@ -87,7 +87,7 @@ class UpNextAdapter(
 ) : ListAdapter<Any, RecyclerView.ViewHolder>(UPNEXT_ADAPTER_DIFF) {
     private val dateFormatter = RelativeDateFormatter(context)
 
-    private val imageRequestFactory = PocketCastsImageRequestFactory(
+    internal val imageRequestFactory = PocketCastsImageRequestFactory(
         context,
         cornerRadius = 4,
     ).themed()
@@ -104,6 +104,8 @@ class UpNextAdapter(
             field = value
             notifyDataSetChanged()
         }
+
+    internal val useEpisodeArtwork get() = settings.artworkConfiguration.value.useEpisodeArtwork(Element.UpNext)
 
     private var isSignedInAsPaidUser: Boolean = false
     private var isUpNextNotEmpty: Boolean = false
@@ -198,7 +200,7 @@ class UpNextAdapter(
             episode = episode,
             isMultiSelectEnabled = multiSelectHelper.isMultiSelecting,
             isSelected = multiSelectHelper.isSelected(episode),
-            useEpisodeArtwork = settings.artworkConfiguration.value.useEpisodeArtwork(Element.UpNext),
+            useEpisodeArtwork = useEpisodeArtwork,
             animateMultiSelection = animateMultiSelection,
         )
     }
@@ -360,7 +362,7 @@ class UpNextAdapter(
             binding.reorder.imageTintList = ColorStateList.valueOf(ThemeColor.primaryText01(theme))
 
             if (loadedUuid != playingState.episode.uuid) {
-                imageRequestFactory.create(playingState.episode, settings.artworkConfiguration.value.useEpisodeArtwork(Element.UpNext)).loadInto(binding.image)
+                imageRequestFactory.create(playingState.episode, useEpisodeArtwork).loadInto(binding.image)
                 loadedUuid = playingState.episode.uuid
             }
 

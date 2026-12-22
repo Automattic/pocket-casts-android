@@ -15,6 +15,9 @@ class UpNextTouchCallback(
         fun onUpNextEpisodeMove(fromPosition: Int, toPosition: Int)
         fun onUpNextEpisodeStartDrag(viewHolder: RecyclerView.ViewHolder)
         fun onUpNextItemTouchHelperFinished(position: Int)
+
+        /** Whether the dragged episode was dropped on the now playing row, so it shouldn't settle into the queue. */
+        fun isUpNextEpisodeDroppedToPlay(): Boolean
     }
 
     interface ItemTouchHelperViewHolder {
@@ -66,6 +69,14 @@ class UpNextTouchCallback(
 
         viewHolder.setIsRecyclable(true)
         adapter.onUpNextItemTouchHelperFinished(viewHolder.bindingAdapterPosition)
+    }
+
+    override fun getAnimationDuration(recyclerView: RecyclerView, animationType: Int, animateDx: Float, animateDy: Float): Long {
+        return if (adapter.isUpNextEpisodeDroppedToPlay()) {
+            0
+        } else {
+            super.getAnimationDuration(recyclerView, animationType, animateDx, animateDy)
+        }
     }
 
     override fun isItemViewSwipeEnabled(): Boolean {

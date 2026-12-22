@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.ContextThemeWrapper
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -52,6 +53,8 @@ import au.com.shiftyjelly.pocketcasts.ui.theme.ThemeColor
 import au.com.shiftyjelly.pocketcasts.utils.extensions.findParcelable
 import au.com.shiftyjelly.pocketcasts.utils.extensions.hideShadow
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
+import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
+import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.views.extensions.quickScrollToTop
 import au.com.shiftyjelly.pocketcasts.views.extensions.tintIcons
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
@@ -80,6 +83,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 import javax.inject.Inject
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.rx2.asFlow
 import kotlinx.parcelize.Parcelize
@@ -98,6 +103,7 @@ class UpNextFragment :
         const val NEW_INSTANCE_KEY = "new_instance_key"
 
         private const val UP_NEXT_ADAPTER_POSITION = 2
+        private val DROPPED_EPISODE_TIMEOUT = 3.seconds
 
         fun newInstance(
             source: UpNextSource,
@@ -153,6 +159,17 @@ class UpNextFragment :
     private val binding: FragmentUpnextBinding get() = realBinding ?: throw IllegalStateException("Trying to access the binding outside of the view lifecycle.")
 
     private var itemTouchHelper: ItemTouchHelper? = null
+
+    private val dragToPlay = UpNextDragToPlay(
+        isOverNowPlaying = ::isOverNowPlayingRow,
+        onOverNowPlayingChange = ::onDragOverNowPlayingChange,
+    )
+    private var dragToPlayOverlay: UpNextDragToPlayOverlay? = null
+    private var draggedViewHolder: UpNextEpisodeViewHolder? = null
+    private var draggedEpisode: BaseEpisode? = null
+
+    // The episode dropped on the now playing row, until the queue has it playing
+    private var droppedEpisodeUuid: String? = null
 
     private var upNextItems: List<Any> = emptyList()
     private var isListHidden = false
@@ -269,7 +286,13 @@ class UpNextFragment :
 
     override fun onDestroyView() {
         itemTouchHelper = null
+        dragToPlay.finish()
+        binding.recyclerView.onDispatchTouchEvent = null
         binding.recyclerView.adapter = null
+        dragToPlayOverlay = null
+        draggedViewHolder = null
+        draggedEpisode = null
+        droppedEpisodeUuid = null
         super.onDestroyView()
         multiSelectHelper.context = null
         multiSelectHelper.listener = null
@@ -380,7 +403,7 @@ class UpNextFragment :
         // The adapter outlives the view, so the first list after a new view would animate from the stale one
         skipNextListAnimation = true
         playerViewModel.upNextLive.observe(viewLifecycleOwner) {
-            if (userRearrangingFrom == null) {
+            if (userRearrangingFrom == null && !isWaitingForDroppedEpisode(it)) {
                 upNextItems = it
                 // A hidden RecyclerView never lays out, so updates would queue up and stall the main thread when shown
                 if (!isListHidden) {
@@ -409,6 +432,7 @@ class UpNextFragment :
         itemTouchHelper = ItemTouchHelper(callback).apply {
             attachToRecyclerView(recyclerView)
         }
+        setupDragToPlay()
 
         (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         (recyclerView.itemAnimator as? SimpleItemAnimator)?.changeDuration = 0
@@ -496,7 +520,83 @@ class UpNextFragment :
         submitUpNextItems()
     }
 
-    private fun submitUpNextItems() {
+    private fun setupDragToPlay() {
+        dragToPlayOverlay = UpNextDragToPlayOverlay(
+            binding = binding.dragToPlayOverlay,
+            imageRequestFactory = adapter.imageRequestFactory,
+            theme = overrideTheme,
+        )
+        binding.recyclerView.onDispatchTouchEvent = dragToPlay::onTouchEvent
+        binding.recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                dragToPlay.onListScrolled()
+                dragToPlayOverlay?.updatePosition()
+            }
+        })
+    }
+
+    private fun findNowPlayingRow(): View? {
+        return (realBinding?.recyclerView?.findViewHolderForAdapterPosition(0) as? UpNextAdapter.PlayingViewHolder)?.itemView
+    }
+
+    private fun isOverNowPlayingRow(x: Float, y: Float): Boolean {
+        val row = findNowPlayingRow() ?: return false
+        // The row can be partly scrolled off the top of the list
+        return x >= 0 && x < binding.recyclerView.width && y >= 0 && y >= row.top && y < row.bottom
+    }
+
+    private fun onDragOverNowPlayingChange(isOver: Boolean) {
+        val episode = draggedEpisode
+        val row = if (isOver) findNowPlayingRow() else null
+        if (episode != null && row != null) {
+            binding.recyclerView.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            dragToPlayOverlay?.show(episode, row, adapter.useEpisodeArtwork)
+        } else {
+            dragToPlayOverlay?.hide()
+        }
+        // The overlay stands in for the dragged row, which would otherwise stick out from behind it
+        draggedViewHolder?.setFadedOut(isOver)
+    }
+
+    private fun playDroppedEpisode(episode: BaseEpisode, viewHolder: UpNextEpisodeViewHolder?, position: Int) {
+        eventHorizon.track(
+            UpNextQueueEpisodeDraggedToPlayEvent(
+                source = requiredArgs.source.analyticsValue,
+                slots = (position - UP_NEXT_ADAPTER_POSITION + 1).toLong(),
+            ),
+        )
+        onEpisodePlayNow(episode.uuid)
+
+        // Show the result right away, as it takes a moment for the queue to change
+        droppedEpisodeUuid = episode.uuid
+        upNextItems = playerViewModel.upNextLive.value.orEmpty().withNowPlaying(episode)
+        skipNextListAnimation = true
+        submitUpNextItems {
+            viewHolder?.setFadedOut(false, animate = false)
+            dragToPlayOverlay?.hide()
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            delay(DROPPED_EPISODE_TIMEOUT)
+            if (droppedEpisodeUuid == episode.uuid) {
+                Timber.w("The episode dropped on the now playing row didn't start playing")
+                droppedEpisodeUuid = null
+                upNextItems = playerViewModel.upNextLive.value.orEmpty()
+                submitUpNextItems()
+            }
+        }
+    }
+
+    /** The queue can still report changes to the episode that was playing before the dropped one replaces it. */
+    private fun isWaitingForDroppedEpisode(items: List<Any>): Boolean {
+        val uuid = droppedEpisodeUuid ?: return false
+        if ((items.firstOrNull() as? UpNextPlaying)?.episode?.uuid == uuid) {
+            droppedEpisodeUuid = null
+        }
+        return droppedEpisodeUuid != null
+    }
+
+    private fun submitUpNextItems(onUnanimatedListShown: () -> Unit = {}) {
         val recyclerView = realBinding?.recyclerView
         if (recyclerView != null && skipNextListAnimation) {
             skipNextListAnimation = false
@@ -510,6 +610,7 @@ class UpNextFragment :
         val submitNumber = ++listSubmitCount
         adapter.submitList(upNextItems) {
             recyclerView.doOnLayout {
+                onUnanimatedListShown()
                 // A newer list is still on its way, so leave restoring the animator to its own submit
                 if (submitNumber != listSubmitCount) return@doOnLayout
                 suppressedItemAnimator?.let { recyclerView.itemAnimator = it }
@@ -553,7 +654,21 @@ class UpNextFragment :
         itemTouchHelper.startDrag(viewHolder)
         viewHolder.setIsRecyclable(false)
         userDraggingStart = viewHolder.bindingAdapterPosition
+
+        if (FeatureFlag.isEnabled(Feature.UP_NEXT_DRAG_TO_PLAY) && !multiSelectHelper.isMultiSelecting) {
+            draggedViewHolder = viewHolder as? UpNextEpisodeViewHolder
+            draggedEpisode = upNextItems.getOrNull(viewHolder.bindingAdapterPosition) as? BaseEpisode
+            if (draggedEpisode != null) {
+                dragToPlay.start()
+            }
+        }
     }
+
+    override fun onEpisodePlayNow(episodeUuid: String) {
+        playerViewModel.playEpisode(uuid = episodeUuid, sourceView = sourceView)
+    }
+
+    override fun isUpNextEpisodeDroppedToPlay() = dragToPlay.isDropped
 
     override fun onEpisodeActionsClick(episodeUuid: String, podcastUuid: String?) {
         if (settings.tapOnUpNextShouldPlay.value) {
@@ -605,6 +720,20 @@ class UpNextFragment :
     }
 
     override fun onUpNextItemTouchHelperFinished(position: Int) {
+        val isDroppedToPlay = dragToPlay.finish()
+        val episode = draggedEpisode
+        val viewHolder = draggedViewHolder
+        val startPosition = userDraggingStart
+        draggedEpisode = null
+        draggedViewHolder = null
+        if (isDroppedToPlay && episode != null && startPosition != null && realBinding != null) {
+            userRearrangingFrom = null
+            userDraggingStart = null
+            playingEpisodeAtStartOfDrag = null
+            playDroppedEpisode(episode, viewHolder, startPosition)
+            return
+        }
+
         if (playingEpisodeAtStartOfDrag == playbackManager.upNextQueue.currentEpisode?.uuid) {
             playerViewModel.changeUpNextEpisodes(upNextItems.subList(1, upNextItems.size).filterIsInstance<BaseEpisode>())
         } else {
