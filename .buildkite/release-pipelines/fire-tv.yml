@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/buildkite/pipeline-schema/main/schema.json
+---
+steps:
+  - label: "Amazon Fire TV ${FIRE_TV_OPERATION}"
+    command: .buildkite/commands/fire-tv-release.sh "$$FIRE_TV_OPERATION" "$$RELEASE_VERSION"
+    plugins: [$CI_TOOLKIT]
+    agents:
+      queue: "mac-metal"
+    concurrency: 1
+    concurrency_group: pocket-casts-android/amazon-appstore
+    timeout_in_minutes: 15
+    soft_fail: true
+    retry:
+      manual:
+        permit_on_passed: true
+    notify:
+      - slack:
+          channels: ["#build-and-ship"]
+          message: "Fire TV ${FIRE_TV_OPERATION} failed for ${RELEASE_VERSION}. Check the Amazon job log before retrying."
+        if: step.outcome == "soft_failed" || step.outcome == "hard_failed"

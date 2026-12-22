@@ -9,6 +9,7 @@ priority: 1
 
 steps:
   - label: "🚂 Update Rollouts"
+    key: play-rollout
     command: .buildkite/commands/update-rollouts.sh
     plugins: [$CI_TOOLKIT]
     agents:
@@ -37,3 +38,18 @@ steps:
       manual:
         reason: If release jobs fail, you should always re-trigger the task from Releases V2 rather than retrying the individual job from Buildkite
         allowed: false
+
+  - label: "Submit Amazon Fire TV draft"
+    if: build.env("TRACK") == "production" && build.env("PUBLISH_DRAFT_GITHUB_RELEASE") == "true"
+    depends_on: play-rollout
+    trigger: pocket-casts-android
+    async: true
+    soft_fail: true
+    build:
+      message: "Fire TV submit for ${RELEASE_VERSION}"
+      branch: main
+      commit: "${BUILDKITE_COMMIT}"
+      env:
+        PIPELINE: release-pipelines/fire-tv.yml
+        FIRE_TV_OPERATION: submit
+        RELEASE_VERSION: "${RELEASE_VERSION}"
