@@ -60,6 +60,7 @@ dependencies {
     implementation(libs.coroutines.core)
     implementation(libs.firebase.analytics)
     implementation(libs.firebase.config)
+    implementation(libs.firebase.installations)
     implementation(libs.fragment.compose)
     implementation(libs.fragment.ktx)
     implementation(libs.hilt.lifecycle.viewmodel.compose)
