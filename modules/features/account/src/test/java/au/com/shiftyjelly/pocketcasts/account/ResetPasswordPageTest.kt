@@ -29,6 +29,7 @@ class ResetPasswordPageTest {
         composeTestRule.onNodeWithText("Error sending email.").assertExists()
         composeTestRule.onNodeWithText("Confirm").assertIsEnabled().performClick()
         composeTestRule.onNodeWithText("test@example.com").performTextInput("a")
+        composeTestRule.waitForIdle()
 
         assertEquals(1, clicks)
         assertEquals(listOf("atest@example.com"), emails)

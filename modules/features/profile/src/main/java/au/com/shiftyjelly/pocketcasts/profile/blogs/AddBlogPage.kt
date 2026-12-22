@@ -21,8 +21,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.CircularProgressIndicator
@@ -61,6 +61,7 @@ import au.com.shiftyjelly.pocketcasts.compose.components.PodcastImage
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP40
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP50
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP60
+import au.com.shiftyjelly.pocketcasts.compose.components.rememberSyncedTextFieldState
 import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.profile.blogs.AddBlogViewModel.UiState
@@ -535,20 +536,17 @@ private fun BlogUrlField(
 ) {
     val colors = MaterialTheme.theme.colors
     OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = rememberSyncedTextFieldState(value, onValueChange),
         label = { Text(stringResource(LR.string.blogs_empty_url_label)) },
         placeholder = placeholder?.let { { Text(it) } },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         enabled = enabled,
         shape = RoundedCornerShape(6.dp),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Uri,
             imeAction = ImeAction.Go,
         ),
-        keyboardActions = KeyboardActions(
-            onGo = { onKeyboardAction() },
-        ),
+        onKeyboardAction = { onKeyboardAction() },
         trailingIcon = trailingIcon,
         colors = TextFieldDefaults.outlinedTextFieldColors(
             textColor = colors.primaryText01,

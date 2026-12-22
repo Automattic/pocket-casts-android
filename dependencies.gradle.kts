@@ -75,6 +75,7 @@ project.apply {
         set("targetSdkVersionAutomotive", 35)
         set("targetSdkVersionTv", 36)
         set("compileSdkVersion", 37)
+        set("compileSdkMinorVersion", 2)
         set("testInstrumentationRunner", "androidx.test.runner.AndroidJUnitRunner")
 
         // App Signing

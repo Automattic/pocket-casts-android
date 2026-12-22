@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
@@ -43,6 +44,7 @@ import au.com.shiftyjelly.pocketcasts.compose.bars.transparent
 import au.com.shiftyjelly.pocketcasts.compose.buttons.RowButton
 import au.com.shiftyjelly.pocketcasts.compose.components.TextH10
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP40
+import au.com.shiftyjelly.pocketcasts.compose.components.rememberSyncedTextFieldState
 import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
@@ -114,16 +116,13 @@ fun OnboardingImportOpmlUrl(
                             text = stringResource(LR.string.onboarding_import_from_url_description),
                         )
                         OutlinedTextField(
-                            value = inputText,
-                            onValueChange = { value ->
-                                if (inputText != value) {
-                                    showError = false
-                                }
+                            state = rememberSyncedTextFieldState(inputText) { value ->
+                                showError = false
                                 inputText = value
                             },
                             label = { Text("https://…") },
                             isError = showError,
-                            singleLine = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         AnimatedVisibility(

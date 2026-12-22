@@ -23,6 +23,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
@@ -53,10 +54,13 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import au.com.shiftyjelly.pocketcasts.chat.ChatFeedbackReason
+import au.com.shiftyjelly.pocketcasts.chat.ChatFeedbackViewModel
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.LocalPodcastColors
 import au.com.shiftyjelly.pocketcasts.compose.PodcastColors
 import au.com.shiftyjelly.pocketcasts.compose.PodcastColorsParameterProvider
+import au.com.shiftyjelly.pocketcasts.compose.components.rememberSyncedTextFieldState
+import au.com.shiftyjelly.pocketcasts.compose.components.truncate
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme.ThemeType
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -191,12 +195,13 @@ private fun DetailsField(
     theme: ChatTheme,
 ) {
     val hint = stringResource(LR.string.chat_feedback_details_hint)
+    val state = rememberSyncedTextFieldState(details, onDetailsChange)
     BasicTextField(
-        value = details,
-        onValueChange = onDetailsChange,
+        state = state,
+        inputTransformation = InputTransformation.truncate(ChatFeedbackViewModel.MAX_DETAILS_LENGTH),
         textStyle = TextStyle(color = theme.inputText, fontSize = 15.sp, lineHeight = 21.sp),
         cursorBrush = SolidColor(theme.primaryText),
-        decorationBox = { innerTextField ->
+        decorator = { innerTextField ->
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -204,7 +209,7 @@ private fun DetailsField(
                     .background(theme.inputBackground, RoundedCornerShape(26.dp))
                     .padding(horizontal = 16.dp, vertical = 15.dp),
             ) {
-                if (details.isEmpty()) {
+                if (state.text.isEmpty()) {
                     Text(
                         text = hint,
                         color = theme.inputHint,

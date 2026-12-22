@@ -156,13 +156,13 @@ class ChatFeedbackViewModel @Inject constructor(
         val detailsToSend get() = if (showDetails) details.trim() else ""
     }
 
-    private companion object {
-        const val IS_SHOWN_TRACKED_KEY = "is_shown_tracked"
-        const val IS_SUBMITTED_KEY = "is_submitted"
-        const val REASON_KEY = "reason"
-        const val DETAILS_KEY = "details"
+    companion object {
+        private const val IS_SHOWN_TRACKED_KEY = "is_shown_tracked"
+        private const val IS_SUBMITTED_KEY = "is_submitted"
+        private const val REASON_KEY = "reason"
+        private const val DETAILS_KEY = "details"
         const val MAX_DETAILS_LENGTH = 1000
-        const val LOG_TAG = "EpisodeChat"
+        private const val LOG_TAG = "EpisodeChat"
     }
 }
 

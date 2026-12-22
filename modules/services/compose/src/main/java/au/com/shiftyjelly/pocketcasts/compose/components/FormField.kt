@@ -5,18 +5,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.OutlinedSecureTextField
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.material.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
@@ -37,35 +38,22 @@ fun FormField(
     enabled: Boolean = true,
     isError: Boolean = false,
     keyboardOptions: KeyboardOptions = FormFieldDefaults.keyboardOptions,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    inputTransformation: InputTransformation? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { onValueChange(if (singleLine) it.removeNewLines() else it) },
-        isError = isError,
-        colors = TextFieldDefaults.outlinedTextFieldColors(
-            textColor = MaterialTheme.theme.colors.primaryText01,
-            placeholderColor = MaterialTheme.theme.colors.primaryText02,
-            unfocusedBorderColor = if (isError) MaterialTheme.theme.colors.support05 else MaterialTheme.theme.colors.primaryField03,
-            errorTrailingIconColor = MaterialTheme.colors.onSurface.copy(alpha = TextFieldDefaults.IconOpacity), // Keep trailing icon the same color in error states
-        ),
+    FormField(
+        state = rememberSyncedTextFieldState(value) { onValueChange(if (singleLine) it.removeNewLines() else it) },
+        placeholder = placeholder,
+        modifier = modifier,
+        onImeAction = onImeAction,
+        lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(),
         enabled = enabled,
-        placeholder = { Text(placeholder) },
-        shape = RoundedCornerShape(6.dp),
+        isError = isError,
         keyboardOptions = keyboardOptions,
-        keyboardActions = KeyboardActions { onImeAction() },
-        singleLine = singleLine,
-        visualTransformation = visualTransformation,
+        inputTransformation = inputTransformation,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
-        modifier = modifier
-            .fillMaxWidth()
-            .onTabMoveFocus()
-            .let {
-                if (singleLine) it.onEnter(onImeAction) else it
-            },
     )
 }
 
@@ -79,6 +67,7 @@ fun FormField(
     enabled: Boolean = true,
     isError: Boolean = false,
     keyboardOptions: KeyboardOptions = FormFieldDefaults.keyboardOptions,
+    inputTransformation: InputTransformation? = null,
     label: @Composable (() -> Unit)? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
@@ -86,17 +75,13 @@ fun FormField(
     OutlinedTextField(
         state = state,
         isError = isError,
-        colors = TextFieldDefaults.outlinedTextFieldColors(
-            textColor = MaterialTheme.theme.colors.primaryText01,
-            placeholderColor = MaterialTheme.theme.colors.primaryText02,
-            unfocusedBorderColor = if (isError) MaterialTheme.theme.colors.support05 else MaterialTheme.theme.colors.primaryField03,
-            errorTrailingIconColor = MaterialTheme.colors.onSurface.copy(alpha = TextFieldDefaults.IconOpacity), // Keep trailing icon the same color in error states
-        ),
+        colors = formFieldColors(isError),
         enabled = enabled,
         placeholder = { Text(placeholder) },
         shape = RoundedCornerShape(6.dp),
         keyboardOptions = keyboardOptions,
         onKeyboardAction = KeyboardActionHandler { onImeAction() },
+        inputTransformation = inputTransformation,
         label = label,
         lineLimits = lineLimits,
         leadingIcon = leadingIcon,
@@ -113,6 +98,46 @@ fun FormField(
             ),
     )
 }
+
+@Composable
+fun SecureFormField(
+    state: TextFieldState,
+    placeholder: String,
+    textObfuscationMode: TextObfuscationMode,
+    modifier: Modifier = Modifier,
+    onImeAction: () -> Unit = {},
+    enabled: Boolean = true,
+    isError: Boolean = false,
+    keyboardOptions: KeyboardOptions = FormFieldDefaults.keyboardOptions,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+) {
+    OutlinedSecureTextField(
+        state = state,
+        isError = isError,
+        colors = formFieldColors(isError),
+        enabled = enabled,
+        placeholder = { Text(placeholder) },
+        shape = RoundedCornerShape(6.dp),
+        keyboardOptions = keyboardOptions,
+        onKeyboardAction = KeyboardActionHandler { onImeAction() },
+        textObfuscationMode = textObfuscationMode,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        modifier = modifier
+            .fillMaxWidth()
+            .onTabMoveFocus()
+            .onEnter(onImeAction),
+    )
+}
+
+@Composable
+private fun formFieldColors(isError: Boolean) = TextFieldDefaults.outlinedTextFieldColors(
+    textColor = MaterialTheme.theme.colors.primaryText01,
+    placeholderColor = MaterialTheme.theme.colors.primaryText02,
+    unfocusedBorderColor = if (isError) MaterialTheme.theme.colors.support05 else MaterialTheme.theme.colors.primaryField03,
+    errorTrailingIconColor = MaterialTheme.colors.onSurface.copy(alpha = TextFieldDefaults.IconOpacity), // Keep trailing icon the same color in error states
+)
 
 @Preview(name = "Light")
 @Composable

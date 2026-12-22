@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,14 +51,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import au.com.shiftyjelly.pocketcasts.compose.components.rememberSyncedTextFieldState
 import au.com.shiftyjelly.pocketcasts.compose.loading.LoadingView
 import au.com.shiftyjelly.pocketcasts.theme.TvButtonDefaults
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
@@ -93,7 +95,7 @@ internal fun TvEmailSignInForm(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
             ),
-            keyboardActions = KeyboardActions(onNext = { runCatching { passwordFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") } }),
+            onKeyboardAction = { runCatching { passwordFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") } },
         )
         TvSignInTextField(
             value = state.password,
@@ -106,19 +108,17 @@ internal fun TvEmailSignInForm(
                 null
             },
             contentType = ContentType.Password,
-            visualTransformation = PasswordVisualTransformation(),
+            isPassword = true,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done,
             ),
-            keyboardActions = KeyboardActions(
-                onDone = {
-                    keyboardController?.hide()
-                    onSubmit()
-                },
-            ),
+            onKeyboardAction = {
+                keyboardController?.hide()
+                onSubmit()
+            },
             focusRequester = passwordFocusRequester,
         )
         Box(
@@ -166,11 +166,11 @@ private fun TvSignInTextField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     keyboardOptions: KeyboardOptions,
-    keyboardActions: KeyboardActions,
+    onKeyboardAction: () -> Unit,
     contentType: ContentType,
     enabled: Boolean = true,
     errorText: String? = null,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    isPassword: Boolean = false,
     focusRequester: FocusRequester? = null,
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -179,62 +179,78 @@ private fun TvSignInTextField(
     val keyboardInsetPx = with(LocalDensity.current) { TvSignInKeyboardInset.toPx() }
     var fieldSize by remember { mutableStateOf(IntSize.Zero) }
     var isFocused by remember { mutableStateOf(false) }
+    val state = rememberSyncedTextFieldState(value, onValueChange)
     val fieldColor = if (isFocused) Color.White else MaterialTheme.tvColors.backgroundActive20
     val contentColor = if (isFocused) MaterialTheme.tvColors.backgroundSunken else MaterialTheme.tvColors.textPrimary
+    val textStyle = MaterialTheme.tvTypography.body.copy(color = contentColor)
     val placeholderColor = if (isFocused) contentColor.copy(alpha = 0.5f) else MaterialTheme.tvColors.textSecondary
 
     Column(verticalArrangement = Arrangement.spacedBy(4.5.dp)) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            singleLine = true,
-            textStyle = MaterialTheme.tvTypography.body.copy(color = contentColor),
-            cursorBrush = SolidColor(contentColor),
-            visualTransformation = visualTransformation,
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { this.contentType = contentType }
-                .onSizeChanged { fieldSize = it }
-                .bringIntoViewRequester(bringIntoViewRequester)
-                .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-                .onFocusChanged {
-                    isFocused = it.isFocused
-                    if (it.isFocused) {
-                        keyboardController?.show()
-                    } else {
-                        keyboardController?.hide()
-                    }
+        val fieldModifier = Modifier
+            .fillMaxWidth()
+            .semantics { this.contentType = contentType }
+            .onSizeChanged { fieldSize = it }
+            .bringIntoViewRequester(bringIntoViewRequester)
+            .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+            .onFocusChanged {
+                isFocused = it.isFocused
+                if (it.isFocused) {
+                    keyboardController?.show()
+                } else {
+                    keyboardController?.hide()
                 }
-                .onPreviewKeyEvent { event ->
-                    when {
-                        event.type != KeyEventType.KeyDown -> false
-                        event.key == Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
-                        event.key == Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
-                        else -> false
-                    }
-                },
-            decorationBox = { innerTextField ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(fieldColor, RoundedCornerShape(9.dp))
-                        .padding(horizontal = 15.dp, vertical = 13.5.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (value.isEmpty()) {
-                        Text(
-                            text = placeholder,
-                            color = placeholderColor,
-                            style = MaterialTheme.tvTypography.body,
-                        )
-                    }
-                    innerTextField()
+            }
+            .onPreviewKeyEvent { event ->
+                when {
+                    event.type != KeyEventType.KeyDown -> false
+                    event.key == Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                    event.key == Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                    else -> false
                 }
-            },
-        )
+            }
+        val decorator = TextFieldDecorator { innerTextField ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(fieldColor, RoundedCornerShape(9.dp))
+                    .padding(horizontal = 15.dp, vertical = 13.5.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (state.text.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        color = placeholderColor,
+                        style = MaterialTheme.tvTypography.body,
+                    )
+                }
+                innerTextField()
+            }
+        }
+        if (isPassword) {
+            BasicSecureTextField(
+                state = state,
+                enabled = enabled,
+                textStyle = textStyle,
+                cursorBrush = SolidColor(contentColor),
+                keyboardOptions = keyboardOptions,
+                onKeyboardAction = { onKeyboardAction() },
+                decorator = decorator,
+                modifier = fieldModifier,
+                textObfuscationMode = TextObfuscationMode.Hidden,
+            )
+        } else {
+            BasicTextField(
+                state = state,
+                enabled = enabled,
+                textStyle = textStyle,
+                cursorBrush = SolidColor(contentColor),
+                keyboardOptions = keyboardOptions,
+                onKeyboardAction = { onKeyboardAction() },
+                decorator = decorator,
+                modifier = fieldModifier,
+                lineLimits = TextFieldLineLimits.SingleLine,
+            )
+        }
         errorText?.let {
             Text(
                 text = it,

@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.Text
@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.LocalPodcastColors
 import au.com.shiftyjelly.pocketcasts.compose.PodcastColors
+import au.com.shiftyjelly.pocketcasts.compose.components.rememberSyncedTextFieldState
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
@@ -64,6 +65,7 @@ internal fun ChatInputBar(
     modifier: Modifier = Modifier,
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
+    val textFieldState = rememberSyncedTextFieldState(text, onTextChange)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -90,24 +92,23 @@ internal fun ChatInputBar(
                 ),
         ) {
             BasicTextField(
-                value = text,
-                onValueChange = onTextChange,
+                state = textFieldState,
                 enabled = isConnected,
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = {
+                onKeyboardAction = {
                     if (canSend && !isAnswering) {
                         onSend()
                         keyboardController?.hide()
                     }
-                }),
+                },
                 textStyle = TextStyle(
                     color = theme.inputText,
                     fontSize = 15.sp,
                     lineHeight = 20.sp,
                 ),
                 cursorBrush = SolidColor(theme.sendButton),
-                decorationBox = { innerTextField ->
+                decorator = { innerTextField ->
                     Box(
                         contentAlignment = Alignment.CenterStart,
                         modifier = Modifier
@@ -116,7 +117,7 @@ internal fun ChatInputBar(
                             .background(theme.inputBackground, CircleShape)
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
-                        if (text.isEmpty()) {
+                        if (textFieldState.text.isEmpty()) {
                             Text(
                                 text = stringResource(LR.string.chat_input_question_hint),
                                 color = theme.inputHint,

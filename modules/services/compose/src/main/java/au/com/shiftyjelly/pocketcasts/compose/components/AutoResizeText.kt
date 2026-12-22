@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalLocaleList
 import androidx.compose.ui.text.Paragraph
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -95,6 +96,7 @@ fun AutoResizeText(
                 constraints = Constraints(maxWidth = ceil(LocalDensity.current.run { maxWidth.toPx() }).toInt()),
                 density = LocalDensity.current,
                 fontFamilyResolver = LocalFontFamilyResolver.current,
+                defaultLocaleList = LocalLocaleList.current,
                 spanStyles = listOf(),
                 placeholders = listOf(),
                 maxLines = maxLines,

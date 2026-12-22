@@ -22,8 +22,8 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
@@ -52,6 +52,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import au.com.shiftyjelly.pocketcasts.compose.components.rememberSyncedTextFieldState
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.search.R
 import au.com.shiftyjelly.pocketcasts.images.R as IR
@@ -83,6 +84,7 @@ internal fun SearchToolbar(
         }
     }
     var isFocused by remember { mutableStateOf(false) }
+    val textFieldState = rememberSyncedTextFieldState(query, onQueryChange)
     val textStyle = TextStyle(
         color = colors.secondaryText01,
         fontSize = 16.sp,
@@ -112,19 +114,18 @@ internal fun SearchToolbar(
                     .padding(platePadding),
             ) {
                 BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
+                    state = textFieldState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = textStyle,
                     cursorBrush = SolidColor(colors.secondaryText01),
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-                    decorationBox = { innerTextField ->
+                    onKeyboardAction = { onSearch() },
+                    decorator = { innerTextField ->
                         Box(
                             contentAlignment = Alignment.CenterStart,
                             modifier = Modifier.padding(horizontal = 8.dp),
                         ) {
-                            if (query.isEmpty()) {
+                            if (textFieldState.text.isEmpty()) {
                                 Text(
                                     text = stringResource(LR.string.search_podcasts_or_add_url),
                                     style = textStyle.copy(color = colors.secondaryText02),

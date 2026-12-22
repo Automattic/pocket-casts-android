@@ -9,11 +9,11 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.toUpperCase
@@ -498,7 +498,7 @@ fun TextC50(
     fontWeight: FontWeight = FontWeight.W700,
 ) {
     Text(
-        text = text.toUpperCase(Locale.current),
+        text = text.toUpperCase(LocalLocale.current),
         color = color,
         fontFamily = FontFamily.SansSerif,
         fontSize = 13.sp.scaled(disableAutoScale, fontScale),
@@ -523,7 +523,7 @@ fun TextC70(
     fontWeight: FontWeight = FontWeight.W500,
 ) {
     Text(
-        text = if (isUpperCase) text.toUpperCase(Locale.current) else text,
+        text = if (isUpperCase) text.toUpperCase(LocalLocale.current) else text,
         color = MaterialTheme.theme.colors.primaryText02,
         fontFamily = FontFamily.SansSerif,
         fontSize = fontSize.scaled(disableAutoScale, fontScale),

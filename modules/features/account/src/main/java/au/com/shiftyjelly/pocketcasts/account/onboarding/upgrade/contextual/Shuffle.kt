@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -42,7 +43,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -390,7 +390,7 @@ private fun ShuffleItem(
             ) {
                 TextH70(
                     fontSize = 10.sp,
-                    text = dateFormatter.format(config.date).toUpperCase(Locale.current),
+                    text = dateFormatter.format(config.date).toUpperCase(LocalLocale.current),
                     color = MaterialTheme.theme.colors.primaryText02,
                     modifier = Modifier.fillMaxWidth(),
                     disableAutoScale = true,

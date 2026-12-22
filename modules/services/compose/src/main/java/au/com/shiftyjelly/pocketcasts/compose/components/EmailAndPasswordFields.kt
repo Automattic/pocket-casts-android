@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
@@ -29,8 +30,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
@@ -180,11 +179,10 @@ fun PasswordField(
             contentType = if (isCreatingAccount) ContentType.NewPassword else ContentType.Password
         }
 
-    FormField(
-        value = password,
+    SecureFormField(
+        state = rememberSyncedTextFieldState(password, onUpdatePassword),
         placeholder = placeholder,
-        onValueChange = onUpdatePassword,
-        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+        textObfuscationMode = if (showPassword) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
         keyboardOptions = FormFieldDefaults.keyboardOptions.copy(
             capitalization = KeyboardCapitalization.None,
             imeAction = imeAction,

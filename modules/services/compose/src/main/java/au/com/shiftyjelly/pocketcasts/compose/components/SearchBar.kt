@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -162,6 +161,8 @@ enum class SearchBarStyle {
     }
 }
 
+// TODO: Remove once migrated to Material3, Material2 has no replacement for the decoration box
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun SearchBar(
@@ -190,18 +191,13 @@ fun SearchBar(
 
     val shape = RoundedCornerShape(cornerRadius)
     BasicTextField(
-        value = text,
-        onValueChange = {
-            onTextChange(it.removeNewLines())
-        },
+        state = rememberSyncedTextFieldState(text) { onTextChange(it.removeNewLines()) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(
-            onSearch = {
-                onSearch()
-                focusManager.clearFocus()
-            },
-        ),
-        maxLines = 1,
+        onKeyboardAction = {
+            onSearch()
+            focusManager.clearFocus()
+        },
+        lineLimits = TextFieldLineLimits.SingleLine,
         enabled = enabled,
         textStyle = mergedTextStyle,
         cursorBrush = SolidColor(colors.cursorColor(false).value),
@@ -220,7 +216,7 @@ fun SearchBar(
                 minWidth = TextFieldDefaults.MinWidth,
                 minHeight = 42.dp,
             ),
-        decorationBox = @Composable { innerTextField ->
+        decorator = { innerTextField ->
             TextFieldDefaults.OutlinedTextFieldDecorationBox(
                 value = text,
                 innerTextField = innerTextField,
@@ -265,6 +261,8 @@ fun SearchBar(
     )
 }
 
+// TODO: Remove once migrated to Material3, Material2 has no replacement for the decoration box
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun SearchBar(

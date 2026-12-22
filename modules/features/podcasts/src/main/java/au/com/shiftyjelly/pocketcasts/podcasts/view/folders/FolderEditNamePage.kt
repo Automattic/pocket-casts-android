@@ -3,6 +3,7 @@ package au.com.shiftyjelly.pocketcasts.podcasts.view.folders
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -18,6 +19,7 @@ import au.com.shiftyjelly.pocketcasts.compose.bars.NavigationButton
 import au.com.shiftyjelly.pocketcasts.compose.buttons.RowButton
 import au.com.shiftyjelly.pocketcasts.compose.components.FormField
 import au.com.shiftyjelly.pocketcasts.compose.components.TextC70
+import au.com.shiftyjelly.pocketcasts.compose.components.truncate
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
@@ -46,6 +48,7 @@ fun FolderEditNamePage(
             placeholder = stringResource(LR.string.folder_name),
             onValueChange = { viewModel.changeFolderName(it) },
             onImeAction = { onNextClick() },
+            inputTransformation = InputTransformation.truncate(FolderEditViewModel.MAX_NAME_LENGTH),
             modifier = Modifier
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                 .focusRequester(focusRequester),
