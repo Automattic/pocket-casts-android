@@ -1,6 +1,16 @@
 8.28
 -----
 *   Bug Fixes
+    *   Stop showing a playback error when the player times out while being released
+        ([#6503](https://github.com/Automattic/pocket-casts-android/pull/6503))
+    *   Fix the app freezing when opening Up Next from the full screen player with a very large Up Next
+        ([#6504](https://github.com/Automattic/pocket-casts-android/pull/6504))
+    *   Fix the Add File screen showing the previous file's artwork when adding several files in one session
+        ([#6515](https://github.com/Automattic/pocket-casts-android/pull/6515))
+    *   Update a podcast's website link when the podcast's website changes
+        ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
+    *   Fix tapping timestamp links in show notes not jumping to that time
+        ([#6518](https://github.com/Automattic/pocket-casts-android/pull/6518))
     *   Fix the Classic widget's buttons being hard to see with dynamic colors on, and round the corners of its artwork
         ([#6520](https://github.com/Automattic/pocket-casts-android/pull/6520))
     *   Refresh a podcast's private flag so sharing becomes available again once a podcast is made public

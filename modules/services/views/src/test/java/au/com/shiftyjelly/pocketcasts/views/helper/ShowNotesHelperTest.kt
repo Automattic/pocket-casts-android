@@ -62,4 +62,36 @@ class ShowNotesHelperTest {
         expected = "<p>Example <a href=\"http://localhost/#playerJumpTo=00:00\">00:00</a> <a>10:30</a></p>"
         assertEquals(expected, actual)
     }
+
+    // Syntax - https://feed.syntax.fm/rss
+    @Test
+    fun convertFragmentTimeLinksToPlayerLinks() {
+        var actual = ShowNotesHelper.convertTimesToLinks("<li><a href=\"#t=14:33\">14:33</a> Sponsor: Hasura</li>")
+        var expected = "<li><a href=\"http://localhost/#playerJumpTo=14:33\">14:33</a> Sponsor: Hasura</li>"
+        assertEquals(expected, actual)
+
+        actual = ShowNotesHelper.convertTimesToLinks("<li><a href=\"#t=01:02:03\">01:02:03</a> Sick Picks</li>")
+        expected = "<li><a href=\"http://localhost/#playerJumpTo=01:02:03\">01:02:03</a> Sick Picks</li>"
+        assertEquals(expected, actual)
+
+        actual = ShowNotesHelper.convertTimesToLinks("<li><a href='#t=7:16'>7:16</a> Designers</li>")
+        expected = "<li><a href='http://localhost/#playerJumpTo=7:16'>7:16</a> Designers</li>"
+        assertEquals(expected, actual)
+
+        // The show notes server escapes the "=" in the link
+        actual = ShowNotesHelper.convertTimesToLinks("<li><strong><a href=\"#t&#61;07:16\">07:16</a></strong> Designers</li>")
+        expected = "<li><strong><a href=\"http://localhost/#playerJumpTo=07:16\">07:16</a></strong> Designers</li>"
+        assertEquals(expected, actual)
+
+        actual = ShowNotesHelper.convertTimesToLinks("<li><a href=\"#t&#x3D;1:02:03\">1:02:03</a> Sick Picks</li>")
+        expected = "<li><a href=\"http://localhost/#playerJumpTo=1:02:03\">1:02:03</a> Sick Picks</li>"
+        assertEquals(expected, actual)
+    }
+
+    @Test
+    fun keepNonTimeFragmentLinks() {
+        val html = "<p><a href=\"#top\">Top</a> <a href=\"#t=intro\">Intro</a> <a href=\"https://syntax.fm/#t=14:33\">14:33</a></p>"
+
+        assertEquals(html, ShowNotesHelper.convertTimesToLinks(html))
+    }
 }
