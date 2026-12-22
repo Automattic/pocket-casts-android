@@ -140,7 +140,7 @@ class UpNextFragment :
     private val swipeActionViewModel by viewModels<SwipeActionViewModel>(
         extrasProducer = {
             defaultViewModelCreationExtras.withCreationCallback<SwipeActionViewModel.Factory> { factory ->
-                factory.create(SwipeSource.Files, playlistUuid = null)
+                factory.create(SwipeSource.UpNext, playlistUuid = null)
             }
         },
     )
