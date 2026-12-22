@@ -84,7 +84,7 @@ internal fun SearchToolbar(
         }
     }
     var isFocused by remember { mutableStateOf(false) }
-    val textFieldState = rememberSyncedTextFieldState(query, onQueryChange)
+    val synced = rememberSyncedTextFieldState(query, onQueryChange)
     val textStyle = TextStyle(
         color = colors.secondaryText01,
         fontSize = 16.sp,
@@ -114,18 +114,21 @@ internal fun SearchToolbar(
                     .padding(platePadding),
             ) {
                 BasicTextField(
-                    state = textFieldState,
+                    state = synced.state,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = textStyle,
                     cursorBrush = SolidColor(colors.secondaryText01),
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
-                    onKeyboardAction = { onSearch() },
+                    onKeyboardAction = {
+                        synced.flush()
+                        onSearch()
+                    },
                     decorator = { innerTextField ->
                         Box(
                             contentAlignment = Alignment.CenterStart,
                             modifier = Modifier.padding(horizontal = 8.dp),
                         ) {
-                            if (textFieldState.text.isEmpty()) {
+                            if (synced.state.text.isEmpty()) {
                                 Text(
                                     text = stringResource(LR.string.search_podcasts_or_add_url),
                                     style = textStyle.copy(color = colors.secondaryText02),

@@ -65,7 +65,7 @@ internal fun ChatInputBar(
     modifier: Modifier = Modifier,
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
-    val textFieldState = rememberSyncedTextFieldState(text, onTextChange)
+    val synced = rememberSyncedTextFieldState(text, onTextChange)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -92,11 +92,12 @@ internal fun ChatInputBar(
                 ),
         ) {
             BasicTextField(
-                state = textFieldState,
+                state = synced.state,
                 enabled = isConnected,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 onKeyboardAction = {
+                    synced.flush()
                     if (canSend && !isAnswering) {
                         onSend()
                         keyboardController?.hide()
@@ -117,7 +118,7 @@ internal fun ChatInputBar(
                             .background(theme.inputBackground, CircleShape)
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
-                        if (textFieldState.text.isEmpty()) {
+                        if (synced.state.text.isEmpty()) {
                             Text(
                                 text = stringResource(LR.string.chat_input_question_hint),
                                 color = theme.inputHint,

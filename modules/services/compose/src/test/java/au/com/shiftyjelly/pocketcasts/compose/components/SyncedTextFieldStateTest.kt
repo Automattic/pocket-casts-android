@@ -2,6 +2,7 @@ package au.com.shiftyjelly.pocketcasts.compose.components
 
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -64,10 +65,41 @@ class SyncedTextFieldStateTest {
         assertEquals(listOf("abc"), reported)
     }
 
+    @Test
+    fun `trims surrounding whitespace`() {
+        setContent(InputTransformation.trim())
+
+        field.performTextInput(" a b ")
+
+        field.assertTextEquals("a b")
+        assertEquals(listOf("a b"), reported)
+    }
+
+    @Test
+    fun `removes line breaks`() {
+        setContent(InputTransformation.removeNewLines())
+
+        field.performTextInput("a\r\nb\n")
+
+        field.assertTextEquals("ab")
+        assertEquals(listOf("ab"), reported)
+    }
+
+    @Test
+    fun `flush reports pending text once`() {
+        val synced = SyncedTextFieldState("") { reported += it }
+        synced.state.setTextAndPlaceCursorAtEnd("abc")
+
+        synced.flush()
+        synced.flush()
+
+        assertEquals(listOf("abc"), reported)
+    }
+
     private fun setContent(inputTransformation: InputTransformation? = null) {
         composeTestRule.setContent {
             BasicTextField(
-                state = rememberSyncedTextFieldState(hoistedText) { reported += it },
+                state = rememberSyncedTextFieldState(hoistedText) { reported += it }.state,
                 inputTransformation = inputTransformation,
             )
         }

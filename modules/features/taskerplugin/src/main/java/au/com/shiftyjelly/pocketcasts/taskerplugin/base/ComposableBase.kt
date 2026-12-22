@@ -90,7 +90,7 @@ fun <T> ComposableTaskerInputField(
             val hasTaskerVariables = content.taskerVariables.isNotEmpty()
             OutlinedTextField(
                 modifier = Modifier.weight(1f),
-                state = rememberSyncedTextFieldState(content.value.collectAsState().value ?: "", content.onTextChange),
+                state = rememberSyncedTextFieldState(content.value.collectAsState().value ?: "", content.onTextChange).state,
                 label = { Text(text = stringResource(id = content.labelResId)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 onKeyboardAction = { finishSelecting() },

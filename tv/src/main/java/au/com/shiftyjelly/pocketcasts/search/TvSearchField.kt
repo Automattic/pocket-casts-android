@@ -92,7 +92,7 @@ internal fun TvSearchField(
             restoreRestFocus = true
         }
 
-        val textFieldState = rememberSyncedTextFieldState(query, onQueryChange)
+        val textFieldState = rememberSyncedTextFieldState(query, onQueryChange).state
         BasicTextField(
             state = textFieldState,
             lineLimits = TextFieldLineLimits.SingleLine,

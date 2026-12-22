@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -58,6 +60,7 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import au.com.shiftyjelly.pocketcasts.compose.components.rememberSyncedTextFieldState
+import au.com.shiftyjelly.pocketcasts.compose.components.trim
 import au.com.shiftyjelly.pocketcasts.compose.loading.LoadingView
 import au.com.shiftyjelly.pocketcasts.theme.TvButtonDefaults
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
@@ -95,6 +98,7 @@ internal fun TvEmailSignInForm(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
             ),
+            inputTransformation = InputTransformation.trim(),
             onKeyboardAction = { runCatching { passwordFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") } },
         )
         TvSignInTextField(
@@ -171,6 +175,7 @@ private fun TvSignInTextField(
     enabled: Boolean = true,
     errorText: String? = null,
     isPassword: Boolean = false,
+    inputTransformation: InputTransformation? = null,
     focusRequester: FocusRequester? = null,
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -179,7 +184,7 @@ private fun TvSignInTextField(
     val keyboardInsetPx = with(LocalDensity.current) { TvSignInKeyboardInset.toPx() }
     var fieldSize by remember { mutableStateOf(IntSize.Zero) }
     var isFocused by remember { mutableStateOf(false) }
-    val state = rememberSyncedTextFieldState(value, onValueChange)
+    val synced = rememberSyncedTextFieldState(value, onValueChange)
     val fieldColor = if (isFocused) Color.White else MaterialTheme.tvColors.backgroundActive20
     val contentColor = if (isFocused) MaterialTheme.tvColors.backgroundSunken else MaterialTheme.tvColors.textPrimary
     val textStyle = MaterialTheme.tvTypography.body.copy(color = contentColor)
@@ -208,6 +213,10 @@ private fun TvSignInTextField(
                     else -> false
                 }
             }
+        val onFlushedKeyboardAction = KeyboardActionHandler {
+            synced.flush()
+            onKeyboardAction()
+        }
         val decorator = TextFieldDecorator { innerTextField ->
             Box(
                 modifier = Modifier
@@ -216,7 +225,7 @@ private fun TvSignInTextField(
                     .padding(horizontal = 15.dp, vertical = 13.5.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (state.text.isEmpty()) {
+                if (synced.state.text.isEmpty()) {
                     Text(
                         text = placeholder,
                         color = placeholderColor,
@@ -228,24 +237,26 @@ private fun TvSignInTextField(
         }
         if (isPassword) {
             BasicSecureTextField(
-                state = state,
+                state = synced.state,
                 enabled = enabled,
+                inputTransformation = inputTransformation,
                 textStyle = textStyle,
                 cursorBrush = SolidColor(contentColor),
                 keyboardOptions = keyboardOptions,
-                onKeyboardAction = { onKeyboardAction() },
+                onKeyboardAction = onFlushedKeyboardAction,
                 decorator = decorator,
                 modifier = fieldModifier,
                 textObfuscationMode = TextObfuscationMode.Hidden,
             )
         } else {
             BasicTextField(
-                state = state,
+                state = synced.state,
                 enabled = enabled,
+                inputTransformation = inputTransformation,
                 textStyle = textStyle,
                 cursorBrush = SolidColor(contentColor),
                 keyboardOptions = keyboardOptions,
-                onKeyboardAction = { onKeyboardAction() },
+                onKeyboardAction = onFlushedKeyboardAction,
                 decorator = decorator,
                 modifier = fieldModifier,
                 lineLimits = TextFieldLineLimits.SingleLine,

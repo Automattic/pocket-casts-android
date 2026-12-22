@@ -64,10 +64,6 @@ fun CharSequence.splitIgnoreEmpty(delimiter: String): List<String> {
     return if (isEmpty()) emptyList() else split(delimiter)
 }
 
-fun String.removeNewLines(): String {
-    return this.replace("[\n\r]".toRegex(), "")
-}
-
 private val nfdDecomposedCharacters = """\p{Mn}+""".toRegex()
 
 fun String.removeAccents() = Normalizer.normalize(this, Normalizer.Form.NFD)

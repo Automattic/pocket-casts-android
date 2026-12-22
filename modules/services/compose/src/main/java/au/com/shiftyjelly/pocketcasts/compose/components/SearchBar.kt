@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -60,7 +61,6 @@ import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
 import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
-import au.com.shiftyjelly.pocketcasts.utils.extensions.removeNewLines
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -190,10 +190,13 @@ fun SearchBar(
     val mergedTextStyle = textStyle.merge(TextStyle(color = textColor))
 
     val shape = RoundedCornerShape(cornerRadius)
+    val synced = rememberSyncedTextFieldState(text, onTextChange)
     BasicTextField(
-        state = rememberSyncedTextFieldState(text) { onTextChange(it.removeNewLines()) },
+        state = synced.state,
+        inputTransformation = InputTransformation.removeNewLines(),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         onKeyboardAction = {
+            synced.flush()
             onSearch()
             focusManager.clearFocus()
         },
@@ -218,7 +221,7 @@ fun SearchBar(
             ),
         decorator = { innerTextField ->
             TextFieldDefaults.OutlinedTextFieldDecorationBox(
-                value = text,
+                value = synced.state.text.toString(),
                 innerTextField = innerTextField,
                 placeholder = {
                     Text(
@@ -234,7 +237,7 @@ fun SearchBar(
                     )
                 },
                 trailingIcon = trailingContent ?: {
-                    if (text.isNotEmpty()) {
+                    if (synced.state.text.isNotEmpty()) {
                         IconButton(
                             onClick = {
                                 onClickClear()

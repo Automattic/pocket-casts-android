@@ -54,7 +54,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import au.com.shiftyjelly.pocketcasts.chat.ChatFeedbackReason
-import au.com.shiftyjelly.pocketcasts.chat.ChatFeedbackViewModel
+import au.com.shiftyjelly.pocketcasts.chat.MAX_DETAILS_LENGTH
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.LocalPodcastColors
 import au.com.shiftyjelly.pocketcasts.compose.PodcastColors
@@ -195,10 +195,10 @@ private fun DetailsField(
     theme: ChatTheme,
 ) {
     val hint = stringResource(LR.string.chat_feedback_details_hint)
-    val state = rememberSyncedTextFieldState(details, onDetailsChange)
+    val state = rememberSyncedTextFieldState(details, onDetailsChange).state
     BasicTextField(
         state = state,
-        inputTransformation = InputTransformation.truncate(ChatFeedbackViewModel.MAX_DETAILS_LENGTH),
+        inputTransformation = InputTransformation.truncate(MAX_DETAILS_LENGTH),
         textStyle = TextStyle(color = theme.inputText, fontSize = 15.sp, lineHeight = 21.sp),
         cursorBrush = SolidColor(theme.primaryText),
         decorator = { innerTextField ->

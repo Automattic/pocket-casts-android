@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.then
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedSecureTextField
 import androidx.compose.material.OutlinedTextField
@@ -25,7 +26,6 @@ import au.com.shiftyjelly.pocketcasts.compose.extensions.onEnter
 import au.com.shiftyjelly.pocketcasts.compose.extensions.onTabMoveFocus
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
-import au.com.shiftyjelly.pocketcasts.utils.extensions.removeNewLines
 
 @Composable
 fun FormField(
@@ -42,16 +42,20 @@ fun FormField(
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
+    val synced = rememberSyncedTextFieldState(value, onValueChange)
     FormField(
-        state = rememberSyncedTextFieldState(value) { onValueChange(if (singleLine) it.removeNewLines() else it) },
+        state = synced.state,
         placeholder = placeholder,
         modifier = modifier,
-        onImeAction = onImeAction,
+        onImeAction = {
+            synced.flush()
+            onImeAction()
+        },
         lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(),
         enabled = enabled,
         isError = isError,
         keyboardOptions = keyboardOptions,
-        inputTransformation = inputTransformation,
+        inputTransformation = if (singleLine) InputTransformation.removeNewLines().then(inputTransformation ?: InputTransformation) else inputTransformation,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
     )
@@ -100,7 +104,7 @@ fun FormField(
 }
 
 @Composable
-fun SecureFormField(
+internal fun SecureFormField(
     state: TextFieldState,
     placeholder: String,
     textObfuscationMode: TextObfuscationMode,
@@ -121,6 +125,7 @@ fun SecureFormField(
         shape = RoundedCornerShape(6.dp),
         keyboardOptions = keyboardOptions,
         onKeyboardAction = KeyboardActionHandler { onImeAction() },
+        inputTransformation = InputTransformation.removeNewLines(),
         textObfuscationMode = textObfuscationMode,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
@@ -154,6 +155,7 @@ fun EmailField(
             imeAction = imeAction,
             keyboardType = KeyboardType.Email,
         ),
+        inputTransformation = InputTransformation.trim(),
         onImeAction = onImeAction,
         modifier = formModifier,
     )
@@ -179,8 +181,9 @@ fun PasswordField(
             contentType = if (isCreatingAccount) ContentType.NewPassword else ContentType.Password
         }
 
+    val synced = rememberSyncedTextFieldState(password, onUpdatePassword)
     SecureFormField(
-        state = rememberSyncedTextFieldState(password, onUpdatePassword),
+        state = synced.state,
         placeholder = placeholder,
         textObfuscationMode = if (showPassword) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
         keyboardOptions = FormFieldDefaults.keyboardOptions.copy(
@@ -189,7 +192,10 @@ fun PasswordField(
             keyboardType = KeyboardType.Password,
         ),
         enabled = enabled,
-        onImeAction = onImeAction,
+        onImeAction = {
+            synced.flush()
+            onImeAction()
+        },
         isError = isError,
         leadingIcon = {
             Icon(

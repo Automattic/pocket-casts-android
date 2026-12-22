@@ -119,7 +119,7 @@ fun OnboardingImportOpmlUrl(
                             state = rememberSyncedTextFieldState(inputText) { value ->
                                 showError = false
                                 inputText = value
-                            },
+                            }.state,
                             label = { Text("https://…") },
                             isError = showError,
                             lineLimits = TextFieldLineLimits.SingleLine,
