@@ -1268,7 +1268,8 @@ class PlayerHeaderFragment :
                 viewModel.seekToMs(progressMs, onSeekComplete)
                 playbackManager.trackPlaybackSeek(progressMs, SourceView.PLAYER)
             },
-            modifier = modifier,
+            // Keeps the thumb out of the system back gesture area at the start and end of an episode.
+            modifier = modifier.padding(horizontal = 16.dp),
         )
     }
 
