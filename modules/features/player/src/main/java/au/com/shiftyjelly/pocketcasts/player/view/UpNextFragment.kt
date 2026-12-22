@@ -171,6 +171,9 @@ class UpNextFragment :
     // The episode dropped on the now playing row, until the queue has it playing
     private var droppedEpisodeUuid: String? = null
 
+    // Kept outside the list submit, as a submit's callback is never called when a newer list replaces it
+    private var pendingDropCleanup: (() -> Unit)? = null
+
     private var upNextItems: List<Any> = emptyList()
     private var isListHidden = false
     private var skipNextListAnimation = false
@@ -293,6 +296,7 @@ class UpNextFragment :
         draggedViewHolder = null
         draggedEpisode = null
         droppedEpisodeUuid = null
+        pendingDropCleanup = null
         super.onDestroyView()
         multiSelectHelper.context = null
         multiSelectHelper.listener = null
@@ -571,10 +575,11 @@ class UpNextFragment :
         droppedEpisodeUuid = episode.uuid
         upNextItems = playerViewModel.upNextLive.value.orEmpty().withNowPlaying(episode)
         skipNextListAnimation = true
-        submitUpNextItems {
+        pendingDropCleanup = {
             viewHolder?.setFadedOut(false, animate = false)
             dragToPlayOverlay?.hide()
         }
+        submitUpNextItems()
 
         viewLifecycleOwner.lifecycleScope.launch {
             delay(DROPPED_EPISODE_TIMEOUT)
@@ -596,7 +601,12 @@ class UpNextFragment :
         return droppedEpisodeUuid != null
     }
 
-    private fun submitUpNextItems(onUnanimatedListShown: () -> Unit = {}) {
+    private fun runPendingDropCleanup() {
+        pendingDropCleanup?.invoke()
+        pendingDropCleanup = null
+    }
+
+    private fun submitUpNextItems() {
         val recyclerView = realBinding?.recyclerView
         if (recyclerView != null && skipNextListAnimation) {
             skipNextListAnimation = false
@@ -610,7 +620,7 @@ class UpNextFragment :
         val submitNumber = ++listSubmitCount
         adapter.submitList(upNextItems) {
             recyclerView.doOnLayout {
-                onUnanimatedListShown()
+                runPendingDropCleanup()
                 // A newer list is still on its way, so leave restoring the animator to its own submit
                 if (submitNumber != listSubmitCount) return@doOnLayout
                 suppressedItemAnimator?.let { recyclerView.itemAnimator = it }
@@ -651,6 +661,7 @@ class UpNextFragment :
 
     override fun onUpNextEpisodeStartDrag(viewHolder: RecyclerView.ViewHolder) {
         val itemTouchHelper = itemTouchHelper ?: return
+        runPendingDropCleanup()
         itemTouchHelper.startDrag(viewHolder)
         viewHolder.setIsRecyclable(false)
         userDraggingStart = viewHolder.bindingAdapterPosition

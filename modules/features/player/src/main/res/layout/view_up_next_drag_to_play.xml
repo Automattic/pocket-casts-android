@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Covers the now playing row, so the background and artwork need to match adapter_up_next_playing.xml -->
+<!-- Covers the now playing row, so the background and artwork need to match adapter_up_next_playing.xml.
+     The overdraw is on purpose: the background hides the row underneath. -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -7,7 +8,8 @@
     android:layout_height="wrap_content"
     android:background="?attr/primary_ui_01"
     android:importantForAccessibility="noHideDescendants"
-    android:paddingTop="16dp">
+    android:paddingTop="16dp"
+    tools:ignore="Overdraw">
 
     <au.com.shiftyjelly.pocketcasts.player.view.ChapterProgressBar
         android:id="@+id/background"
