@@ -36,6 +36,7 @@ import au.com.shiftyjelly.pocketcasts.servers.shownotes.ShowNotesState
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.ui.theme.ThemeColor
 import au.com.shiftyjelly.pocketcasts.views.helper.CloudDeleteHelper
+import au.com.shiftyjelly.pocketcasts.views.helper.DeleteState
 import au.com.shiftyjelly.pocketcasts.wear.ui.player.AudioOutputSelectorHelper
 import au.com.shiftyjelly.pocketcasts.wear.ui.player.StreamingConfirmationScreen
 import coil3.ImageLoader
@@ -305,6 +306,7 @@ class EpisodeViewModel @Inject constructor(
                         downloadQueue = downloadQueue,
                         userEpisodeManager = userEpisodeManager,
                         applicationScope = applicationScope,
+                        deleteState = DeleteState.DeviceOnly,
                     )
                 }
             }
