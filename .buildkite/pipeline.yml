@@ -19,6 +19,12 @@ steps:
   # Wait for Gradle Wrapper to be validated before running any other jobs
   - wait
 
+  - label: "Validate main push skips"
+    command: .buildkite/commands/validate-main-push-skips.sh
+    plugins: [ $CI_TOOLKIT ]
+    agents:
+      queue: upload
+
   - group: "Linters"
     steps:
       - label: ":danger: Danger - PR Check"
