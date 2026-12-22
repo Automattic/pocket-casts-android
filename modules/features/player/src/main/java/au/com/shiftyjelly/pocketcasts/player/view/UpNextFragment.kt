@@ -53,6 +53,7 @@ import au.com.shiftyjelly.pocketcasts.utils.extensions.findParcelable
 import au.com.shiftyjelly.pocketcasts.utils.extensions.hideShadow
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.views.extensions.quickScrollToTop
+import au.com.shiftyjelly.pocketcasts.views.extensions.setSystemWindowInsetToPadding
 import au.com.shiftyjelly.pocketcasts.views.extensions.tintIcons
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragmentToolbar.ChromeCastButton
@@ -347,6 +348,8 @@ class UpNextFragment :
         )
         if (requiredArgs.source != UpNextSource.UP_NEXT_TAB) {
             toolbar.setNavigationIcon(IR.drawable.ic_close)
+            // Keep the full-screen list above the transparent navigation bar so its buttons don't cover episodes.
+            binding.content.setSystemWindowInsetToPadding(bottom = true)
         }
         toolbar.menu.findItem(R.id.media_route_menu_item)?.isVisible = requiredArgs.source == UpNextSource.UP_NEXT_TAB
         toolbar.navigationIcon?.setTint(ThemeColor.secondaryIcon01(overrideTheme))

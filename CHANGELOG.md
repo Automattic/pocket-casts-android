@@ -9,6 +9,8 @@
         ([#6559](https://github.com/Automattic/pocket-casts-android/pull/6559))
     *   Fix Pixel phones on the December Android 17 update restarting during playback when "Use episode artwork" is on
         ([#6564](https://github.com/Automattic/pocket-casts-android/pull/6564))
+    *   Fix the full-screen Up Next list scrolling under the 3-button navigation bar
+        ([#6583](https://github.com/Automattic/pocket-casts-android/pull/6583))
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))
