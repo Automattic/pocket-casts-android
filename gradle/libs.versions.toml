@@ -131,6 +131,7 @@ datastore = { module = "androidx.datastore:datastore", version.ref = "datastore"
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
 firebase-config = { module = "com.google.firebase:firebase-config" }
+firebase-installations = { module = "com.google.firebase:firebase-installations" }
 
 # Fragments
 fragment-compose = { module = "androidx.fragment:fragment-compose", version.ref = "fragment" }
