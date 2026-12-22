@@ -86,3 +86,5 @@ Without them, release packaging fails rather than producing an unsigned build.
 <!-- Validation probe: docs-only change -->
 
 <!-- Validation probe: docs-only push -->
+
+<!-- Validation probe: docs after an app change -->
