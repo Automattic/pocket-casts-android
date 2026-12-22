@@ -77,6 +77,7 @@ dependencies {
 
     implementation(projects.modules.services.images)
     implementation(projects.modules.services.localization)
+    implementation(projects.modules.services.mvi)
 
     debugImplementation(libs.compose.ui.tooling)
 

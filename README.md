@@ -58,6 +58,7 @@ To build, install, and test the project from the command line:
     │       ├── images         # Image resources.
     │       ├── localization   # Contains the strings in English and localized strings from GlotPress. 
     │       ├── model          # The database logic and entities. Also transfer objects required which aren't stored in the database.
+    │       ├── mvi            # Shared MVI base: MviViewModel, reducers, actions and effects. No Compose.
     │       ├── preferences    # Stores the user preferences and configuration settings.
     │       ├── repositories   # Provides accessing to the data from the 'servers' and 'model' modules.
     │       ├── servers        # Provides the network calls to the servers. The UI layer should access these through the 'repositories' module.

@@ -19,11 +19,13 @@ android {
 }
 
 dependencies {
+    api(libs.coroutines.core)
     api(libs.navigation.common)
     api(libs.navigation.runtime)
     api(libs.window.core)
 
     api(projects.modules.services.model)
+    api(projects.modules.services.mvi)
     api(projects.modules.services.preferences)
     api(projects.modules.services.repositories)
     api(projects.modules.services.ui)
@@ -43,6 +45,9 @@ dependencies {
     debugProdImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
     implementation(libs.fragment.compose)
+    implementation(libs.lifecycle.common)
+    implementation(libs.lifecycle.runtime)
+    implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lottie)
     implementation(libs.lottie.compose)
     implementation(libs.reorderable)
@@ -53,5 +58,6 @@ dependencies {
 
     testImplementation(libs.compose.ui.test.junit)
     testImplementation(libs.junit)
+    testImplementation(libs.lifecycle.runtime.testing)
     testImplementation(libs.robolectric)
 }
