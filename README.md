@@ -84,3 +84,5 @@ Its credentials are read from `secrets.properties`, which `a8c-secrets decrypt` 
 Without them, release packaging fails rather than producing an unsigned build.
 
 <!-- Validation probe: docs-only change -->
+
+<!-- Validation probe: docs-only push -->
