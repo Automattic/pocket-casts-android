@@ -1,14 +1,6 @@
 8.28
 -----
 *   Bug Fixes
-    *   Stop showing a playback error when the player times out while being released
-        ([#6503](https://github.com/Automattic/pocket-casts-android/pull/6503))
-    *   Fix the app freezing when opening Up Next from the full screen player with a very large Up Next
-        ([#6504](https://github.com/Automattic/pocket-casts-android/pull/6504))
-    *   Fix the Add File screen showing the previous file's artwork when adding several files in one session
-        ([#6515](https://github.com/Automattic/pocket-casts-android/pull/6515))
-    *   Update a podcast's website link when the podcast's website changes
-        ([#6514](https://github.com/Automattic/pocket-casts-android/pull/6514))
     *   Fix the Classic widget's buttons being hard to see with dynamic colors on, and round the corners of its artwork
         ([#6520](https://github.com/Automattic/pocket-casts-android/pull/6520))
     *   Show Up Next on Android Automotive's playing screen so drivers can pick another episode from it
@@ -21,6 +13,10 @@
         ([#6546](https://github.com/Automattic/pocket-casts-android/pull/6546))
     *   Refresh a podcast's private flag so sharing becomes available again once a podcast is made public
         ([#6548](https://github.com/Automattic/pocket-casts-android/pull/6548))
+    *   Fix shared clip links opening with the top of the clip cut off
+        ([#6559](https://github.com/Automattic/pocket-casts-android/pull/6559))
+    *   Fix Pixel phones on the December Android 17 update restarting during playback when "Use episode artwork" is on
+        ([#6564](https://github.com/Automattic/pocket-casts-android/pull/6564))
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))
@@ -39,6 +35,12 @@
     *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
         ([#6465](https://github.com/Automattic/pocket-casts-android/pull/6465))
 *   Bug Fixes
+    *   Check for new episodes each time you return to the TV app, instead of only when it's restarted
+        ([#6546](https://github.com/Automattic/pocket-casts-android/pull/6546))
+    *   Hide the TV app's "Loved by listeners of" and "You Might Like" rows when there are no recommendations, instead of showing a "Try again" button that never loads them
+        ([#6533](https://github.com/Automattic/pocket-casts-android/pull/6533))
+    *   Keep the episode in the car's media player when another app starts playing on Android Automotive, instead of clearing it
+        ([#6561](https://github.com/Automattic/pocket-casts-android/pull/6561))
     *   Fix the Save Preferences button on the notifications prompt being cut off with large font or display sizes
         ([#6479](https://github.com/Automattic/pocket-casts-android/pull/6479))
     *   Open Playback 2026 from https://pocketcasts.com/playback links
