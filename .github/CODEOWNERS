@@ -1,20 +1,20 @@
 * @Automattic/pocket-casts-android
 
-/Gemfile* @Automattic/apps-infra-tooling
-/.ruby-version @Automattic/apps-infra-tooling
-/.bundle/ @Automattic/apps-infra-tooling
-/.rubocop*.yml @Automattic/apps-infra-tooling
-fastlane/ @Automattic/apps-infra-tooling
+/Gemfile* @Automattic/apps-infrastructure
+/.ruby-version @Automattic/apps-infrastructure
+/.bundle/ @Automattic/apps-infrastructure
+/.rubocop*.yml @Automattic/apps-infrastructure
+fastlane/ @Automattic/apps-infrastructure
 
 # CI and automation
-.buildkite/ @Automattic/apps-infra-tooling
-.github/workflows/ @Automattic/apps-infra-tooling
-.github/dependabot.yml @Automattic/apps-infra-tooling
-Dangerfile* @Automattic/apps-infra-tooling
-.gitleaks* @Automattic/apps-infra-tooling
+.buildkite/ @Automattic/apps-infrastructure
+.github/workflows/ @Automattic/apps-infrastructure
+.github/dependabot.yml @Automattic/apps-infrastructure
+Dangerfile* @Automattic/apps-infrastructure
+.gitleaks* @Automattic/apps-infrastructure
 
 # Toolchain and environment pins
-.java-version @Automattic/apps-infra-tooling
+.java-version @Automattic/apps-infrastructure
 
 # Secrets
-.a8c-secrets/         @Automattic/apps-infra-tooling
+.a8c-secrets/         @Automattic/apps-infrastructure
