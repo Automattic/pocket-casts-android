@@ -605,6 +605,8 @@
     <string name="player_time_remaining">Time remaining %s</string>
     <string name="drag_down_to_dismiss_content_description">Drag down to dismiss</string>
     <string name="player_up_next_sort">Sort Up Next</string>
+    <!-- Shown over the now playing row in Up Next while a dragged episode is held on top of it. Letting go starts playing the dragged episode. -->
+    <string name="up_next_drag_to_play_release">Release to play</string>
     <string name="up_next_sort_duration_tooltip_title">Sort by duration</string>
     <string name="up_next_sort_duration_tooltip_body">Shortest to longest, or the reverse — fit the episode to the time you\'ve actually got.</string>
 

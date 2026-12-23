@@ -11,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import au.com.shiftyjelly.pocketcasts.localization.helper.RelativeDateFormatter
@@ -24,6 +25,8 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.ui.extensions.getAttrTextStyleColor
 import au.com.shiftyjelly.pocketcasts.ui.extensions.getThemeColor
 import au.com.shiftyjelly.pocketcasts.utils.extensions.dpToPx
+import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
+import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.views.extensions.setRippleBackground
 import au.com.shiftyjelly.pocketcasts.views.helper.setEpisodeTimeLeft
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeAction
@@ -33,6 +36,7 @@ import io.reactivex.android.schedulers.AndroidSchedulers
 import io.reactivex.disposables.CompositeDisposable
 import io.reactivex.rxkotlin.plusAssign
 import io.reactivex.rxkotlin.subscribeBy
+import au.com.shiftyjelly.pocketcasts.localization.R as LR
 import au.com.shiftyjelly.pocketcasts.ui.R as UR
 
 class UpNextEpisodeViewHolder(
@@ -58,6 +62,16 @@ class UpNextEpisodeViewHolder(
     private val disposable = CompositeDisposable()
 
     private var isMultiSelectEnabled = false
+
+    private var playNowActionId = View.NO_ID
+
+    internal val dragToPlayRow = UpNextDragToPlayOverlay.Row(
+        root = itemView,
+        background = binding.itemContainer,
+        artwork = binding.imageCardView,
+        image = binding.image,
+        title = binding.title,
+    )
 
     @Suppress("UNCHECKED_CAST")
     private val swipeLayout = binding.root as SwipeRowLayout<SwipeAction>
@@ -119,6 +133,7 @@ class UpNextEpisodeViewHolder(
         bindDate()
         bindSwipeActions()
         bindSelectedRow(isSelected)
+        bindPlayNowAction()
         if (wasMultiSelecting != isMultiSelectEnabled) {
             bindMultiSelection(animateMultiSelection)
         }
@@ -171,6 +186,20 @@ class UpNextEpisodeViewHolder(
 
     private fun bindSwipeActions() {
         swipeRowActionsFactory.upNextEpisode(episode).applyTo(swipeLayout)
+    }
+
+    /** The equivalent of dragging the episode onto the now playing row, for TalkBack. */
+    private fun bindPlayNowAction() {
+        val isAvailable = !isMultiSelectEnabled && FeatureFlag.isEnabled(Feature.UP_NEXT_DRAG_TO_PLAY)
+        if (isAvailable && playNowActionId == View.NO_ID) {
+            playNowActionId = ViewCompat.addAccessibilityAction(binding.itemContainer, context.getString(LR.string.play_now)) { _, _ ->
+                listener.onEpisodePlayNow(episode.uuid)
+                true
+            }
+        } else if (!isAvailable && playNowActionId != View.NO_ID) {
+            ViewCompat.removeAccessibilityAction(binding.itemContainer, playNowActionId)
+            playNowActionId = View.NO_ID
+        }
     }
 
     private fun bindSelectedRow(isSelected: Boolean) {
