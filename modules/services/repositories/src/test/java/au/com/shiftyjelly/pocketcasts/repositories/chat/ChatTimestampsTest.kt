@@ -21,6 +21,17 @@ class ChatTimestampsTest {
     }
 
     @Test
+    fun `times sharing one pair of brackets each get their own`() {
+        mapOf(
+            "(00:01:06 - 00:01:20; 00:47:00 - 00:47:20)" to "(1:06 - 1:20), (47:00 - 47:20)",
+            "(00:01:06, 00:47:00 and 01:02:03)" to "(1:06), (47:00), (1:02:03)",
+            "(00:46:01,100, 00:47:00)" to "(46:01), (47:00)",
+        ).forEach { (value, expected) ->
+            assertEquals("It comes up twice $expected.", "It comes up twice $value.".withChatTimestamps())
+        }
+    }
+
+    @Test
     fun `dashes and spacing are normalised`() {
         listOf("33:05–33:07", "33:05 — 33:07", "33:05 - 33:07", "33:05-33:07", "( 33:05 - 33:07 )").forEach { value ->
             assertEquals(value, "(33:05 - 33:07)", value.withChatTimestamps())
