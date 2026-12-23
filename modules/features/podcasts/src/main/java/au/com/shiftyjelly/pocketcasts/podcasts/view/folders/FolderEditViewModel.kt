@@ -191,7 +191,7 @@ class FolderEditViewModel
     }
 
     fun changeFolderName(name: String) {
-        folderName.value = name.take(100)
+        folderName.value = name.take(MAX_NAME_LENGTH)
     }
 
     fun changeColor(index: Int) {
@@ -334,5 +334,9 @@ class FolderEditViewModel
                 source = source,
             ),
         )
+    }
+
+    companion object {
+        const val MAX_NAME_LENGTH = 100
     }
 }

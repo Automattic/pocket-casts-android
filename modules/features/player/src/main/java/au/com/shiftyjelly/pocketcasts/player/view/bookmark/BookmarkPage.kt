@@ -140,6 +140,8 @@ fun BookmarkPage(
     }
 }
 
+// TODO: Remove once migrated to Material3, Material2 has no replacement for the decoration box
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 private fun Content(

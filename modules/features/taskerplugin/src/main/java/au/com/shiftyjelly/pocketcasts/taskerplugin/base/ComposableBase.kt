@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.Button
 import androidx.compose.material.DropdownMenu
@@ -38,6 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
+import au.com.shiftyjelly.pocketcasts.compose.components.rememberSyncedTextFieldState
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.localization.R
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
@@ -90,13 +90,10 @@ fun <T> ComposableTaskerInputField(
             val hasTaskerVariables = content.taskerVariables.isNotEmpty()
             OutlinedTextField(
                 modifier = Modifier.weight(1f),
-                value = content.value.collectAsState().value ?: "",
+                state = rememberSyncedTextFieldState(content.value.collectAsState().value ?: "", content.onTextChange).state,
                 label = { Text(text = stringResource(id = content.labelResId)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { finishSelecting() }),
-                onValueChange = {
-                    content.onTextChange(it)
-                },
+                onKeyboardAction = { finishSelecting() },
                 leadingIcon = {
                     Icon(
                         painter = painterResource(content.iconResId),

@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +47,7 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import au.com.shiftyjelly.pocketcasts.component.TvTile
+import au.com.shiftyjelly.pocketcasts.compose.components.rememberSyncedTextFieldState
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
@@ -91,10 +92,10 @@ internal fun TvSearchField(
             restoreRestFocus = true
         }
 
+        val textFieldState = rememberSyncedTextFieldState(query, onQueryChange).state
         BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
+            state = textFieldState,
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = MaterialTheme.tvTypography.title3.copy(color = MaterialTheme.tvColors.textPrimary),
             cursorBrush = SolidColor(MaterialTheme.tvColors.textPrimary),
             keyboardOptions = KeyboardOptions(
@@ -102,12 +103,10 @@ internal fun TvSearchField(
                 autoCorrectEnabled = false,
                 imeAction = ImeAction.Search,
             ),
-            keyboardActions = KeyboardActions(
-                onSearch = {
-                    editing = false
-                    restoreRestFocus = true
-                },
-            ),
+            onKeyboardAction = {
+                editing = false
+                restoreRestFocus = true
+            },
             modifier = modifier
                 .focusRequester(fieldFocusRequester)
                 .onFocusChanged {
@@ -132,9 +131,9 @@ internal fun TvSearchField(
                         else -> false
                     }
                 },
-            decorationBox = { innerTextField ->
+            decorator = { innerTextField ->
                 TvSearchFieldContent(
-                    query = query,
+                    query = textFieldState.text.toString(),
                     contentColor = MaterialTheme.tvColors.textPrimary,
                     innerTextField = innerTextField,
                 )
