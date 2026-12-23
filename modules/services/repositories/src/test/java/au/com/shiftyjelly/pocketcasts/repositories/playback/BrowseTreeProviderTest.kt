@@ -3,8 +3,10 @@ package au.com.shiftyjelly.pocketcasts.repositories.playback
 import androidx.media3.common.MediaItem
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
+import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.PlaylistEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.PlaylistIcon
+import au.com.shiftyjelly.pocketcasts.models.type.UserEpisodeServerStatus
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AutoMediaId
@@ -318,6 +320,36 @@ class BrowseTreeProviderTest {
         assertEquals(AutoMediaId(queueEpisode2.uuid, podcastOne.uuid).toMediaId(), mediaItems[2].mediaId)
         assertEquals(AutoMediaId(playlistOnlyEpisode.uuid, podcastOne.uuid).toMediaId(), mediaItems[3].mediaId)
         assertEquals(AutoMediaId(latestEpisode.uuid, podcastTwo.uuid).toMediaId(), mediaItems[4].mediaId)
+    }
+
+    // --- loadFilesChildren ---
+
+    @Test
+    fun `loadFilesChildren leaves out missing files`() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val uploadedFile = UserEpisode(
+            uuid = UUID.randomUUID().toString(),
+            publishedDate = Date(),
+            title = "Uploaded file",
+            serverStatus = UserEpisodeServerStatus.UPLOADED,
+        )
+        val missingFile = UserEpisode(
+            uuid = UUID.randomUUID().toString(),
+            publishedDate = Date(),
+            title = "Unable to find episode",
+            serverStatus = UserEpisodeServerStatus.MISSING,
+        )
+        whenever(userEpisodeManager.findUserEpisodes()).thenReturn(listOf(missingFile, uploadedFile))
+        whenever(settings.trackingAutoPlaySource).thenReturn(mock())
+        mockArtworkConfiguration()
+
+        val result = provider.loadFilesChildren(context)
+
+        assertEquals(1, result.size)
+        assertEquals(
+            AutoMediaId(uploadedFile.uuid, Podcast.userPodcast.uuid).toMediaId(),
+            result[0].mediaId,
+        )
     }
 
     private fun mockAutoShowPlayed(value: Boolean) {

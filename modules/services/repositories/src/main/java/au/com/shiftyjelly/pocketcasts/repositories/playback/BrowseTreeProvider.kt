@@ -17,6 +17,7 @@ import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.FolderItem
 import au.com.shiftyjelly.pocketcasts.models.to.PlaylistEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.PodcastsSortType
+import au.com.shiftyjelly.pocketcasts.models.type.UserEpisodeServerStatus
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.model.AutoPlaySource
 import au.com.shiftyjelly.pocketcasts.repositories.images.PodcastImage
@@ -356,7 +357,11 @@ class BrowseTreeProvider @Inject constructor(
 
     internal suspend fun loadFilesChildren(context: Context): List<MediaItem> {
         setAutoPlaySource(AutoPlaySource.Predefined.Files)
-        return userEpisodeManager.findUserEpisodes().map {
+        // Leave out MISSING placeholders, as the phone's Files screen does: they stand in for
+        // files that were deleted, or never uploaded, while still in Up Next.
+        val files = userEpisodeManager.findUserEpisodes()
+            .filterNot { it.serverStatus == UserEpisodeServerStatus.MISSING }
+        return files.map {
             AutoConverter.convertEpisodeToMediaItem(
                 context,
                 it,
