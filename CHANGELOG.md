@@ -7,8 +7,6 @@
         ([#6548](https://github.com/Automattic/pocket-casts-android/pull/6548))
     *   Fix shared clip links opening with the top of the clip cut off
         ([#6559](https://github.com/Automattic/pocket-casts-android/pull/6559))
-    *   Fix Pixel phones on the December Android 17 update restarting during playback when "Use episode artwork" is on
-        ([#6564](https://github.com/Automattic/pocket-casts-android/pull/6564))
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))
@@ -27,6 +25,8 @@
     *   Change the Ask about this episode tooltip to "Ask about anything in this episode"
         ([#6465](https://github.com/Automattic/pocket-casts-android/pull/6465))
 *   Bug Fixes
+    *   Fix Pixel phones on the December Android 17 update restarting during playback when "Use episode artwork" is on
+        ([#6564](https://github.com/Automattic/pocket-casts-android/pull/6564))
     *   Check for new episodes each time you return to the TV app, instead of only when it's restarted
         ([#6546](https://github.com/Automattic/pocket-casts-android/pull/6546))
     *   Hide the TV app's "Loved by listeners of" and "You Might Like" rows when there are no recommendations, instead of showing a "Try again" button that never loads them
