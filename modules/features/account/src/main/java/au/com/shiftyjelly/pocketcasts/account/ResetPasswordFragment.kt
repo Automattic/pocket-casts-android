@@ -75,7 +75,7 @@ class ResetPasswordFragment : BaseFragment() {
                     updateForm(invalidEmail)
 
                     if (serverFail) {
-                        val error = state.message ?: "Check your email address"
+                        val error = state.message ?: getString(LR.string.profile_reset_password_failed)
                         form = form.copy(errorText = error)
                         viewModel.clearServerError()
                     }
