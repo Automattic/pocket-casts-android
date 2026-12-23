@@ -87,7 +87,7 @@ class UpNextAdapter(
 ) : ListAdapter<Any, RecyclerView.ViewHolder>(UPNEXT_ADAPTER_DIFF) {
     private val dateFormatter = RelativeDateFormatter(context)
 
-    internal val imageRequestFactory = PocketCastsImageRequestFactory(
+    private val imageRequestFactory = PocketCastsImageRequestFactory(
         context,
         cornerRadius = 4,
     ).themed()
@@ -104,8 +104,6 @@ class UpNextAdapter(
             field = value
             notifyDataSetChanged()
         }
-
-    internal val useEpisodeArtwork get() = settings.artworkConfiguration.value.useEpisodeArtwork(Element.UpNext)
 
     private var isSignedInAsPaidUser: Boolean = false
     private var isUpNextNotEmpty: Boolean = false
@@ -200,7 +198,7 @@ class UpNextAdapter(
             episode = episode,
             isMultiSelectEnabled = multiSelectHelper.isMultiSelecting,
             isSelected = multiSelectHelper.isSelected(episode),
-            useEpisodeArtwork = useEpisodeArtwork,
+            useEpisodeArtwork = settings.artworkConfiguration.value.useEpisodeArtwork(Element.UpNext),
             animateMultiSelection = animateMultiSelection,
         )
     }
@@ -331,6 +329,14 @@ class UpNextAdapter(
     }
 
     inner class PlayingViewHolder(val binding: AdapterUpNextPlayingBinding) : RecyclerView.ViewHolder(binding.root) {
+        internal val dragToPlayRow = UpNextDragToPlayOverlay.Row(
+            root = itemView,
+            background = binding.chapterProgress,
+            artwork = binding.imageCardView,
+            image = binding.image,
+            title = binding.title,
+        )
+
         private var loadedUuid: String? = null
         private val cardCornerRadius: Float = 4.dpToPx(itemView.context.resources.displayMetrics).toFloat()
         private val cardElevation: Float = 2.dpToPx(itemView.context.resources.displayMetrics).toFloat()
@@ -362,7 +368,7 @@ class UpNextAdapter(
             binding.reorder.imageTintList = ColorStateList.valueOf(ThemeColor.primaryText01(theme))
 
             if (loadedUuid != playingState.episode.uuid) {
-                imageRequestFactory.create(playingState.episode, useEpisodeArtwork).loadInto(binding.image)
+                imageRequestFactory.create(playingState.episode, settings.artworkConfiguration.value.useEpisodeArtwork(Element.UpNext)).loadInto(binding.image)
                 loadedUuid = playingState.episode.uuid
             }
 

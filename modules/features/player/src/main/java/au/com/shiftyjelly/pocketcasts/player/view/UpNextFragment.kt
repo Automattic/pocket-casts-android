@@ -2,6 +2,7 @@ package au.com.shiftyjelly.pocketcasts.player.view
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.ContextThemeWrapper
@@ -292,6 +293,7 @@ class UpNextFragment :
         dragToPlay.finish()
         binding.recyclerView.onDispatchTouchEvent = null
         binding.recyclerView.adapter = null
+        dragToPlayOverlay?.reset()
         dragToPlayOverlay = null
         draggedViewHolder = null
         draggedEpisode = null
@@ -527,42 +529,44 @@ class UpNextFragment :
     private fun setupDragToPlay() {
         dragToPlayOverlay = UpNextDragToPlayOverlay(
             binding = binding.dragToPlayOverlay,
-            imageRequestFactory = adapter.imageRequestFactory,
             theme = overrideTheme,
         )
         binding.recyclerView.onDispatchTouchEvent = dragToPlay::onTouchEvent
         binding.recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 dragToPlay.onListScrolled()
+            }
+        })
+        binding.recyclerView.addItemDecoration(object : RecyclerView.ItemDecoration() {
+            override fun onDrawOver(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
                 dragToPlayOverlay?.updatePosition()
             }
         })
     }
 
-    private fun findNowPlayingRow(): View? {
-        return (realBinding?.recyclerView?.findViewHolderForAdapterPosition(0) as? UpNextAdapter.PlayingViewHolder)?.itemView
+    private fun findNowPlayingRow(): UpNextDragToPlayOverlay.Row? {
+        return (realBinding?.recyclerView?.findViewHolderForAdapterPosition(0) as? UpNextAdapter.PlayingViewHolder)?.dragToPlayRow
     }
 
     private fun isOverNowPlayingRow(x: Float, y: Float): Boolean {
-        val row = findNowPlayingRow() ?: return false
+        val row = findNowPlayingRow()?.root ?: return false
         // The row can be partly scrolled off the top of the list
         return x >= 0 && x < binding.recyclerView.width && y >= 0 && y >= row.top && y < row.bottom
     }
 
     private fun onDragOverNowPlayingChange(isOver: Boolean) {
         val episode = draggedEpisode
-        val row = if (isOver) findNowPlayingRow() else null
-        if (episode != null && row != null) {
+        val draggedRow = draggedViewHolder?.dragToPlayRow
+        val nowPlayingRow = if (isOver) findNowPlayingRow() else null
+        if (episode != null && draggedRow != null && nowPlayingRow != null) {
             binding.recyclerView.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-            dragToPlayOverlay?.show(episode, row, adapter.useEpisodeArtwork)
+            dragToPlayOverlay?.show(episode, draggedRow, nowPlayingRow)
         } else {
             dragToPlayOverlay?.hide()
         }
-        // The overlay stands in for the dragged row, which would otherwise stick out from behind it
-        draggedViewHolder?.setFadedOut(isOver)
     }
 
-    private fun playDroppedEpisode(episode: BaseEpisode, viewHolder: UpNextEpisodeViewHolder?, position: Int) {
+    private fun playDroppedEpisode(episode: BaseEpisode, position: Int) {
         eventHorizon.track(
             UpNextQueueEpisodeDraggedToPlayEvent(
                 source = requiredArgs.source.analyticsValue,
@@ -576,8 +580,7 @@ class UpNextFragment :
         upNextItems = playerViewModel.upNextLive.value.orEmpty().withNowPlaying(episode)
         skipNextListAnimation = true
         pendingDropCleanup = {
-            viewHolder?.setFadedOut(false, animate = false)
-            dragToPlayOverlay?.hide()
+            dragToPlayOverlay?.settle(findNowPlayingRow())
         }
         submitUpNextItems()
 
@@ -733,7 +736,6 @@ class UpNextFragment :
     override fun onUpNextItemTouchHelperFinished(position: Int) {
         val isDroppedToPlay = dragToPlay.finish()
         val episode = draggedEpisode
-        val viewHolder = draggedViewHolder
         val startPosition = userDraggingStart
         draggedEpisode = null
         draggedViewHolder = null
@@ -741,7 +743,7 @@ class UpNextFragment :
             userRearrangingFrom = null
             userDraggingStart = null
             playingEpisodeAtStartOfDrag = null
-            playDroppedEpisode(episode, viewHolder, startPosition)
+            playDroppedEpisode(episode, startPosition)
             return
         }
 

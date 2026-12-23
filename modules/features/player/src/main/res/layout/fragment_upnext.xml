@@ -53,7 +53,7 @@
                 android:id="@+id/dragToPlayOverlay"
                 layout="@layout/view_up_next_drag_to_play"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:visibility="gone" />
         </FrameLayout>
 

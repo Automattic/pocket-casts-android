@@ -65,7 +65,13 @@ class UpNextEpisodeViewHolder(
 
     private var playNowActionId = View.NO_ID
 
-    private var fadeAnimator: ObjectAnimator? = null
+    internal val dragToPlayRow = UpNextDragToPlayOverlay.Row(
+        root = itemView,
+        background = binding.itemContainer,
+        artwork = binding.imageCardView,
+        image = binding.image,
+        title = binding.title,
+    )
 
     @Suppress("UNCHECKED_CAST")
     private val swipeLayout = binding.root as SwipeRowLayout<SwipeAction>
@@ -216,21 +222,6 @@ class UpNextEpisodeViewHolder(
         } else {
             TransitionManager.endTransitions(binding.itemContainer)
             constraintSet.applyTo(binding.itemContainer)
-        }
-    }
-
-    /** Doesn't use [View.animate] as the list's item animator cancels that when the row moves. */
-    fun setFadedOut(isFadedOut: Boolean, animate: Boolean = true) {
-        fadeAnimator?.cancel()
-        fadeAnimator = null
-        val alpha = if (isFadedOut) 0f else 1f
-        if (animate) {
-            fadeAnimator = ObjectAnimator.ofFloat(itemView, View.ALPHA, alpha).apply {
-                duration = UP_NEXT_DRAG_TO_PLAY_FADE_MS
-                start()
-            }
-        } else {
-            itemView.alpha = alpha
         }
     }
 

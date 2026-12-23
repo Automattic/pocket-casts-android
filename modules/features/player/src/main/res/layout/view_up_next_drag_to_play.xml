@@ -1,91 +1,103 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Covers the now playing row, so the background and artwork need to match adapter_up_next_playing.xml.
-     The overdraw is on purpose: the background hides the row underneath. -->
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The dragged episode while it's held over the now playing row. UpNextDragToPlayOverlay positions the card and morphs
+     its views from and to the rows. The elevations keep the content above the raised background. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:background="?attr/primary_ui_01"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
     android:importantForAccessibility="noHideDescendants"
-    android:paddingTop="16dp"
-    tools:ignore="Overdraw">
+    tools:ignore="MergeRootFrame">
 
-    <au.com.shiftyjelly.pocketcasts.player.view.ChapterProgressBar
-        android:id="@+id/background"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_marginStart="8dp"
-        android:layout_marginEnd="8dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <androidx.cardview.widget.CardView
-        android:id="@+id/imageCardView"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_marginVertical="8dp"
-        android:layout_marginStart="16dp"
-        app:cardCornerRadius="4dp"
-        app:cardElevation="2dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
-
-        <ImageView
-            android:id="@+id/image"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:scaleType="centerInside"
-            tools:src="@tools:sample/avatars" />
-    </androidx.cardview.widget.CardView>
-
-    <ImageView
-        android:id="@+id/playIcon"
-        android:layout_width="wrap_content"
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/card"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/ic_play"
-        app:layout_constraintBottom_toBottomOf="@+id/release"
-        app:layout_constraintStart_toEndOf="@+id/imageCardView"
-        app:layout_constraintTop_toTopOf="@+id/release"
-        app:tint="?attr/primary_text_02" />
+        android:layout_marginHorizontal="4dp"
+        android:clipChildren="false">
 
-    <TextView
-        android:id="@+id/release"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
-        android:layout_marginEnd="16dp"
-        android:ellipsize="end"
-        android:fontFamily="sans-serif-medium"
-        android:maxLines="1"
-        android:text="@string/up_next_drag_to_play_release"
-        android:textColor="?attr/primary_text_02"
-        android:textSize="13sp"
-        app:layout_constraintBottom_toTopOf="@+id/title"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@+id/playIcon"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_chainStyle="packed" />
+        <View
+            android:id="@+id/background"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:elevation="12dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
-    <TextView
-        android:id="@+id/title"
-        style="@style/UpNextRowTitle"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="4dp"
-        android:textAppearance="@style/DarkSubtitle1"
-        android:textColor="?attr/primary_text_01"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@+id/imageCardView"
-        app:layout_constraintTop_toBottomOf="@+id/release"
-        tools:text="Episode title" />
+        <androidx.cardview.widget.CardView
+            android:id="@+id/imageCardView"
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:layout_marginVertical="8dp"
+            android:layout_marginStart="12dp"
+            app:cardCornerRadius="4dp"
+            app:cardElevation="14dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+            <ImageView
+                android:id="@+id/image"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
+                tools:src="@tools:sample/avatars" />
+
+            <View
+                android:id="@+id/imageScrim"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#80000000" />
+
+            <ImageView
+                android:id="@+id/playIcon"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_play"
+                app:tint="@android:color/white" />
+        </androidx.cardview.widget.CardView>
+
+        <TextView
+            android:id="@+id/release"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:elevation="12dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="@string/up_next_drag_to_play_release"
+            android:textColor="?attr/primary_text_02"
+            android:textSize="14sp"
+            app:layout_constraintBottom_toTopOf="@+id/title"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@+id/imageCardView"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintVertical_chainStyle="packed" />
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/UpNextRowTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:elevation="12dp"
+            android:textAppearance="@style/DarkSubtitle1"
+            android:textColor="?attr/primary_text_01"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="@+id/release"
+            app:layout_constraintStart_toStartOf="@+id/release"
+            app:layout_constraintTop_toBottomOf="@+id/release"
+            tools:text="Episode title" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</FrameLayout>
