@@ -128,9 +128,11 @@ internal class EpisodeSync(
                     }
                 }
             }
+        // Ignore a status that isn't a known value, such as 0, so it never resets the one stored locally.
+        // Map before clearing playingStatusModified, so an unsynced local change is kept and sent again.
         serverEpisode.playingStatusOrNull?.value
+            ?.let(EpisodePlayingStatus::fromIntOrNull)
             ?.also { playingStatusModified = null }
-            ?.let(EpisodePlayingStatus::fromInt)
             ?.takeIf { it != playingStatus }
             ?.let { value ->
                 if (isEpisodePlaying) {

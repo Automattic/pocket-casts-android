@@ -17,11 +17,17 @@ enum class EpisodePlayingStatus {
     }
 
     companion object {
-        fun fromInt(n: Int) = when (n) {
+        fun fromInt(n: Int) = fromIntOrNull(n) ?: NOT_PLAYED
+
+        /**
+         * Returns null for a value that isn't a known status, such as the 0 sync can send,
+         * so callers can keep the status they already have.
+         */
+        fun fromIntOrNull(n: Int) = when (n) {
             1 -> NOT_PLAYED
             2 -> IN_PROGRESS
             3 -> COMPLETED
-            else -> NOT_PLAYED
+            else -> null
         }
     }
 }
