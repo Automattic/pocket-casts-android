@@ -3,6 +3,14 @@
 *   Bug Fixes
     *   Fix the Classic widget's buttons being hard to see with dynamic colors on, and round the corners of its artwork
         ([#6520](https://github.com/Automattic/pocket-casts-android/pull/6520))
+    *   Show Up Next on Android Automotive's playing screen so drivers can pick another episode from it
+        ([#6512](https://github.com/Automattic/pocket-casts-android/pull/6512))
+    *   Hide the TV app's "Loved by listeners of" and "You Might Like" rows when there are no recommendations, instead of showing a "Try again" button that never loads them
+        ([#6533](https://github.com/Automattic/pocket-casts-android/pull/6533))
+    *   Show a notice in Auto add to Up Next settings when Up Next is at the Auto add limit and new episodes aren't being added
+        ([#6545](https://github.com/Automattic/pocket-casts-android/pull/6545))
+    *   Check for new episodes each time you return to the TV app, instead of only when it's restarted
+        ([#6546](https://github.com/Automattic/pocket-casts-android/pull/6546))
     *   Refresh a podcast's private flag so sharing becomes available again once a podcast is made public
         ([#6548](https://github.com/Automattic/pocket-casts-android/pull/6548))
     *   Fix shared clip links opening with the top of the clip cut off
