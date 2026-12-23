@@ -35,7 +35,7 @@ class CategoryPillAdapter(
         return getItem(position).id.toLong()
     }
 
-    override fun getItemViewType(position: Int) = when (getItem(position)) {
+    override fun getItemViewType(position: Int) = when (checkNotNull(getItem(position))) {
         is CategoryPill.AllItems -> R.layout.all_categories_pill
         is CategoryPill.Category -> R.layout.category_pill
     }

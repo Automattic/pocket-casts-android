@@ -26,6 +26,7 @@ import au.com.shiftyjelly.pocketcasts.theme.TvButtonDefaults
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
+import timber.log.Timber
 
 @Composable
 fun TvEmptyState(
@@ -40,7 +41,7 @@ fun TvEmptyState(
     if (autoFocusAction && onAction != null) {
         LaunchedEffect(Unit) {
             withFrameNanos {}
-            runCatching { focusRequester.requestFocus() }
+            runCatching { focusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
         }
     }
     Box(

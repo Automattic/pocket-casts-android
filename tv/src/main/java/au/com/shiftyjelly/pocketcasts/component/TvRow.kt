@@ -41,6 +41,7 @@ import androidx.tv.material3.Text
 import au.com.shiftyjelly.pocketcasts.theme.GoogleSansFontFamily
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
+import timber.log.Timber
 
 private const val TITLE_UNFOCUSED_SIZE = 19f
 private const val TITLE_FOCUSED_SIZE = 23f
@@ -115,7 +116,7 @@ fun <T> TvRow(
                 .focusGroup()
                 .focusProperties {
                     onEnter = {
-                        runCatching { focusRequesters.getOrNull(lastFocusedIndex)?.requestFocus() }
+                        runCatching { focusRequesters.getOrNull(lastFocusedIndex)?.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
                     }
                 },
         ) {

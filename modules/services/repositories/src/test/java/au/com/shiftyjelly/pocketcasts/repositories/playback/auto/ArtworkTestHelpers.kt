@@ -8,6 +8,11 @@ import org.junit.Assert.assertTrue
 
 internal fun solidBitmap(color: Int): Bitmap = createBitmap(32, 32).apply { eraseColor(color) }
 
+internal fun Bitmap.pixelAtCentre(slot: Int): Int {
+    val bounds = FolderArtworkRenderer.slotBounds(slot)
+    return getPixel(bounds.centerX().toInt(), bounds.centerY().toInt())
+}
+
 // Lossy WebP and anti-aliasing shift colours by a step or two.
 internal fun assertColorNear(expected: Int, actual: Int) {
     val channels = listOf(Color::red, Color::green, Color::blue)

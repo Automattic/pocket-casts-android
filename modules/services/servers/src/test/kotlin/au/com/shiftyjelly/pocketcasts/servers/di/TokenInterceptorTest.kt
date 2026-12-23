@@ -240,7 +240,7 @@ class TokenInterceptorTest {
         override suspend fun getAccessToken(): AccessToken? {
             getAccessTokenCalls++
             check(results.isNotEmpty()) { "No token result configured" }
-            return when (val result = results.removeFirst()) {
+            return when (val result: TokenResult = results.removeFirst()) {
                 TokenResult.Expired -> throw RefreshTokenExpiredException()
                 is TokenResult.Failure -> throw result.exception
                 is TokenResult.Token -> result.accessToken

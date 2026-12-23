@@ -31,7 +31,7 @@ class OnboardingActivityViewModel @Inject constructor(
             combine(
                 showPlusPromotionForFreeUserFlow,
                 userManager.getSignInState().asFlow(),
-            ) { showPlusPromotionForFreeUser, signInState ->
+            ) { showPlusPromotionForFreeUser, signInState: SignInState ->
                 if (showPlusPromotionForFreeUser) {
                     when (signInState) {
                         is SignInState.SignedIn -> {

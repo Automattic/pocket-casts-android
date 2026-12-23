@@ -80,6 +80,9 @@ class UpNextQueueImpl @Inject constructor(
         data class PlayNow(val episode: BaseEpisode, val onAdd: (() -> Unit)? = null) : UpNextAction(onAdd)
         data class PlayNext(val episode: BaseEpisode, val onAdd: (() -> Unit)? = null) : UpNextAction(onAdd)
         data class PlayLast(val episode: BaseEpisode, val onAdd: (() -> Unit)? = null) : UpNextAction(onAdd)
+
+        /** Syncs the whole order as a replace, as Rearrange does, because sync has no change for a position. */
+        data class Insert(val episode: BaseEpisode, val position: Int) : UpNextAction(null)
         data class ReplaceAll(val episodes: List<BaseEpisode>) : UpNextAction({})
         data class Rearrange(val episodes: List<BaseEpisode>, val onAdd: (() -> Unit)? = null) : UpNextAction(onAdd)
         data class Remove(val episode: BaseEpisode, val onAdd: (() -> Unit)? = null) : UpNextAction(onAdd)
@@ -138,6 +141,8 @@ class UpNextQueueImpl @Inject constructor(
 
             is UpNextAction.PlayLast -> insertUpNextEpisodeBlocking(episode = action.episode, position = -1)
 
+            is UpNextAction.Insert -> insertUpNextEpisodeAtIndexBlocking(action.episode, action.position)
+
             is UpNextAction.ReplaceAll -> appDatabase.runInTransaction {
                 upNextDao.deleteAllBlocking()
                 val episodes = action.episodes.mapIndexed { index, episode ->
@@ -170,6 +175,7 @@ class UpNextQueueImpl @Inject constructor(
                 is UpNextAction.PlayNow -> upNextChangeDao.savePlayNowBlocking(action.episode)
                 is UpNextAction.PlayNext -> upNextChangeDao.savePlayNextBlocking(action.episode)
                 is UpNextAction.PlayLast -> upNextChangeDao.savePlayLastBlocking(action.episode)
+                is UpNextAction.Insert -> upNextChangeDao.saveReplace(upNextDao.findEpisodeUuidsBlocking())
                 is UpNextAction.ReplaceAll -> upNextChangeDao.saveReplace(action.episodes.map(BaseEpisode::uuid))
                 is UpNextAction.Remove -> upNextChangeDao.saveRemoveBlocking(action.episode)
                 is UpNextAction.RemoveAndShuffle -> upNextChangeDao.saveRemoveBlocking(action.episode)
@@ -349,6 +355,14 @@ class UpNextQueueImpl @Inject constructor(
         }
     }
 
+    override suspend fun insertAt(episode: BaseEpisode, queueIndex: Int) = withContext(coroutineContext) {
+        val current = currentEpisode
+        if (current?.uuid == episode.uuid) return@withContext
+        // Position 0 in the database is the current episode
+        val offset = if (current == null) 0 else 1
+        saveChangesBlocking(UpNextAction.Insert(episode, position = queueIndex.coerceAtLeast(0) + offset))
+    }
+
     override fun moveEpisode(from: Int, to: Int) {
         val episodes = queueEpisodes.toMutableList()
         Collections.swap(episodes, from, to)
@@ -428,6 +442,16 @@ class UpNextQueueImpl @Inject constructor(
     private fun insertUpNextEpisodeBlocking(episode: BaseEpisode, position: Int) {
         LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Inserting ${episode.title} in to up next at $position")
         upNextDao.insertAtBlocking(upNextEpisode = episode.toUpNextEpisode(), position = position, replaceOneEpisode = false)
+        onEpisodeInsertedBlocking(episode)
+    }
+
+    private fun insertUpNextEpisodeAtIndexBlocking(episode: BaseEpisode, position: Int) {
+        LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Inserting ${episode.title} in to up next at index $position")
+        upNextDao.insertAtIndexBlocking(upNextEpisode = episode.toUpNextEpisode(), position = position)
+        onEpisodeInsertedBlocking(episode)
+    }
+
+    private fun onEpisodeInsertedBlocking(episode: BaseEpisode) {
         if (episode.isArchived) {
             episodeManager.unarchiveBlocking(episode)
         }

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 @Singleton
 class ChatManagerImpl @Inject constructor(
@@ -72,7 +73,7 @@ class ChatManagerImpl @Inject constructor(
         } catch (e: Exception) {
             val failure = if (e is IOException) ChatSendFailure.Network else ChatSendFailure.Server
             val failedQuestion = message.copy(failure = failure).toEntity(episodeUuid)
-            runCatching { episodeChatDao.insertMessage(failedQuestion.copy(createdAt = question.createdAt)) }
+            runCatching { episodeChatDao.insertMessage(failedQuestion.copy(createdAt = question.createdAt)) }.onFailure { Timber.e(it, "Failed to save failed chat question") }
             throw e
         }
 

@@ -158,7 +158,7 @@ internal fun Spanned.toUpperCaseAnnotatedString(): AnnotatedString {
     val boundaries = (spans.flatMap { listOf(getSpanStart(it), getSpanEnd(it)) } + listOf(0, length)).distinct().sorted()
     val offsets = mutableMapOf(0 to 0)
     val text = StringBuilder()
-    boundaries.zipWithNext { start, end ->
+    boundaries.zipWithNext().forEach { (start, end) ->
         text.append(substring(start, end).uppercase(locale))
         offsets[end] = text.length
     }

@@ -2,6 +2,7 @@ package au.com.shiftyjelly.pocketcasts.repositories.playback
 
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Binder
 import android.os.IBinder
 import androidx.annotation.OptIn
@@ -96,6 +97,11 @@ open class PlaybackService :
         playbackManager.mediaSessionManager.getMedia3Session()?.let { addSession(it) }
 
         sleepTimerHandler = SleepTimerHandler(sleepTimer, playbackManager, { applicationContext }, this).also { it.observe() }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        playbackManager.mediaSessionManager.onConfigurationChanged(newConfig)
     }
 
     @OptIn(UnstableApi::class)
