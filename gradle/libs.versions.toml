@@ -335,7 +335,7 @@ robolectric = "org.robolectric:robolectric:4.18.1"
 timber = "com.jakewharton.timber:timber:5.0.1"
 turbine = "app.cash.turbine:turbine:1.2.1"
 unidecode = "net.gcardone.junidecode:junidecode:0.5.2"
-zxing = "com.google.zxing:core:3.5.4"
+zxing = "com.google.zxing:core:3.6.0"
 
 [plugins]
 aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "aboutlibraries" }
