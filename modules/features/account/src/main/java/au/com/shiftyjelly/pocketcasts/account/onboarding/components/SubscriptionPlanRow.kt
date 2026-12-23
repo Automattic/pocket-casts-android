@@ -453,10 +453,23 @@ private fun SubscriptionPlan.savingsPercent(otherPlan: SubscriptionPlan) = 100 -
 @Composable
 @ReadOnlyComposable
 private fun SubscriptionPlan.displayName(): String {
-    return when {
-        isInstallment -> stringResource(LR.string.plus_yearly_installments)
-        else -> name
+    // Build the name from local strings: `name` is the Google Play product title, which isn't translated.
+    val nameRes = when {
+        isInstallment -> LR.string.plus_yearly_installments
+
+        else -> when (tier) {
+            SubscriptionTier.Plus -> when (billingCycle) {
+                BillingCycle.Monthly -> LR.string.plan_name_plus_monthly
+                BillingCycle.Yearly -> LR.string.plan_name_plus_yearly
+            }
+
+            SubscriptionTier.Patron -> when (billingCycle) {
+                BillingCycle.Monthly -> LR.string.plan_name_patron_monthly
+                BillingCycle.Yearly -> LR.string.plan_name_patron_yearly
+            }
+        }
     }
+    return stringResource(nameRes)
 }
 
 @Composable

@@ -63,4 +63,36 @@ class UpgradePlanRowTest {
         composeTestRule.onNodeWithText("/week", substring = true).assertExists()
         composeTestRule.onNodeWithText("first year", substring = true).assertDoesNotExist()
     }
+
+    @Test
+    fun `upgrade row shows the local plan name, not the store title`() {
+        composeTestRule.setContent {
+            AppTheme(Theme.ThemeType.LIGHT) {
+                UpgradePlanRow(
+                    plan = SubscriptionPlan.PlusYearlyPreview.copy(name = "Store title"),
+                    isSelected = true,
+                    onClick = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Plus Yearly").assertExists()
+        composeTestRule.onNodeWithText("Store title").assertDoesNotExist()
+    }
+
+    @Test
+    fun `available plan row shows the local plan name for Patron`() {
+        composeTestRule.setContent {
+            AppTheme(Theme.ThemeType.LIGHT) {
+                AvailablePlanRow(
+                    plan = SubscriptionPlan.PatronMonthlyPreview.copy(name = "Store title"),
+                    isSelected = false,
+                    onClick = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Patron Monthly").assertExists()
+        composeTestRule.onNodeWithText("Store title").assertDoesNotExist()
+    }
 }

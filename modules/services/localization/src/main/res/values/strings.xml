@@ -1553,6 +1553,14 @@
     <string name="plus_yearly">Yearly</string>
     <string name="plus_monthly">Monthly</string>
     <string name="plus_yearly_installments">Annual plan - pay monthly</string>
+    <!-- Plan name in the upgrade plan rows. Don't translate "Plus" -->
+    <string name="plan_name_plus_yearly">Plus Yearly</string>
+    <!-- Plan name in the upgrade plan rows. Don't translate "Plus" -->
+    <string name="plan_name_plus_monthly">Plus Monthly</string>
+    <!-- Plan name in the upgrade plan rows. Don't translate "Patron" -->
+    <string name="plan_name_patron_yearly">Patron Yearly</string>
+    <!-- Plan name in the upgrade plan rows. Don't translate "Patron" -->
+    <string name="plan_name_patron_monthly">Patron Monthly</string>
 
     <!-- Trial -->
 
