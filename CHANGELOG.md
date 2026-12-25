@@ -10,7 +10,7 @@
     *   Fix the Wear OS Play next and Play last buttons touching each other on the Add to up next screen
         ([#6597](https://github.com/Automattic/pocket-casts-android/pull/6597))
     *   Fix bookmarks created in the last days of December showing the following year
-        ([#6598](https://github.com/Automattic/pocket-casts-android/issues/6598))
+        ([#6601](https://github.com/Automattic/pocket-casts-android/pull/6601))
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))
