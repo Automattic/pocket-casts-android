@@ -56,7 +56,7 @@ data class Bookmark(
         return if (createdAtYear == currentYear) {
             "MMM d, h:mm a"
         } else {
-            "MMM d, YYYY h:mm a"
+            "MMM d, yyyy h:mm a"
         }
     }
 }
