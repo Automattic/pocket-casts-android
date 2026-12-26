@@ -57,14 +57,19 @@ object EpisodeScreenFlow {
             ) {
                 // Listen for results from streaming confirmation screen
                 navController.currentBackStackEntry?.savedStateHandle
-                    ?.getStateFlow<StreamingConfirmationScreen.Result?>(StreamingConfirmationScreen.RESULT_KEY, null)
+                    ?.getStateFlow<StreamingConfirmationScreen.Result?>(
+                        key = StreamingConfirmationScreen.EPISODE_RESULT_KEY,
+                        initialValue = null,
+                    )
                     ?.collectAsStateWithLifecycle()?.value?.let { streamingConfirmationResult ->
                         val viewModel = hiltViewModel<EpisodeViewModel>()
                         LaunchedEffect(streamingConfirmationResult) {
                             viewModel.onStreamingConfirmationResult(streamingConfirmationResult)
                             // Clear result once consumed
                             navController.currentBackStackEntry?.savedStateHandle
-                                ?.remove<StreamingConfirmationScreen.Result?>(StreamingConfirmationScreen.RESULT_KEY)
+                                ?.remove<StreamingConfirmationScreen.Result?>(
+                                    key = StreamingConfirmationScreen.EPISODE_RESULT_KEY,
+                                )
                         }
                     }
 
@@ -87,7 +92,9 @@ object EpisodeScreenFlow {
                             navController.navigate(REMOVE_FROM_UP_NEXT_NOTIFICAGTIONS_SCREEN)
                         },
                         navigateToStreamingConfirmation = {
-                            navController.navigate(StreamingConfirmationScreen.ROUTE)
+                            navController.navigate(
+                                StreamingConfirmationScreen.navigateRoute(StreamingConfirmationScreen.EPISODE_RESULT_KEY),
+                            )
                         },
                         navigateToNowPlaying = {
                             coroutineScope.launch {

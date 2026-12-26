@@ -172,11 +172,19 @@ private fun WearApp(
 
                 composable(
                     route = StreamingConfirmationScreen.ROUTE,
-                ) {
+                    arguments = listOf(
+                        navArgument(StreamingConfirmationScreen.RESULT_KEY_ARGUMENT) {
+                            type = NavType.StringType
+                        },
+                    ),
+                ) { backStackEntry ->
+                    val resultKey = requireNotNull(
+                        backStackEntry.arguments?.getString(StreamingConfirmationScreen.RESULT_KEY_ARGUMENT),
+                    )
                     StreamingConfirmationScreen(
                         onFinish = { result ->
                             navController.previousBackStackEntry?.savedStateHandle?.set(
-                                StreamingConfirmationScreen.RESULT_KEY,
+                                resultKey,
                                 result,
                             )
                             navController.popBackStack()
