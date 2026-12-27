@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.CircularProgressIndicator
@@ -17,6 +18,7 @@ import androidx.wear.compose.material.Icon
 import au.com.shiftyjelly.pocketcasts.images.R
 import au.com.shiftyjelly.pocketcasts.podcasts.view.episode.DownloadButtonState
 import au.com.shiftyjelly.pocketcasts.wear.theme.WearAppTheme
+import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
 fun DownloadButton(
@@ -65,7 +67,19 @@ fun DownloadButton(
                 },
             ),
             tint = tint,
-            contentDescription = null,
+            contentDescription = stringResource(
+                when (downloadButtonState) {
+                    is DownloadButtonState.Downloaded -> LR.string.remove_downloaded_file
+
+                    DownloadButtonState.Queued,
+                    is DownloadButtonState.Downloading,
+                    -> LR.string.cancel_download
+
+                    is DownloadButtonState.NotDownloaded,
+                    DownloadButtonState.Errored,
+                    -> LR.string.download
+                },
+            ),
             modifier = Modifier.size(24.dp),
         )
     }
