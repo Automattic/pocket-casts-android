@@ -2717,6 +2717,7 @@
     <!-- Wear -->
 
     <string name="wear_hide_password">Hide password</string>
+    <string name="wear_log_out_confirmation">Log out?\nPodcasts and downloads will be removed.</string>
     <string name="wear_show_password">Show password</string>
 
     <!-- Nova Launcher -->
