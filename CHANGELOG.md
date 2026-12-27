@@ -9,6 +9,8 @@
         ([#6559](https://github.com/Automattic/pocket-casts-android/pull/6559))
     *   Fix the Wear OS Play next and Play last buttons touching each other on the Add to up next screen
         ([#6597](https://github.com/Automattic/pocket-casts-android/pull/6597))
+    *   Remove podcasts and downloads from the watch when logging out on Wear OS, after asking to confirm
+        ([#6606](https://github.com/Automattic/pocket-casts-android/pull/6606))
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))
