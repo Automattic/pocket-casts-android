@@ -9,6 +9,8 @@
         ([#6559](https://github.com/Automattic/pocket-casts-android/pull/6559))
     *   Fix the Wear OS Play next and Play last buttons touching each other on the Add to up next screen
         ([#6597](https://github.com/Automattic/pocket-casts-android/pull/6597))
+    *   Fix TalkBack reading the Wear OS speed buttons the wrong way round
+        ([#6604](https://github.com/Automattic/pocket-casts-android/pull/6604))
 *   New Features
     *   Add a Plus-only Add bookmark media action to notifications, Android Auto and Automotive
         ([#6492](https://github.com/Automattic/pocket-casts-android/pull/6492))
