@@ -12,6 +12,10 @@ import java.io.File
 internal class NowPlayingArtworkStore(
     private val directory: File,
 ) {
+    companion object {
+        internal const val DIRECTORY = "now_playing_artwork"
+    }
+
     /** Returns the sRGB copy for [sourceKey], writing it from [loadBitmap] (never recycled) if missing, or null. */
     @Synchronized
     fun artworkFile(sourceKey: String, loadBitmap: () -> Bitmap?): File? {

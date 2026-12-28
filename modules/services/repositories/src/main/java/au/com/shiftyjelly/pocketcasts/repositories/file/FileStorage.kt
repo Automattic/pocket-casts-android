@@ -39,7 +39,7 @@ open class FileStorage @Inject constructor(
     }
 
     fun getOrCreateCloudFileImage(uuid: String): File? = try {
-        val fileName = uuid + "_imagefile"
+        val fileName = uuid + CLOUD_FILE_IMAGE_SUFFIX
         getOrCreateCloudDir()?.let { dir -> File(dir, fileName) }
     } catch (e: StorageException) {
         Timber.e(e)
@@ -72,7 +72,7 @@ open class FileStorage @Inject constructor(
     }
 
     fun getOrCreateStorageDir(): File? = getOrCreateBaseStorageDir()?.let { dir ->
-        File(dir, "PocketCasts" + File.separator).also(File::mkdirs)
+        File(dir, DIR_POCKET_CASTS + File.separator).also(File::mkdirs)
     }
 
     fun getOrCreateBaseStorageDir(): File? = settings.getStorageChoice()?.let(::getOrCreateBaseStorageDir)
@@ -299,15 +299,17 @@ open class FileStorage @Inject constructor(
         episodeManager.updateBlocking(episode)
     }
 
-    private companion object {
-        const val DIR_EPISODES = "podcasts"
-        const val DIR_CUSTOM_EPISODES = "custom_episodes"
-        const val DIR_TEMP_EPISODES = "downloadTmp"
-        const val DIR_NETWORK_IMAGES = "network_images"
-        val DIR_PODCAST_GROUP_IMAGES = "network_images" + File.separator + "groups" + File.separator
-        const val DIR_CLOUD_FILES = "cloud_files"
-        const val DIR_OPML_FILES = "opml_import"
+    internal companion object {
+        internal const val DIR_POCKET_CASTS = "PocketCasts"
+        private const val DIR_EPISODES = "podcasts"
+        private const val DIR_CUSTOM_EPISODES = "custom_episodes"
+        private const val DIR_TEMP_EPISODES = "downloadTmp"
+        private const val DIR_NETWORK_IMAGES = "network_images"
+        private val DIR_PODCAST_GROUP_IMAGES = "network_images" + File.separator + "groups" + File.separator
+        internal const val DIR_CLOUD_FILES = "cloud_files"
+        internal const val CLOUD_FILE_IMAGE_SUFFIX = "_imagefile"
+        private const val DIR_OPML_FILES = "opml_import"
 
-        const val UUID_LENGTH = 36
+        private const val UUID_LENGTH = 36
     }
 }
