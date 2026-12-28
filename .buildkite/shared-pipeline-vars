@@ -4,7 +4,7 @@
 # to set up some variables that will be interpolated in the `.yml` pipeline before uploading it.
 
 # Use the 8.5.0 release tag once the Android scanner fixes in toolkit PR #294 ship.
-export CI_TOOLKIT="automattic/a8c-ci-toolkit#f3b51f4b98ac6d9e64edeb853ea71899a3a28ad9"
+export CI_TOOLKIT="automattic/a8c-ci-toolkit#00675b533f567566bbd7b087bbe4c79227cff834"
 
 # Skip decisions, made here on the upload agent so that skipped jobs never wait for an agent.
 # One variable per job type: `false` runs the step, anything else is the reason to skip it. The pipeline uses them as `skip: "$SKIP_…"`.
