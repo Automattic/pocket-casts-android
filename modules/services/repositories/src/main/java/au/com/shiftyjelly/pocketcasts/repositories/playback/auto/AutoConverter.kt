@@ -36,6 +36,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistPreview
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import coil3.executeBlocking
 import coil3.imageLoader
+import coil3.request.SuccessResult
 import coil3.toBitmap
 import java.io.File
 import au.com.shiftyjelly.pocketcasts.images.R as IR
@@ -113,9 +114,14 @@ object AutoConverter {
         }
     }
 
-    fun convertFolderToMediaItem(context: Context, folder: Folder): MediaItem? {
+    fun convertFolderToMediaItem(context: Context, folder: Folder, podcastUuids: List<String>): MediaItem? {
         return try {
-            val localUri = getBitmapUriForFolder(context, folder)
+            val localUri = FolderArtworkRequest.create(
+                folderUuid = folder.uuid,
+                colorIndex = folder.color,
+                isDark = FolderArtworkRequest.usesDarkArtwork(context),
+                podcastUuids = podcastUuids,
+            ).toContentUri(context)
 
             val metadata = MediaMetadata.Builder()
                 .setTitle(folder.name)
@@ -148,7 +154,34 @@ object AutoConverter {
     }
 
     fun getPodcastArtworkUri(podcast: Podcast?, episode: BaseEpisode?, context: Context, useEpisodeArtwork: Boolean): Uri? {
-        val artworkUri = when (episode) {
+        val artworkUri = getPodcastArtworkSource(podcast, episode, context, useEpisodeArtwork) ?: return null
+        return getArtworkUriForContentProvider(artworkUri, context)
+    }
+
+    /** The phone's album art uri: an sRGB copy SystemUI can decode on Android 17, or null if it can't be made. */
+    internal fun getNowPlayingArtworkUri(
+        podcast: Podcast?,
+        episode: BaseEpisode,
+        context: Context,
+        useEpisodeArtwork: Boolean,
+        store: NowPlayingArtworkStore,
+    ): Uri? {
+        val artworkSource = getPodcastArtworkSource(podcast, episode, context, useEpisodeArtwork) ?: return null
+        val artworkFile = store.artworkFile(nowPlayingArtworkKey(artworkSource)) {
+            loadPodcastArtworkBitmapOrNull(episode, context, useEpisodeArtwork)
+        } ?: return null
+        return getArtworkUriForContentProvider(artworkFile.path.toUri(), context)
+    }
+
+    // Embedded artwork is rewritten in place, so a local file's key also changes when its contents change.
+    internal fun nowPlayingArtworkKey(artworkSource: Uri): String {
+        if (artworkSource.scheme != null) return artworkSource.toString()
+        val file = File(artworkSource.toString())
+        return "$artworkSource|${file.lastModified()}|${file.length()}"
+    }
+
+    private fun getPodcastArtworkSource(podcast: Podcast?, episode: BaseEpisode?, context: Context, useEpisodeArtwork: Boolean): Uri? {
+        return when (episode) {
             is PodcastEpisode -> if (useEpisodeArtwork) {
                 episode.imageUrl ?: EpisodeFileMetadata.artworkCacheFile(context, episode.uuid).takeIf(File::exists)?.path ?: podcast?.getArtworkUrl(480)
             } else {
@@ -165,35 +198,31 @@ object AutoConverter {
                 podcast?.getArtworkUrl(480)
             }
         }?.toUri()
-
-        if (artworkUri == null) {
-            return null
-        }
-
-        return getArtworkUriForContentProvider(artworkUri, context)
     }
 
     fun getPodcastArtworkBitmap(episode: BaseEpisode, context: Context, useEpisodeArtwork: Boolean): Bitmap? {
-        val imageRequestFactory = PocketCastsImageRequestFactory(
-            context,
-            isDarkTheme = true,
-            size = 480,
-            placeholderType = PocketCastsImageRequestFactory.PlaceholderType.Small,
-        )
-
+        val imageRequestFactory = nowPlayingImageRequestFactory(context)
         val request = imageRequestFactory.create(episode, useEpisodeArtwork)
         return context.imageLoader.executeBlocking(request).image?.toBitmap() ?: loadPlaceholderBitmap(imageRequestFactory, context)
     }
 
+    // Unlike getPodcastArtworkBitmap, a failed load returns null instead of the placeholder, so it's never cached.
+    private fun loadPodcastArtworkBitmapOrNull(episode: BaseEpisode, context: Context, useEpisodeArtwork: Boolean): Bitmap? {
+        val request = nowPlayingImageRequestFactory(context).create(episode, useEpisodeArtwork)
+        val result = context.imageLoader.executeBlocking(request) as? SuccessResult ?: return null
+        return result.image.toBitmap()
+    }
+
+    private fun nowPlayingImageRequestFactory(context: Context) = PocketCastsImageRequestFactory(
+        context,
+        isDarkTheme = true,
+        size = 480,
+        placeholderType = PocketCastsImageRequestFactory.PlaceholderType.Small,
+    )
+
     private fun loadPlaceholderBitmap(imageRequestFactory: PocketCastsImageRequestFactory, context: Context): Bitmap? {
         val request = imageRequestFactory.createForPodcast(podcastUuid = null)
         return context.imageLoader.executeBlocking(request).image?.toBitmap()
-    }
-
-    private fun getBitmapUriForFolder(context: Context, folder: Folder?): Uri? {
-        if (folder == null) return null
-
-        return getBitmapUri(drawable = folder.automotiveDrawableId, context = context)
     }
 
     /**
@@ -241,12 +270,12 @@ object AutoConverter {
      */
     fun getBitmapUri(@DrawableRes drawable: Int, context: Context): Uri {
         val resources = context.resources
-        // This is an example of the URI android.resource://au.com.shiftyjelly.pocketcasts/drawable/auto_folder_01
+        // This is an example of the URI android.resource://au.com.shiftyjelly.pocketcasts/drawable/auto_files
         return Uri.Builder()
             .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE) // android.resource
             .authority(resources.getResourcePackageName(drawable)) // au.com.shiftyjelly.pocketcasts
             .appendPath(resources.getResourceTypeName(drawable)) // drawable
-            .appendPath(resources.getResourceEntryName(drawable)) // auto_folder_01
+            .appendPath(resources.getResourceEntryName(drawable)) // auto_files
             .build()
     }
 

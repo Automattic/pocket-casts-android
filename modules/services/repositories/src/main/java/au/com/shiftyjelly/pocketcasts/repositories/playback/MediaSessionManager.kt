@@ -3,6 +3,7 @@ package au.com.shiftyjelly.pocketcasts.repositories.playback
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
@@ -42,8 +43,10 @@ import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkHelper
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.extensions.getArtworkUrl
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AutoConverter
+import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.NowPlayingArtworkStore
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.PackageValidator
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.asAlbumArtContentUri
+import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.isNightMode
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
@@ -63,6 +66,7 @@ import io.reactivex.rxkotlin.Observables
 import io.reactivex.rxkotlin.addTo
 import io.reactivex.rxkotlin.subscribeBy
 import io.reactivex.schedulers.Schedulers
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,8 +81,11 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.rx2.asObservable
@@ -114,6 +121,10 @@ class MediaSessionManager(
         const val ACTION_NOT_SUPPORTED = "action_not_supported"
         const val ACTION_START_PLAYBACK_FOREGROUND = "au.com.shiftyjelly.pocketcasts.action.START_PLAYBACK_FOREGROUND"
 
+        // shortcut: Media3 loads artwork per queue item so the queue is capped, raise it for deeper queues in the car
+        private const val MEDIA3_QUEUE_MAX_ITEMS = 100
+        private const val NOW_PLAYING_ARTWORK_DIRECTORY = "now_playing_artwork"
+
         // These manufacturers have issues when the skip to next/previous track are missing from the media session.
         private val MANUFACTURERS_TO_HIDE_CUSTOM_SKIP_BUTTONS = listOf("mercedes-benz")
 
@@ -139,6 +150,7 @@ class MediaSessionManager(
         FeatureFlag.isEnabled(Feature.MEDIA3_SESSION)
     }
     private val isAutomotive = Util.isAutomotive(context)
+    private var isNightMode = context.resources.configuration.isNightMode
     private val isTv = Util.isTv(context)
 
     // Automotive always needs a MediaLibrarySession for the service contract (it's the
@@ -174,6 +186,14 @@ class MediaSessionManager(
     @Volatile
     private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val commandMutex = Mutex()
+
+    private val nowPlayingArtworkStore by lazy { NowPlayingArtworkStore(File(context.cacheDir, NOW_PLAYING_ARTWORK_DIRECTORY)) }
+
+    @Volatile
+    private var hasStartedObserving = false
+
+    // Kept so a session created after the queue was observed still shows it, since the observer only emits on change
+    private var latestQueueItems: List<MediaItem> = emptyList()
 
     @OptIn(UnstableApi::class)
     internal val actions = MediaSessionActions(
@@ -297,6 +317,8 @@ class MediaSessionManager(
         }
 
         if (needsMedia3Session) {
+            hasStartedObserving = true
+            observePlaylistRefresh()
             observeForMedia3Updates()
         } else {
             connect()
@@ -330,9 +352,14 @@ class MediaSessionManager(
     fun createSession(service: MediaLibraryService) {
         if (!needsMedia3Session) return
         media3Service = service
+        // Day and night can switch while the service is stopped, when no configuration change arrives.
+        isNightMode = service.resources.configuration.isNightMode
         // Recreate scope in case release() was called previously (service restart).
-        if (scope.coroutineContext[Job]?.isActive != true) {
+        val wasReleased = scope.coroutineContext[Job]?.isActive != true
+        if (wasReleased) {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            // startObserving() can subscribe after release(), so drop those before observing again
+            disposables.clear()
         }
         val seedPlayer = SeedStatePlayer(Looper.getMainLooper())
         placeholderPlayer = seedPlayer
@@ -369,6 +396,7 @@ class MediaSessionManager(
                 val sourceView = media3RequestSource()
                 scope.launch { commandMutex.withLock { playbackManager.pauseSuspend(sourceView = sourceView) } }
             },
+            onPlayMediaItem = ::playMediaItem,
             onSeekTo = { positionMs ->
                 val sourceView = media3RequestSource()
                 scope.launch {
@@ -378,6 +406,7 @@ class MediaSessionManager(
                     }
                 }
             },
+            onSkipToQueueItem = ::playQueueItem,
             playGuard = {
                 if (Util.isAutomotive(context) && !settings.automotiveConnectedToMediaSession()) {
                     LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Auto start playback ignored just after automotive app restart.")
@@ -387,7 +416,8 @@ class MediaSessionManager(
                 }
             },
             isAutomotive = isAutomotive,
-        )
+            queueTitle = context.getString(LR.string.up_next),
+        ).also { it.updateQueue(latestQueueItems) }
 
         media3Callback = Media3SessionCallback(
             playbackManager = playbackManager,
@@ -444,12 +474,17 @@ class MediaSessionManager(
         // Synchronously seed the SeedStatePlayer so the timeline is non-empty and AAOS
         // shows a Now Playing screen immediately on cold start.
         val episode = playbackManager.getCurrentEpisode()
-        if (episode != null && placeholderPlayer != null) {
-            seedPlayer.seed(episode.playedUpToMs.toLong())
+        if (episode != null) {
+            forwardingPlayer?.let { seedPlaceholder(it, episode) }
         }
 
         // Asynchronously enrich metadata with podcast name + artwork.
         forwardingPlayer?.let { replayMetadataToPlayer(it) }
+
+        // The Media3 observers live in scope and disposables, so release() stopped them
+        if (wasReleased && hasStartedObserving) {
+            observeForMedia3Updates()
+        }
     }
 
     /**
@@ -470,16 +505,30 @@ class MediaSessionManager(
         if (currentPlayer.wrappedPlayer === exoPlayer) return
         pendingPlayer = null
         castStatePlayer = null
-        val swapped = currentPlayer.swapPlayer(exoPlayer)
-        if (swapped.currentMediaItem.mediaId == MediaItem.DEFAULT_MEDIA_ID) {
-            swapped.clearMetadata()
+        currentPlayer.swapPlayer(exoPlayer)
+        if (currentPlayer.currentMediaItem.mediaId == MediaItem.DEFAULT_MEDIA_ID) {
+            currentPlayer.clearMetadata()
         }
-        forwardingPlayer = swapped
-        media3Session?.player = swapped
         placeholderPlayer?.release()
         placeholderPlayer = null
-        replayMetadataToPlayer(swapped)
+        replayMetadataToPlayer(currentPlayer)
         Timber.i("Media3 session player swapped")
+    }
+
+    private fun playMediaItem(mediaId: String) {
+        media3Callback?.playMediaId(mediaId, media3RequestSource())
+    }
+
+    private fun playQueueItem(episodeUuid: String) {
+        val sourceView = media3RequestSource()
+        scope.launch { commandMutex.withLock { playbackManager.playNowSuspend(episodeUuid, sourceView = sourceView) } }
+    }
+
+    // A non-empty timeline lets AAOS show Now Playing and the Up Next queue for a paused episode before playback starts
+    @OptIn(UnstableApi::class)
+    @MainThread
+    private fun seedPlaceholder(player: PocketCastsForwardingPlayer, episode: BaseEpisode) {
+        (player.wrappedPlayer as? SeedStatePlayer)?.seed(episode.playedUpToMs.toLong())
     }
 
     @OptIn(UnstableApi::class)
@@ -488,10 +537,8 @@ class MediaSessionManager(
         val currentPlayer = forwardingPlayer ?: return
         if (currentPlayer.wrappedPlayer is SeedStatePlayer) return
         val seed = SeedStatePlayer(Looper.getMainLooper())
-        val swapped = currentPlayer.swapPlayer(seed)
-        swapped.clearMetadata(title = context.getString(LR.string.automotive_nothing_playing_title))
-        forwardingPlayer = swapped
-        media3Session?.player = swapped
+        currentPlayer.swapPlayer(seed)
+        currentPlayer.clearMetadata(title = context.getString(LR.string.automotive_nothing_playing_title))
         placeholderPlayer?.release()
         placeholderPlayer = seed
     }
@@ -541,12 +588,7 @@ class MediaSessionManager(
         installCastPlayerInternal(player)
     }
 
-    /**
-     * Installs a [CastStatePlayer] into the Media3 session without ForwardingPlayer
-     * callbacks. CastStatePlayer already delegates transport commands (play, pause, seek,
-     * stop) to PlaybackManager via its own callbacks, so the ForwardingPlayer must NOT
-     * also have callbacks — otherwise every command fires twice.
-     */
+    /** Installs a [CastStatePlayer], which sends play, pause, seek and stop to PlaybackManager itself. */
     @OptIn(UnstableApi::class)
     @MainThread
     private fun installCastPlayerInternal(castPlayer: CastStatePlayer) {
@@ -558,35 +600,16 @@ class MediaSessionManager(
         }
         if (currentPlayer.wrappedPlayer === castPlayer) return
         pendingPlayer = null
-        val swapped = PocketCastsForwardingPlayer(
-            wrappedPlayer = castPlayer,
-            onSkipForward = {
-                val sourceView = media3RequestSource(default = SourceView.UNKNOWN)
-                scope.launch { commandMutex.withLock { playbackManager.skipForwardSuspend(sourceView = sourceView) } }
-            },
-            onSkipBack = {
-                val sourceView = media3RequestSource(default = SourceView.UNKNOWN)
-                scope.launch { commandMutex.withLock { playbackManager.skipBackwardSuspend(sourceView = sourceView) } }
-            },
-            playGuard = currentPlayer.playGuard,
-            isAutomotive = isAutomotive,
-        ).also {
-            it.currentMediaItem = currentPlayer.currentMediaItem
-            it.previousMediaId = currentPlayer.previousMediaId
-            it.isTransientLoss = currentPlayer.isTransientLoss
-        }
-        forwardingPlayer = swapped
-        media3Session?.player = swapped
+        currentPlayer.swapPlayer(castPlayer, playerHandlesTransport = true)
         placeholderPlayer?.release()
         placeholderPlayer = null
-        replayMetadataToPlayer(swapped)
-        Timber.i("Media3 session cast player installed (no transport callbacks)")
+        replayMetadataToPlayer(currentPlayer)
+        Timber.i("Media3 session cast player installed")
     }
 
     /**
      * Asynchronously fetches the current episode metadata and artwork, then applies
-     * it to the given [player]. Guarded by an identity check so that a stale replay
-     * (e.g., if another player swap happened during the async work) is discarded.
+     * it to the given [player]. Discarded if the session or the current episode changed during the async work.
      *
      * Called after every player swap ([installPlayer], [installCastPlayerInternal],
      * [createSession]) to ensure the Media3 notification has content. This is
@@ -628,9 +651,11 @@ class MediaSessionManager(
                     null
                 }
                 withContext(Dispatchers.Main) {
-                    if (forwardingPlayer === player) {
+                    // The session keeps one player across swaps, so a replay for an episode that changed is stale
+                    val currentState = playbackManager.playbackStateRelay.blockingFirst()
+                    if (forwardingPlayer === player && currentState.episodeUuid == episode.uuid) {
                         player.updateMetadata(episode, podcast, showArtwork, useEpisodeArtwork, artworkData, artworkUri = wrappedArtworkUri, showRating = !isAutomotive)
-                        player.isTransientLoss = state.transientLoss
+                        player.isTransientLoss = currentState.transientLoss
                         updateMedia3CustomLayout()
                         media3Service?.triggerNotificationUpdate()
                     }
@@ -707,6 +732,25 @@ class MediaSessionManager(
         } ?: ForegroundStart.Unconfirmed
     }
 
+    // Uses applicationScope so it outlives release() and is only started once
+    @OptIn(UnstableApi::class)
+    private fun observePlaylistRefresh() {
+        if (!isAutomotive) return
+        settings.refreshStateFlow
+            .filter { it is RefreshState.Success || it is RefreshState.Failed }
+            .onEach {
+                val session = media3Session ?: return@onEach
+                try {
+                    notifyPlaylistsChanged(session)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to notify playlist changes")
+                }
+            }
+            .launchIn(applicationScope)
+    }
+
     @OptIn(UnstableApi::class)
     private fun observeForMedia3Updates() {
         if (isAutomotive) {
@@ -722,20 +766,6 @@ class MediaSessionManager(
                     onError = { Timber.e(it, "Error observing automotive active state") },
                 )
                 .addTo(disposables)
-
-            settings.refreshStateFlow
-                .filter { it is RefreshState.Success || it is RefreshState.Failed }
-                .onEach {
-                    val session = media3Session ?: return@onEach
-                    try {
-                        notifyPlaylistsChanged(session)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Timber.e(e, "Failed to notify playlist changes")
-                    }
-                }
-                .launchIn(applicationScope)
         }
 
         val episodeAndState = playbackManager.playbackStateRelay
@@ -812,14 +842,21 @@ class MediaSessionManager(
                         }
                         return@subscribeBy
                     }
+                    // An episode can arrive after the session was created empty, e.g. Up Next syncing in after sign-in
+                    if (isAutomotive) {
+                        seedPlaceholder(player, data.episode)
+                    }
                     val wrappedUri = if (data.showArtwork) {
                         resolveAndWrapArtworkUri(data.episode, data.podcast, data.useEpisodeArtwork)
                     } else {
                         null
                     }
                     player.updateMetadata(data.episode, data.podcast, data.showArtwork, data.useEpisodeArtwork, data.artworkData, artworkUri = wrappedUri, showRating = !isAutomotive)
+                    val transientLossChanged = player.isTransientLoss != data.state.transientLoss
                     player.isTransientLoss = data.state.transientLoss
                     updateMedia3CustomLayout()
+                    // The notification reads this flag but the player only sends events when its own state changes
+                    if (transientLossChanged) media3Service?.triggerNotificationUpdate()
                 },
                 onError = { Timber.e(it, "Error observing Media3 updates") },
             )
@@ -838,7 +875,10 @@ class MediaSessionManager(
         combine(
             settings.customMediaActionsVisibility.flow,
             settings.mediaControlItems.flow,
-        ) { visibility, items -> visibility to items }
+            settings.cachedSubscription.flow,
+            FeatureFlag.isEnabledFlow(Feature.MEDIA_ACTION_BOOKMARK),
+        ) { visibility, items, subscription, bookmarkEnabled -> listOf(visibility, items, subscription != null, bookmarkEnabled) }
+            .distinctUntilChanged()
             .onEach { withContext(Dispatchers.Main) { updateMedia3CustomLayout() } }
             .catch { Timber.e(it) }
             .launchIn(scope)
@@ -852,6 +892,55 @@ class MediaSessionManager(
                 onError = { Timber.e(it, "Error observing Up Next changes") },
             )
             .addTo(disposables)
+
+        val queueEpisodes = playbackManager.upNextQueue.changesFlow
+            .map { state -> (state as? UpNextQueue.State.Loaded)?.queue?.take(MEDIA3_QUEUE_MAX_ITEMS).orEmpty() }
+            .distinctUntilChanged()
+        val useEpisodeArtwork = settings.artworkConfiguration.flow.map { it.useEpisodeArtwork }.distinctUntilChanged()
+        val showArtwork = settings.showArtworkOnLockScreen.flow
+        combine(queueEpisodes, useEpisodeArtwork, showArtwork) { episodes, useEpisodeArtwork, showArtwork ->
+            // Caught here rather than downstream so one failed build doesn't end queue updates for the session
+            try {
+                buildQueueMediaItems(episodes, useEpisodeArtwork, showArtwork)
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to build the Up Next queue for the Media3 session")
+                null
+            }
+        }
+            .filterNotNull()
+            .flowOn(Dispatchers.IO)
+            .onEach { items ->
+                withContext(Dispatchers.Main) {
+                    latestQueueItems = items
+                    forwardingPlayer?.updateQueue(items)
+                }
+            }
+            .catch { Timber.e(it, "Error observing Up Next queue for the Media3 session") }
+            .launchIn(scope)
+    }
+
+    private fun buildQueueMediaItems(
+        episodes: List<BaseEpisode>,
+        useEpisodeArtwork: Boolean,
+        showArtwork: Boolean,
+    ): List<MediaItem> {
+        val podcastsByUuid = mutableMapOf<String, Podcast?>()
+        return episodes.map { episode ->
+            val podcast = (episode as? PodcastEpisode)?.podcastUuid?.let { podcastUuid ->
+                podcastsByUuid.getOrPut(podcastUuid) { podcastManager.findPodcastByUuidBlocking(podcastUuid) }
+            }
+            val artworkUri = if (showArtwork) resolveAndWrapArtworkUri(episode, podcast, useEpisodeArtwork) else null
+            buildEpisodeMediaItem(episode, podcast, artworkUri = artworkUri)
+        }
+    }
+
+    // Automotive folder artwork follows the car's day and night mode, so the folder tiles reload when it switches.
+    @OptIn(UnstableApi::class)
+    fun onConfigurationChanged(newConfig: Configuration) {
+        val nightMode = newConfig.isNightMode
+        if (!isAutomotive || nightMode == isNightMode) return
+        isNightMode = nightMode
+        media3Session?.notifyChildrenChanged(PODCASTS_ROOT, Int.MAX_VALUE, null)
     }
 
     @OptIn(UnstableApi::class)
@@ -923,8 +1012,7 @@ class MediaSessionManager(
                 )
             }
 
-            val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-            settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
+            settings.visibleMediaControls().forEach { mediaControl ->
                 buildCustomActionButton(mediaControl, currentEpisode)?.let(buttons::add)
             }
         }
@@ -997,6 +1085,12 @@ class MediaSessionManager(
                     null
                 }
             }
+
+            MediaNotificationControls.Bookmark ->
+                CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+                    .setSessionCommand(SessionCommand(APP_ACTION_ADD_BOOKMARK, Bundle.EMPTY))
+                    .setDisplayName(context.getString(LR.string.add_bookmark))
+                    .setCustomIconResId(IR.drawable.ic_bookmark)
         }
     }
 
@@ -1036,6 +1130,7 @@ class MediaSessionManager(
             media3Session?.release()
             media3Session = null
             media3Service = null
+            forwardingPlayer?.detach()
             forwardingPlayer = null
             placeholderPlayer?.release()
             placeholderPlayer = null
@@ -1061,12 +1156,18 @@ class MediaSessionManager(
 
     private fun observeMediaNotificationControls() {
         scope.launch {
-            settings.mediaControlItems.flow.collect {
-                withContext(Dispatchers.Main) {
-                    val playbackStateCompat = getPlaybackStateCompat(playbackManager.playbackStateRelay.blockingFirst(), currentEpisode = playbackManager.getCurrentEpisode())
-                    updatePlaybackState(playbackStateCompat)
+            combine(
+                settings.mediaControlItems.flow,
+                settings.cachedSubscription.flow,
+                FeatureFlag.isEnabledFlow(Feature.MEDIA_ACTION_BOOKMARK),
+            ) { items, subscription, bookmarkEnabled -> Triple(items, subscription != null, bookmarkEnabled) }
+                .distinctUntilChanged()
+                .collect {
+                    withContext(Dispatchers.Main) {
+                        val playbackStateCompat = getPlaybackStateCompat(playbackManager.playbackStateRelay.blockingFirst(), currentEpisode = playbackManager.getCurrentEpisode())
+                        updatePlaybackState(playbackStateCompat)
+                    }
                 }
-            }
         }
     }
 
@@ -1267,6 +1368,7 @@ class MediaSessionManager(
         if (episode == null) {
             Timber.i("MediaSession metadata. Nothing Playing.")
             mediaSession?.setMetadata(NOTHING_PLAYING)
+            nowPlayingArtworkStore.clear()
             return
         }
 
@@ -1293,16 +1395,26 @@ class MediaSessionManager(
         Timber.i("MediaSession metadata. Episode: ${episode.uuid} ${episode.title} Duration: ${episode.durationMs.toLong()}")
 
         if (settings.showArtworkOnLockScreen.value) {
-            val bitmapUri = AutoConverter.getPodcastArtworkUri(podcast, episode, context, useEpisodeArtwork)?.toString()
+            val isPhone = !Util.isWearOs(context) && !Util.isAutomotive(context)
+            // PCDROID-867: Android 17 SystemUI crashes on some ICC profiles. Remove the sRGB copy once that's fixed.
+            val artworkUri = if (isPhone) {
+                AutoConverter.getNowPlayingArtworkUri(podcast, episode, context, useEpisodeArtwork, nowPlayingArtworkStore)
+            } else {
+                AutoConverter.getPodcastArtworkUri(podcast, episode, context, useEpisodeArtwork)
+            }
+            val bitmapUri = artworkUri?.toString()
+            if (isPhone && bitmapUri == null) Timber.i("MediaSession metadata. No sRGB artwork copy, album art uri left unset.")
             nowPlayingBuilder = nowPlayingBuilder.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, bitmapUri)
             if (Util.isAutomotive(context)) nowPlayingBuilder = nowPlayingBuilder.putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI, bitmapUri)
 
-            if (!Util.isWearOs(context) && !Util.isAutomotive(context)) {
+            if (isPhone) {
                 AutoConverter.getPodcastArtworkBitmap(episode, context, useEpisodeArtwork)?.let { bitmap ->
                     nowPlayingBuilder = nowPlayingBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, bitmap)
                 }
             }
             Timber.i("MediaSession metadata. With artwork.")
+        } else {
+            nowPlayingArtworkStore.clear()
         }
 
         val nowPlaying = nowPlayingBuilder.build()
@@ -1315,8 +1427,7 @@ class MediaSessionManager(
             addCustomAction(stateBuilder, APP_ACTION_SKIP_FWD, "Skip forward", IR.drawable.media_skipforward)
         }
 
-        val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-        settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
+        settings.visibleMediaControls().forEach { mediaControl ->
             when (mediaControl) {
                 MediaNotificationControls.Archive -> addCustomAction(stateBuilder, APP_ACTION_ARCHIVE, "Archive", IR.drawable.ic_archive)
 
@@ -1339,6 +1450,8 @@ class MediaSessionManager(
                         }
                     }
                 }
+
+                MediaNotificationControls.Bookmark -> addCustomAction(stateBuilder, APP_ACTION_ADD_BOOKMARK, context.getString(LR.string.add_bookmark), IR.drawable.ic_bookmark)
             }
         }
     }
@@ -1407,13 +1520,15 @@ class MediaSessionManager(
             }
         }
 
-        private fun onAddBookmark() {
+        private fun onAddBookmark(fromMediaAction: Boolean) {
             logEvent("add bookmark")
-            val coroutineContext = CoroutineScope(Dispatchers.Main + Job())
-            coroutineContext.launch {
-                Util.isAndroidAutoConnectedFlow(context).collect {
-                    bookmarkHelper.handleAddBookmarkAction(context, it)
-                    coroutineContext.cancel()
+            scope.launch(Dispatchers.Main) {
+                try {
+                    val isAndroidAuto = Util.isAndroidAutoConnectedFlow(context).first()
+                    // Serialized so a double tap finds the first bookmark instead of adding a duplicate.
+                    commandMutex.withLock { bookmarkHelper.handleAddBookmarkAction(context, isAndroidAuto, fromMediaAction) }
+                } catch (e: Exception) {
+                    Timber.e(e, "Add bookmark failed")
                 }
             }
         }
@@ -1449,7 +1564,7 @@ class MediaSessionManager(
 
         private fun handleMediaButtonAction(action: HeadphoneAction) {
             when (action) {
-                HeadphoneAction.ADD_BOOKMARK -> onAddBookmark()
+                HeadphoneAction.ADD_BOOKMARK -> onAddBookmark(fromMediaAction = false)
 
                 HeadphoneAction.SKIP_FORWARD -> {
                     val sourceView = mediaButtonSource
@@ -1588,6 +1703,8 @@ class MediaSessionManager(
                 APP_ACTION_PLAY_NEXT -> enqueueCommand("custom action: play next") {
                     playbackManager.playNextInQueue()
                 }
+
+                APP_ACTION_ADD_BOOKMARK -> onAddBookmark(fromMediaAction = true)
             }
         }
 
@@ -1687,6 +1804,7 @@ internal const val APP_ACTION_MARK_AS_PLAYED = "markAsPlayed"
 internal const val APP_ACTION_CHANGE_SPEED = "changeSpeed"
 internal const val APP_ACTION_ARCHIVE = "archive"
 internal const val APP_ACTION_PLAY_NEXT = "playNext"
+internal const val APP_ACTION_ADD_BOOKMARK = "addBookmark"
 
 private val NOTHING_PLAYING: MediaMetadataCompat = MediaMetadataCompat.Builder()
     .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, "")

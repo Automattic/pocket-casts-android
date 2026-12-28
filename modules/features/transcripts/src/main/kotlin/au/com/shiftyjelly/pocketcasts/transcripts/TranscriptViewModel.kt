@@ -5,12 +5,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
+import au.com.shiftyjelly.pocketcasts.analytics.experiments.Experiment
+import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
+import au.com.shiftyjelly.pocketcasts.analytics.experiments.Variation
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.to.Transcript
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptEntry
 import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
 import au.com.shiftyjelly.pocketcasts.payment.PaymentClient
 import au.com.shiftyjelly.pocketcasts.payment.SubscriptionOffer
+import au.com.shiftyjelly.pocketcasts.payment.SubscriptionPlan
+import au.com.shiftyjelly.pocketcasts.payment.SubscriptionPlans
 import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.payment.getOrNull
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
@@ -47,6 +52,8 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +81,7 @@ class TranscriptViewModel @AssistedInject constructor(
     private val episodeManager: EpisodeManager,
     private val userManager: UserManager,
     private val paymentClient: PaymentClient,
+    private val experimentProvider: ExperimentProvider,
     private val eventHorizon: EventHorizon,
     private val sharingClient: TranscriptSharingClient,
     private val bookmarkManager: BookmarkManager,
@@ -91,9 +99,11 @@ class TranscriptViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch {
             val subscriptionPlans = paymentClient.loadSubscriptionPlans().getOrNull()
-            val trialOffer = subscriptionPlans?.findOfferPlan(SubscriptionTier.Plus, BillingCycle.Monthly, SubscriptionOffer.Trial)
+            val isInstallment = FeatureFlag.isEnabled(Feature.NEW_INSTALLMENT_PLAN) &&
+                experimentProvider.getVariation(Experiment.YearlyInstallments) is Variation.Treatment
+            val paywallOffer = subscriptionPlans?.let { findPaywallOffer(it, isInstallment) } ?: PaywallOffer.None
             _uiState.update { state ->
-                state.copy(isFreeTrialAvailable = trialOffer != null)
+                state.copy(paywallOffer = paywallOffer)
             }
         }
         viewModelScope.launch {
@@ -601,7 +611,7 @@ data class UiState(
     val transcriptState: TranscriptState,
     val searchState: SearchState,
     val isPlusUser: Boolean,
-    val isFreeTrialAvailable: Boolean,
+    val paywallOffer: PaywallOffer,
     val syncedState: FingerprintTimingManager.State = FingerprintTimingManager.State.Idle,
     val playingEpisodeUuid: String? = null,
 ) {
@@ -633,9 +643,38 @@ data class UiState(
             transcriptState = TranscriptState.Loading,
             searchState = SearchState.Empty,
             isPlusUser = false,
-            isFreeTrialAvailable = false,
+            paywallOffer = PaywallOffer.None,
         )
     }
+}
+
+sealed interface PaywallOffer {
+    data object None : PaywallOffer
+
+    data object FreeTrial : PaywallOffer
+
+    data class IntroOffer(val discountPercent: Int) : PaywallOffer
+}
+
+// Mirrors the offer the upsell flow selects, so the paywall CTA matches what the user sees next
+private fun findPaywallOffer(subscriptionPlans: SubscriptionPlans, isInstallment: Boolean): PaywallOffer {
+    val isIntroOffer = FeatureFlag.isEnabled(Feature.INTRO_PLUS_OFFER_ENABLED)
+    val offer = if (isIntroOffer) SubscriptionOffer.IntroOffer else SubscriptionOffer.Trial
+    val offerPlan = subscriptionPlans
+        .findOfferPlan(SubscriptionTier.Plus, BillingCycle.Yearly, offer, isInstallment)
+        .getOrNull()
+        ?: return PaywallOffer.None
+    if (!isIntroOffer) return PaywallOffer.FreeTrial
+    return offerPlan.introDiscountPercent()?.let(PaywallOffer::IntroOffer) ?: PaywallOffer.None
+}
+
+private fun SubscriptionPlan.WithOffer.introDiscountPercent(): Int? {
+    if (pricingPhases.size < 2) return null
+    val regularPrice = recurringPrice.amount
+    if (regularPrice.signum() <= 0) return null
+    val introFraction = pricingPhases.first().price.amount.divide(regularPrice, 4, RoundingMode.HALF_UP)
+    return BigDecimal.ONE.minus(introFraction).movePointRight(2).setScale(0, RoundingMode.HALF_UP).toInt()
+        .takeIf { it > 0 }
 }
 
 sealed interface TranscriptState {

@@ -21,8 +21,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.CircularProgressIndicator
@@ -43,9 +43,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -61,6 +64,7 @@ import au.com.shiftyjelly.pocketcasts.compose.components.PodcastImage
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP40
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP50
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP60
+import au.com.shiftyjelly.pocketcasts.compose.components.rememberSyncedTextFieldState
 import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.profile.blogs.AddBlogViewModel.UiState
@@ -131,27 +135,35 @@ private fun AddBlogContent(
             .padding(horizontal = 28.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        BlogUrlField(
-            value = url,
-            onValueChange = onUrlChange,
-            enabled = isEnabled,
-            placeholder = stringResource(LR.string.blogs_empty_url_placeholder),
-            onKeyboardAction = { onFindFeeds(url) },
-            trailingIcon = when (state) {
-                is UiState.Loading -> {
-                    { LoadingDot() }
-                }
+        val urlLabel = stringResource(LR.string.blogs_empty_url_label)
+        val editModifier = Modifier
+            .clickable(onClickLabel = stringResource(LR.string.edit), onClick = onEditUrl)
+            .semantics { contentDescription = urlLabel }
+        Box(modifier = if (isEnabled) Modifier else editModifier) {
+            BlogUrlField(
+                value = url,
+                onValueChange = onUrlChange,
+                enabled = isEnabled,
+                placeholder = stringResource(LR.string.blogs_empty_url_placeholder),
+                onKeyboardAction = { onFindFeeds(url) },
+                trailingIcon = when (state) {
+                    is UiState.Loading -> {
+                        { LoadingDot() }
+                    }
 
-                is UiState.Pick, is UiState.Found -> {
-                    { DoneDot() }
-                }
+                    is UiState.Pick, is UiState.Found -> {
+                        { DoneDot() }
+                    }
 
-                else -> null
-            },
-            modifier = Modifier
-                .focusRequester(focusRequester)
-                .then(if (!isEnabled) Modifier.clickable(onClick = onEditUrl) else Modifier),
-        )
+                    else -> null
+                },
+                modifier = Modifier.focusRequester(focusRequester),
+            )
+            if (!isEnabled) {
+                // A disabled field still consumes taps, so cover it to let them reach the clickable
+                Spacer(Modifier.matchParentSize().pointerInput(Unit) {})
+            }
+        }
 
         Spacer(Modifier.height(8.dp))
 
@@ -535,20 +547,17 @@ private fun BlogUrlField(
 ) {
     val colors = MaterialTheme.theme.colors
     OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = rememberSyncedTextFieldState(value, onValueChange).state,
         label = { Text(stringResource(LR.string.blogs_empty_url_label)) },
         placeholder = placeholder?.let { { Text(it) } },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         enabled = enabled,
         shape = RoundedCornerShape(6.dp),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Uri,
             imeAction = ImeAction.Go,
         ),
-        keyboardActions = KeyboardActions(
-            onGo = { onKeyboardAction() },
-        ),
+        onKeyboardAction = { onKeyboardAction() },
         trailingIcon = trailingIcon,
         colors = TextFieldDefaults.outlinedTextFieldColors(
             textColor = colors.primaryText01,

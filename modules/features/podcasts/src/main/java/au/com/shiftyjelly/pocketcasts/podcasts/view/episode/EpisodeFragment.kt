@@ -16,6 +16,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,10 @@ import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Observer
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
@@ -96,6 +100,7 @@ import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.time.Duration
+import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.TypeParceler
 import timber.log.Timber
@@ -295,6 +300,7 @@ class EpisodeFragment : BaseFragment() {
 
                         binding.btnDownload.tintColor = iconColor
                         binding.btnAddEpisode.tintColor = iconColor
+                        updateAddEpisodeButton()
                         binding.btnArchive.tintColor = iconColor
                         binding.btnPlayed.tintColor = iconColor
                         binding.progressBar.progressTintList = ColorStateList.valueOf(state.podcastColor)
@@ -494,39 +500,46 @@ class EpisodeFragment : BaseFragment() {
             podcastTint = ThemeColor.podcastIcon02(activeTheme, stateTint)
             loadedPodcastUuid = loadedState?.podcast?.uuid
         }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.upNextStatus.collect { updateAddEpisodeButton() }
+            }
+        }
         binding?.btnAddEpisode?.setOnClickListener { _ ->
             val dialog = OptionsDialog().setIconColor(podcastTint)
+            val upNextStatus = viewModel.upNextStatus.value
             when {
-                viewModel.isEpisodeInUpNext() -> {
-                    dialog.addCheckedOption(LR.string.remove_from_up_next, imageId = IR.drawable.ic_upnext_remove) {
-                        viewModel.removeFromUpNext()
-                        Snackbar
-                            .make(requireNotNull(listener).snackBarView(), LR.string.episode_removed_from_up_next, Snackbar.LENGTH_LONG)
-                            .show()
-                    }
-                }
+                // Play next and Play last don't apply to the episode that's playing
+                upNextStatus == UpNextStatus.Current -> Unit
 
-                viewModel.isUpNextEmpty() -> {
+                upNextStatus == UpNextStatus.NotInUpNext && viewModel.isUpNextEmpty() -> {
                     dialog.addCheckedOption(LR.string.add_to_up_next, imageId = IR.drawable.ic_upnext_playnext) {
                         viewModel.addToUpNextTop()
-                        Snackbar
-                            .make(requireNotNull(listener).snackBarView(), LR.string.episode_added_to_up_next, Snackbar.LENGTH_LONG)
-                            .show()
+                        showUpNextSnackbar(LR.string.episode_added_to_up_next)
                     }
                 }
 
                 else -> {
+                    // For a queued episode these move it to the top or bottom of Up Next
                     dialog.addCheckedOption(LR.string.add_to_up_next_top, imageId = IR.drawable.ic_upnext_playnext) {
+                        val isQueued = viewModel.upNextStatus.value == UpNextStatus.Queued
                         viewModel.addToUpNextTop()
-                        Snackbar
-                            .make(requireNotNull(listener).snackBarView(), LR.string.episode_added_to_up_next, Snackbar.LENGTH_LONG)
-                            .show()
+                        val message = if (isQueued) {
+                            LR.string.episode_moved_to_top_of_up_next
+                        } else {
+                            LR.string.episode_added_to_up_next
+                        }
+                        showUpNextSnackbar(message)
                     }
                     dialog.addCheckedOption(LR.string.add_to_up_next_bottom, imageId = IR.drawable.ic_upnext_playlast) {
+                        val isQueued = viewModel.upNextStatus.value == UpNextStatus.Queued
                         viewModel.addToUpNextBottom()
-                        Snackbar
-                            .make(requireNotNull(listener).snackBarView(), LR.string.episode_added_to_up_next, Snackbar.LENGTH_LONG)
-                            .show()
+                        val message = if (isQueued) {
+                            LR.string.episode_moved_to_bottom_of_up_next
+                        } else {
+                            LR.string.episode_added_to_up_next
+                        }
+                        showUpNextSnackbar(message)
                     }
                 }
             }
@@ -540,6 +553,15 @@ class EpisodeFragment : BaseFragment() {
                         )
                         fragment.show(parentFragmentManager, "add-to-playlist")
                     }
+                }
+            }
+            if (upNextStatus != UpNextStatus.NotInUpNext) {
+                dialog.addCheckedOption(LR.string.remove_from_up_next, imageId = IR.drawable.ic_upnext_remove) {
+                    val queueIndex = viewModel.removeFromUpNext()
+                    showUpNextSnackbar(
+                        message = LR.string.episode_removed_from_up_next,
+                        onUndo = queueIndex?.let { index -> { viewModel.undoRemoveFromUpNext(index) } },
+                    )
                 }
             }
             if (parentFragmentManager.findFragmentByTag("EpisodeDetailsAddEpisode") == null) {
@@ -577,7 +599,11 @@ class EpisodeFragment : BaseFragment() {
             }
         }
 
-        binding?.btnAddEpisode?.setup(ToggleActionButton.State.On(LR.string.podcasts_add_episode, IR.drawable.ic_add_black_24dp), ToggleActionButton.State.Off(LR.string.podcasts_add_episode, IR.drawable.ic_add_black_24dp), false)
+        binding?.btnAddEpisode?.setup(
+            ToggleActionButton.State.On(LR.string.podcasts_in_up_next, IR.drawable.ic_upnext),
+            ToggleActionButton.State.Off(LR.string.podcasts_add_episode, IR.drawable.ic_add_black_24dp),
+            false,
+        )
         binding?.btnPlayed?.setup(ToggleActionButton.State.On(LR.string.podcasts_mark_unplayed, IR.drawable.ic_markasunplayed), ToggleActionButton.State.Off(LR.string.podcasts_mark_played, IR.drawable.ic_markasplayed), false)
         binding?.btnArchive?.setup(ToggleActionButton.State.On(LR.string.podcasts_unarchive, IR.drawable.ic_unarchive), ToggleActionButton.State.Off(LR.string.podcasts_archive, IR.drawable.ic_archive), false)
 
@@ -722,6 +748,23 @@ class EpisodeFragment : BaseFragment() {
 
         Toast.makeText(context, "Skipping to $timeStr", Toast.LENGTH_SHORT).show()
         viewModel.seekToTimeMs((timeInSeconds * 1000))
+    }
+
+    private fun showUpNextSnackbar(@StringRes message: Int, onUndo: (() -> Unit)? = null) {
+        val snackbar = Snackbar.make(requireNotNull(listener).snackBarView(), message, Snackbar.LENGTH_LONG)
+        if (onUndo != null) {
+            snackbar.setAction(LR.string.episode_removed_from_up_next_undo) { onUndo() }
+        }
+        snackbar.show()
+    }
+
+    private fun updateAddEpisodeButton() {
+        val button = binding?.btnAddEpisode ?: return
+        val isInUpNext = viewModel.upNextStatus.value != UpNextStatus.NotInUpNext
+        // Called on every download progress tick, so only redraw on a change
+        if (button.isOn != isInUpNext) {
+            button.isOn = isInUpNext
+        }
     }
 
     private fun share(state: EpisodeFragmentState.Loaded) {

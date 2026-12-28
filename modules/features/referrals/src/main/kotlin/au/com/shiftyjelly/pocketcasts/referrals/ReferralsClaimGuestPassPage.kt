@@ -32,8 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -257,7 +257,7 @@ private fun ClaimGuestPassContent(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        val language = Locale.current.language
+        val language = LocalLocale.current.language
         val titleTextResId = if (language == "en") {
             LR.string.referrals_claim_guest_pass_title_english_only
         } else {

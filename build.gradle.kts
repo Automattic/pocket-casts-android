@@ -260,6 +260,11 @@ subprojects {
         checkAllWarnings = false
         warningsAsErrors = false
 
+        // Only useful in the IDE, on CI every outdated dependency would become a code scanning alert
+        if (System.getenv()["CI"].toBoolean()) {
+            disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+        }
+
         checkTestSources = false
         checkGeneratedSources = false
 
@@ -276,6 +281,7 @@ subprojects {
     plugins.withType<BasePlugin>().configureEach {
         configure<CommonExtension> {
             compileSdk = project.property("compileSdkVersion") as Int
+            compileSdkMinor = project.property("compileSdkMinorVersion") as Int
 
             with(compileOptions) {
                 isCoreLibraryDesugaringEnabled = true

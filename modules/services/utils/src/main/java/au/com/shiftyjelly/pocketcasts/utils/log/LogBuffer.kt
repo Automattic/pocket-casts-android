@@ -134,26 +134,25 @@ object LogBuffer {
         }
 
         var prefix: String
-        val timberPrefix = "$tag: "
         when (priority) {
             Log.DEBUG -> {
                 prefix = "D "
-                Timber.tag(tag).d("%s%s", timberPrefix, logMessage)
+                Timber.tag(tag).d("%s", logMessage)
             }
 
             Log.INFO -> {
                 prefix = "I "
-                Timber.tag(tag).i("%s%s", timberPrefix, logMessage)
+                Timber.tag(tag).i("%s", logMessage)
             }
 
             Log.WARN -> {
                 prefix = "W "
-                Timber.tag(tag).w("%s%s", timberPrefix, logMessage)
+                Timber.tag(tag).w("%s", logMessage)
             }
 
             Log.ERROR -> {
                 prefix = "E "
-                Timber.tag(tag).e("%s%s", timberPrefix, logMessage)
+                Timber.tag(tag).e("%s", logMessage)
             }
 
             else -> prefix = ""

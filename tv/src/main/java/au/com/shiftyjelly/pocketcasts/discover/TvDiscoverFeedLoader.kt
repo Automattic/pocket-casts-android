@@ -190,7 +190,8 @@ class TvDiscoverFeedLoader @Inject constructor(
             throw exception
         } catch (exception: Exception) {
             Timber.e(exception, "Failed to load TV discover row ${row.rowId()}")
-            TvDiscoverRow.Failed(id = row.rowId(), title = row.title)
+            // Retrying won't fix empty recommendations, so hide it like mobile Discover.
+            if (row.authenticated == true) null else TvDiscoverRow.Failed(id = row.rowId(), title = row.title)
         }
     }
 

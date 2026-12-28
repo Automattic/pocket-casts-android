@@ -32,6 +32,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -120,7 +121,7 @@ class TvDiscoverFeedLoaderTest {
     @Test
     fun `video preview list episodes carry a preview url`() = runTest {
         stubCountry()
-        val feed = mock<ListFeed> { on { episodes } doReturn listOf(videoEpisode()) }
+        val feed = listFeed(episodes = listOf(videoEpisode()))
         whenever(listRepository.getListFeed(eq(SOURCE), any())).doReturn(feed)
 
         val rows = loader().buildRows(discoverWith(DisplayStyle.VideoPreviewList()), isLoggedIn = true)
@@ -132,7 +133,7 @@ class TvDiscoverFeedLoaderTest {
     @Test
     fun `non video preview episode lists do not carry a preview url`() = runTest {
         stubCountry()
-        val feed = mock<ListFeed> { on { episodes } doReturn listOf(videoEpisode()) }
+        val feed = listFeed(episodes = listOf(videoEpisode()))
         whenever(listRepository.getListFeed(eq(SOURCE), any())).doReturn(feed)
 
         val rows = loader().buildRows(discoverWith(DisplayStyle.SmallList()), isLoggedIn = true)
@@ -150,13 +151,43 @@ class TvDiscoverFeedLoaderTest {
         assertEquals(emptyList<TvDiscoverRow>(), rows)
     }
 
+    @Test
+    fun `a personalised row that fails to load is hidden`() = runTest {
+        stubCountry()
+        stubFeedFailure()
+
+        val rows = loader().buildRows(discoverWith(DisplayStyle.LargeList(), type = ListType.PodcastList, authenticated = true), isLoggedIn = true)
+
+        assertEquals(emptyList<TvDiscoverRow>(), rows)
+    }
+
+    @Test
+    fun `a public row that fails to load offers a retry`() = runTest {
+        stubCountry()
+        stubFeedFailure()
+
+        val rows = loader().buildRows(discoverWith(DisplayStyle.LargeList(), type = ListType.PodcastList), isLoggedIn = true)
+
+        assertEquals(listOf(TvDiscoverRow.Failed(id = "made-for-tv", title = "Made for TV")), rows)
+    }
+
+    private fun stubFeedFailure() {
+        listRepository.stub {
+            on { getListFeedResult(eq(SOURCE), anyOrNull()) } doReturn Result.failure(IllegalStateException("HTTP 404"))
+        }
+    }
+
     private fun stubCountry() {
         val countrySetting = mock<UserSetting<String>> { on { value } doReturn REGION }
         whenever(settings.discoverCountryCode).doReturn(countrySetting)
         whenever(context.resources).doReturn(mock<Resources>())
     }
 
-    private fun discoverWith(displayStyle: DisplayStyle, type: ListType = ListType.EpisodeList) = Discover(
+    private fun discoverWith(
+        displayStyle: DisplayStyle,
+        type: ListType = ListType.EpisodeList,
+        authenticated: Boolean = false,
+    ) = Discover(
         layout = listOf(
             DiscoverRow(
                 id = "made-for-tv",
@@ -170,6 +201,7 @@ class TvDiscoverFeedLoaderTest {
                 regions = listOf(REGION),
                 mostPopularCategoriesId = null,
                 sponsoredCategoryIds = null,
+                authenticated = authenticated,
             ),
         ),
         regions = mapOf(REGION to DiscoverRegion(name = "Region", flag = "flag", code = REGION)),
@@ -193,8 +225,8 @@ class TvDiscoverFeedLoaderTest {
         number = null,
     )
 
-    private fun feedOf(vararg uuids: String) = mock<ListFeed> {
-        on { podcasts } doReturn uuids.map { uuid ->
+    private fun feedOf(vararg uuids: String) = listFeed(
+        podcasts = uuids.map { uuid ->
             DiscoverPodcast(
                 uuid = uuid,
                 title = null,
@@ -205,8 +237,31 @@ class TvDiscoverFeedLoaderTest {
                 language = null,
                 mediaType = null,
             )
-        }
-    }
+        },
+    )
+
+    private fun listFeed(
+        podcasts: List<DiscoverPodcast>? = null,
+        episodes: List<DiscoverEpisode>? = null,
+    ) = ListFeed(
+        title = null,
+        subtitle = null,
+        description = null,
+        shortDescription = null,
+        date = null,
+        podcasts = podcasts,
+        episodes = episodes,
+        podroll = null,
+        collectionImageUrl = null,
+        collectionRectangleImageUrl = null,
+        featureImage = null,
+        headerImageUrl = null,
+        tintColors = null,
+        collageImages = null,
+        webLinkUrl = null,
+        webLinkTitle = null,
+        promotion = null,
+    )
 
     private fun artwork(uuid: String) = PodcastImage.getArtworkUrl(size = 200, uuid = uuid, isWearOS = false)
 

@@ -23,10 +23,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.toLowerCase
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -493,7 +493,7 @@ class PlaybackSettingsFragment : BaseFragment() {
         saved: Boolean,
         onSave: (Boolean) -> Unit,
     ) {
-        val savedString = stringResource(rowActionToStringRes(saved)).toLowerCase(Locale.current)
+        val savedString = stringResource(rowActionToStringRes(saved)).toLowerCase(LocalLocale.current)
         val secondaryText = stringResource(LR.string.settings_row_action_summary, savedString)
         SettingRadioDialogRow(
             primaryText = stringResource(LR.string.settings_row_action),
@@ -518,7 +518,7 @@ class PlaybackSettingsFragment : BaseFragment() {
         onSave: (Settings.UpNextAction) -> Unit,
     ) {
         val savedString =
-            stringResource(upNextActionToStringRes(saved)).toLowerCase(Locale.current)
+            stringResource(upNextActionToStringRes(saved)).toLowerCase(LocalLocale.current)
         val secondaryText = stringResource(LR.string.settings_up_next_swipe_summary, savedString)
         SettingRadioDialogRow(
             primaryText = stringResource(LR.string.settings_up_next_swipe),
@@ -548,7 +548,7 @@ class PlaybackSettingsFragment : BaseFragment() {
                 PodcastGrouping.None -> stringResource(LR.string.settings_podcast_episode_grouping_summary_none)
 
                 else -> {
-                    val selected = stringResource(saved.groupName).toLowerCase(Locale.current)
+                    val selected = stringResource(saved.groupName).toLowerCase(LocalLocale.current)
                     stringResource(LR.string.settings_podcast_episode_grouping_summary, selected)
                 }
             },

@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
@@ -110,6 +111,7 @@ internal class Media3SessionCallback(
             .add(SessionCommand(APP_ACTION_CHANGE_SPEED, Bundle.EMPTY))
             .add(SessionCommand(APP_ACTION_ARCHIVE, Bundle.EMPTY))
             .add(SessionCommand(APP_ACTION_PLAY_NEXT, Bundle.EMPTY))
+            .add(SessionCommand(APP_ACTION_ADD_BOOKMARK, Bundle.EMPTY))
             .add(SessionCommand(SessionCommand.COMMAND_CODE_SESSION_SET_RATING))
             .build()
 
@@ -145,6 +147,8 @@ internal class Media3SessionCallback(
 
             APP_ACTION_PLAY_NEXT -> launchCommandFuture("Play next") { playbackManager.playNextInQueue() }
 
+            APP_ACTION_ADD_BOOKMARK -> launchCommandFuture("Bookmark") { addBookmark(fromMediaAction = true) }
+
             else -> Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
         }
     }
@@ -168,7 +172,6 @@ internal class Media3SessionCallback(
             return Futures.immediateFuture(emptyList())
         }
 
-        val playSource = controller.toSource()
         val future = SettableFuture.create<List<MediaItem>>()
         scope.launch {
             commandMutex.withLock {
@@ -185,21 +188,26 @@ internal class Media3SessionCallback(
                         podcastManager.findPodcastByUuid(it.podcastUuid)
                     }
 
-                    val resolvedItem = buildEpisodeMediaItem(episode, podcast, mediaId)
-                    future.set(listOf(resolvedItem))
-
-                    if (playbackManager.getCurrentEpisode()?.uuid == episode.uuid) {
-                        playbackManager.playQueueSuspend(sourceView = playSource)
-                    } else {
-                        playbackManager.playNowSync(episode = episode, sourceView = playSource)
-                    }
+                    future.set(listOf(buildEpisodeMediaItem(episode, podcast, mediaId)))
                 } catch (e: Exception) {
-                    Timber.e(e, "Play from media ID failed")
+                    Timber.e(e, "Resolving media ID failed")
                     future.set(emptyList())
                 }
             }
         }
         return future
+    }
+
+    // Media3 follows onAddMediaItems with play(), so playback starts here rather than in both places
+    fun playMediaId(mediaId: String, sourceView: SourceView) {
+        launchCommand("Play from media ID") {
+            val episode = episodeManager.findEpisodeByUuid(AutoMediaId.fromMediaId(mediaId).episodeId)
+            if (episode == null || playbackManager.getCurrentEpisode()?.uuid == episode.uuid) {
+                playbackManager.playQueueSuspend(sourceView = sourceView)
+            } else {
+                playbackManager.playNowSync(episode = episode, sourceView = sourceView)
+            }
+        }
     }
 
     override fun onSetRating(
@@ -340,13 +348,17 @@ internal class Media3SessionCallback(
         return future
     }
 
+    private suspend fun addBookmark(fromMediaAction: Boolean) = withContext(Dispatchers.Main) {
+        val isAutoConnected = Util.isAndroidAutoConnectedFlow(contextProvider()).first()
+        bookmarkHelper.handleAddBookmarkAction(contextProvider(), isAutoConnected, fromMediaAction)
+    }
+
     private fun handleMediaButtonAction(action: HeadphoneAction) {
         when (action) {
             HeadphoneAction.ADD_BOOKMARK -> {
-                scope.launch(Dispatchers.Main) {
+                scope.launch {
                     try {
-                        val isAutoConnected = Util.isAndroidAutoConnectedFlow(contextProvider()).first()
-                        bookmarkHelper.handleAddBookmarkAction(contextProvider(), isAutoConnected)
+                        addBookmark(fromMediaAction = false)
                     } catch (e: Exception) {
                         Timber.e(e, "Add bookmark failed")
                     }
@@ -404,7 +416,10 @@ internal fun transportPlayerCommands(isAutomotive: Boolean): Player.Commands = P
         Player.COMMAND_STOP,
         Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
         Player.COMMAND_GET_METADATA,
+        Player.COMMAND_GET_TIMELINE,
+        Player.COMMAND_SEEK_TO_MEDIA_ITEM,
     )
+    // Steering wheel buttons send next/previous; the slotted skip buttons already hide them on screen
     .addIf(Player.COMMAND_SEEK_TO_NEXT, isAutomotive)
     .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, isAutomotive)
     .build()
@@ -427,8 +442,8 @@ internal fun buildEpisodeMediaItem(
     episode: BaseEpisode,
     podcast: Podcast?,
     mediaId: String = episode.uuid,
+    artworkUri: Uri? = resolveArtworkUri(episode, podcast),
 ): MediaItem {
-    val artworkUri = resolveArtworkUri(episode, podcast)
     return MediaItem.Builder()
         .setMediaId(mediaId)
         .setMediaMetadata(

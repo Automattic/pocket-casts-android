@@ -1,10 +1,9 @@
 #!/bin/bash -eu
 
-# Usage: should-skip-job.sh <job>
+# Usage: should-skip-job.sh <job> [diff-base]
 # Prints the reason to skip the job, or `false` to run it. Exits 0 either way, and 15 for invalid arguments.
 # `shared-pipeline-vars` exports the result as SKIP_<JOB TYPE>, used as the step's `skip:` (`false` runs the step).
-# Webhook PR and main builds can skip jobs. API and trigger builds of main can supply CI_CHANGED_FILES_BASE
-# to check all changes since that ancestor. Manual UI, scheduled, tagged and POCKET_CASTS_CI_FULL_BUILD=1 builds run.
+# With CI_FULL_BUILD=1 the toolkit gives the uploader no base, disabling file-based skips.
 
 run_job() { echo false; exit 0; }
 skip_job() { echo "$1"; exit 0; }
@@ -14,38 +13,7 @@ case "$job" in
   validation|unit-tests|instrumented-tests|lint|app-build|automotive-build|wear-build|tv-build) ;;
   *) echo "Unknown job type: $job" >&2; exit 15 ;;
 esac
-if [[ "${POCKET_CASTS_CI_FULL_BUILD:-}" == 1 || -n "${BUILDKITE_TAG:-}" ]]; then
-  run_job
-fi
-case "${BUILDKITE_SOURCE:-}" in
-  webhook) ;;
-  api|trigger_job)
-    [[ "${BUILDKITE_PULL_REQUEST:-}" == false && -n "${CI_CHANGED_FILES_BASE:-}" ]] || run_job
-    ;;
-  *) run_job ;;
-esac
-
-if [[ "${BUILDKITE_PULL_REQUEST:-}" =~ ^[0-9]+$ ]]; then
-  changed_files_command=(pr_changed_files)
-elif [[ "${BUILDKITE_PULL_REQUEST:-}" == false && "${BUILDKITE_BRANCH:-}" == main ]]; then
-  changed_files_command=(check_changed_files)
-  if [[ -z "${CI_CHANGED_FILES_BASE:-}" ]]; then
-    # The repo only allows squash merges: one parent and a subject ending in "(#123)". Other pushes,
-    # including merge commits pushed directly, run fully unless the caller supplies a base.
-    squash_subject='\(#[0-9]+\)$'
-    if git rev-parse --verify --quiet HEAD^2 >/dev/null || [[ ! "$(git log -1 --format=%s HEAD)" =~ $squash_subject ]]; then
-      run_job
-    fi
-  fi
-  base=${CI_CHANGED_FILES_BASE:-${CI_MAIN_PUSH_BASE:-}}
-  if [[ -n "$base" ]]; then
-    base=$(git rev-parse --quiet --verify --end-of-options "${base}^{commit}") || run_job
-    git merge-base --is-ancestor "$base" HEAD || run_job
-    changed_files_command+=(--base "$base")
-  fi
-else
-  run_job
-fi
+[[ -n ${2:-} ]] || run_job
 
 # Gradle configuration, Fastlane and gems are build inputs. The TV app also packages a .txt asset.
 SKIP_PATTERNS=(
@@ -88,5 +56,5 @@ esac
 
 # Empty diffs, errors and unknown paths run the job: skipping requires success.
 # Stdout is the skip decision, so keep any output of the helper out of it.
-"${changed_files_command[@]}" --all-match "${SKIP_PATTERNS[@]}" >&2 || run_job
+check_changed_files --base "$2" --all-match "${SKIP_PATTERNS[@]}" >&2 || run_job
 skip_job "No relevant files changed"
