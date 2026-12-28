@@ -14,6 +14,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -61,6 +62,16 @@ class SmartRulesEditor @AssistedInject constructor(
         .flatMapLatest { searchTerm -> podcastManager.findSubscribedFlow(searchTerm) }
         .stateIn(scope, SharingStarted.Lazily, initialValue = emptyList())
 
+    // Started eagerly so followed podcasts have usually loaded before the edit screen shows them.
+    val followedPodcastUuids = podcastManager.findSubscribedNoOrderFlow()
+        .map { podcasts -> podcasts.mapTo(mutableSetOf(), Podcast::uuid) }
+        .stateIn(scope, SharingStarted.Eagerly, initialValue = emptySet())
+
+    val selectedPodcastCount = combine(rulesFlow, followedPodcastUuids) { rules, followedUuids ->
+        val selectedUuids = (rules.podcasts as? SmartRules.PodcastsRule.Selected)?.uuids.orEmpty()
+        selectedUuids.count { uuid -> uuid in followedUuids }
+    }.stateIn(scope, SharingStarted.Eagerly, initialValue = 0)
+
     fun useAllPodcasts(shouldUse: Boolean) {
         _builderFlow.update { builder ->
             builder.copy(useAllPodcasts = shouldUse)
@@ -83,8 +94,7 @@ class SmartRulesEditor @AssistedInject constructor(
 
     fun selectAllPodcasts() {
         _builderFlow.update { builder ->
-            val uuids = followedPodcasts.value.mapTo(mutableSetOf(), Podcast::uuid)
-            builder.copy(selectedPodcasts = uuids)
+            builder.copy(selectedPodcasts = followedPodcastUuids.value)
         }
     }
 

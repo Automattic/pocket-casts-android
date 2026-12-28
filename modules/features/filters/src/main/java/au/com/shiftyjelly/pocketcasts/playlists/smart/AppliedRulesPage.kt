@@ -60,6 +60,7 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 internal fun AppliedRulesPage(
     playlistName: String,
     appliedRules: AppliedRules,
+    selectedPodcastCount: Int,
     availableEpisodes: List<PlaylistEpisode.Available>,
     starredEpisodeCount: Int,
     useEpisodeArtwork: Boolean,
@@ -95,6 +96,7 @@ internal fun AppliedRulesPage(
                         rules = activeRules,
                         starredEpisodeCount = starredEpisodeCount,
                         appliedRules = appliedRules,
+                        selectedPodcastCount = selectedPodcastCount,
                         showHeader = onCreatePlaylist == null,
                         onClickRule = onClickRule,
                     )
@@ -186,6 +188,7 @@ internal fun AppliedRulesPage(
 private fun ActiveRulesContent(
     rules: List<RuleType>,
     appliedRules: AppliedRules,
+    selectedPodcastCount: Int,
     starredEpisodeCount: Int,
     showHeader: Boolean,
     onClickRule: (RuleType) -> Unit,
@@ -205,6 +208,7 @@ private fun ActiveRulesContent(
         AppliedRulesColumn(
             rules = rules,
             appliedRules = appliedRules,
+            selectedPodcastCount = selectedPodcastCount,
             starredEpisodeCount = starredEpisodeCount,
             onClickRule = onClickRule,
         )
@@ -333,6 +337,7 @@ private fun AppliedRulesPageNoRulesPreview(
         AppliedRulesPage(
             playlistName = "Comedy",
             appliedRules = AppliedRules.Companion.Empty,
+            selectedPodcastCount = 0,
             availableEpisodes = emptyList(),
             starredEpisodeCount = 0,
             useEpisodeArtwork = false,
@@ -357,6 +362,7 @@ private fun AppliedRulesPageEpisodesPreview(
             appliedRules = AppliedRules.Companion.Empty.copy(
                 podcasts = PodcastsRule.Any,
             ),
+            selectedPodcastCount = 0,
             availableEpisodes = List(10) { index ->
                 PlaylistEpisode.Available(
                     PodcastEpisode(
@@ -390,6 +396,7 @@ private fun AppliedRulesPageNoEpisodesPreview(
             appliedRules = AppliedRules.Companion.Empty.copy(
                 podcasts = PodcastsRule.Any,
             ),
+            selectedPodcastCount = 0,
             availableEpisodes = emptyList(),
             starredEpisodeCount = 0,
             useEpisodeArtwork = false,

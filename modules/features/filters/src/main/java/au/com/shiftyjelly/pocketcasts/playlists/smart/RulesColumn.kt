@@ -53,13 +53,14 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 internal fun AppliedRulesColumn(
     rules: List<RuleType>,
     appliedRules: AppliedRules,
+    selectedPodcastCount: Int,
     starredEpisodeCount: Int,
     onClickRule: (RuleType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     RulesColumn(
         rules = rules,
-        description = { rule -> appliedRules.description(rule, starredEpisodeCount) },
+        description = { rule -> appliedRules.description(rule, selectedPodcastCount, starredEpisodeCount) },
         onClickRule = onClickRule,
         modifier = modifier,
     )
@@ -172,10 +173,14 @@ private fun RuleRow(
 
 @Composable
 @ReadOnlyComposable
-private fun AppliedRules.description(ruleType: RuleType, starredEpisodeCount: Int) = when (ruleType) {
+private fun AppliedRules.description(
+    ruleType: RuleType,
+    selectedPodcastCount: Int,
+    starredEpisodeCount: Int,
+) = when (ruleType) {
     RuleType.Podcasts -> when (podcasts) {
         is PodcastsRule.Any -> stringResource(LR.string.all)
-        is PodcastsRule.Selected -> podcasts.uuids.size.toString()
+        is PodcastsRule.Selected -> selectedPodcastCount.toString()
         null -> null
     }
 
@@ -281,6 +286,7 @@ private fun AppliedRulesColumnPreview(
                     shorterThan = 1.hours + 10.minutes,
                 ),
             ),
+            selectedPodcastCount = 0,
             starredEpisodeCount = 17,
             onClickRule = {},
         )

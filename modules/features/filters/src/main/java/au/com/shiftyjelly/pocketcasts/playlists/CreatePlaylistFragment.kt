@@ -75,6 +75,8 @@ internal class CreatePlaylistFragment : BaseDialogFragment() {
                 smartEpisodes = uiState.smartEpisodes,
                 smartStarredEpisodes = uiState.smartStarredEpisodes,
                 followedPodcasts = uiState.followedPodcasts,
+                followedPodcastUuids = uiState.followedPodcastUuids,
+                selectedPodcastCount = uiState.selectedPodcastCount,
                 starredEpisodeCount = uiState.starredEpisodeCount,
                 useEpisodeArtwork = uiState.useEpisodeArtwork,
                 podcastSearchState = viewModel.podcastSearchState.textState,
