@@ -26,8 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.DpOffset
@@ -111,7 +111,7 @@ private fun ReferralsClaimGuestPassBannerCard(
                         .weight(1f),
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    val language = Locale.current.language
+                    val language = LocalLocale.current.language
                     val textResId = if (language == "en") {
                         LR.string.referrals_claim_guess_pass_banner_card_title_english_only
                     } else {

@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -189,7 +190,7 @@ private fun EpisodeRowHeader(header: AnnotatedString, showVideoIcon: Boolean) {
             StatusIcon(IR.drawable.ic_video_small_fill, MaterialTheme.theme.colors.support01)
         }
         TextC70(
-            text = header.toUpperCase(),
+            text = header.toUpperCase(LocalLocale.current),
             maxLines = 1,
         )
     }

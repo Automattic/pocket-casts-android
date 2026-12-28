@@ -36,6 +36,7 @@ class SearchToolbarTest {
         setContent(query = "", onQueryChange = { queries += it })
 
         composeTestRule.onNode(hasSetTextAction()).performTextInput("abc")
+        composeTestRule.waitForIdle()
 
         assertEquals(listOf("abc"), queries)
     }

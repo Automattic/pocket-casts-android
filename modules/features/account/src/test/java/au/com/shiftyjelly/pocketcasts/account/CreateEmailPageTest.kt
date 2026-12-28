@@ -32,6 +32,7 @@ class CreateEmailPageTest {
         composeTestRule.onNodeWithText("Password must be at least 6 characters").assertExists()
         composeTestRule.onNodeWithText("Next").assertIsEnabled().performClick()
         composeTestRule.onNodeWithText("test@example.com").performTextInput("a")
+        composeTestRule.waitForIdle()
 
         assertEquals(1, clicks)
         assertEquals(listOf("atest@example.com"), emails)
