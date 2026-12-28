@@ -2,9 +2,10 @@
 
 set -euo pipefail
 
-# Scan the phone APKs from assembleRelease or the AAB about to be uploaded to Play.
+# Scan phone release APKs (assembled locally or signed by Play) and Play bundles.
 # Usage: .buildkite/commands/scan-phone-release.sh path/to/app-release.aab [more packages...]
 # Pass --check to check that the scanner is installed before starting a build.
+# Requires the Android-capable CI toolkit, Android SDK Build Tools, zip and unzip.
 # Returns the scanner status (0 approved, 1 new finding, 2 incomplete scan).
 
 scanner=scan_shipped_secrets

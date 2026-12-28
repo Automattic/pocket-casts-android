@@ -1,4 +1,9 @@
-#!/bin/bash -eu
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# Build one Android module on a release agent, e.g. `assemble-release-apk.sh app`.
+# Only upload phone APKs after all pass. Propagate a failed build or scan to CI.
 
 APP="${1:?Expected an app module: app, automotive, wear, or tv}"
 GRADLE_PROPERTIES=(-PskipSentryProguardMappingUpload=true)
