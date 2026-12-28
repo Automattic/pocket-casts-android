@@ -90,3 +90,5 @@ The release lane scans the phone AAB before uploading it to Play. It then downlo
 If the **Play-signed APK** fails, the phone AAB is already a draft in Play Console. The lane stops before uploading the other apps or creating the GitHub release. Leave the draft unpublished and check its version code before retrying. Play [requires a new version code](https://developer.android.com/studio/publish/versioning#appversioning) for a replacement upload.
 
 For exit code 1, review each finding with the app owner. Remove unexpected credentials and record only confirmed exceptions in `.buildkite/shipped-secrets-baseline.yml`. For exit code 2, fix the incomplete scan before rebuilding.
+
+Changing the `AppDatabase` version changes two approved digests. The comments in that file explain how to update them.
