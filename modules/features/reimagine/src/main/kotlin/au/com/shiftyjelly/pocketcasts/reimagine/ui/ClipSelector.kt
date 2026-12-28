@@ -669,6 +669,8 @@ private fun HhMmSsTextInput(
     }
 }
 
+// TODO: Migrate to the state-based text field, the separator and padding need an OutputTransformation
+@Suppress("DEPRECATION")
 @Composable
 private fun TimeTextField(
     value: Duration,
@@ -722,6 +724,7 @@ private class DurationFormatter(
     val componentToDuration: (Long) -> Duration,
 )
 
+@Suppress("DEPRECATION")
 private class HHMmSsVisualTransformation(
     private val showSeparator: Boolean,
 ) : VisualTransformation {

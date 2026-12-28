@@ -161,10 +161,11 @@ class ChatFeedbackViewModel @Inject constructor(
         const val IS_SUBMITTED_KEY = "is_submitted"
         const val REASON_KEY = "reason"
         const val DETAILS_KEY = "details"
-        const val MAX_DETAILS_LENGTH = 1000
         const val LOG_TAG = "EpisodeChat"
     }
 }
+
+internal const val MAX_DETAILS_LENGTH = 1000
 
 private val ChatFeedbackReason.analyticsValue
     get() = when (this) {
