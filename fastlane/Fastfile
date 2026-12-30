@@ -578,11 +578,13 @@ platform :android do
     # Check local repo status
     ensure_git_status_clean unless is_ci
 
-    release_assets = []
-
+    # Play consumes a version code on upload, even for drafts. Check all bundles first.
     APPS.each do |app|
       build_bundle(app: app, version: version, build_code: build_code)
+    end
 
+    release_assets = []
+    APPS.each do |app|
       aab_artifact_path = aab_artifact_path(app, version)
       UI.user_error!("Unable to find a build artifact at #{aab_artifact_path}") unless File.file?(aab_artifact_path)
 

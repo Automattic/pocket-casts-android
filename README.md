@@ -85,7 +85,7 @@ Without them, release packaging fails rather than producing an unsigned build.
 
 ### If a release scan fails
 
-The release lane scans each app bundle before uploading it to Play. It then downloads the universal APK signed by Play and scans that file before sharing it through Buildkite or GitHub.
+The release lane scans all four app bundles before uploading any of them to Play. It then downloads the universal APK signed by Play and scans that file before sharing it through Buildkite or GitHub.
 
 If the **Play-signed APK** fails, that app bundle is already a draft in Play Console. The lane stops before uploading any remaining apps or creating the GitHub release. Leave the draft unpublished and check its version code before retrying. Play [requires a new version code](https://developer.android.com/studio/publish/versioning#appversioning) for a replacement upload.
 

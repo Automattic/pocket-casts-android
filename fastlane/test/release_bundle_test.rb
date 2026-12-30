@@ -95,27 +95,29 @@ class ReleaseBundleTest < Minitest::Test
     refute_path_exists File.dirname(@signed_apk)
   end
 
-  def test_explicit_bash_invocation_cannot_upload_a_rejected_wear_apk
+  def test_explicit_bash_invocation_cannot_upload_a_rejected_apk
     commands = File.join(@dir, 'commands')
     FileUtils.mkdir_p(commands)
     script = 'assemble-release-apk.sh'
     FileUtils.cp([SCANNER, File.join(File.dirname(SCANNER), script)], commands)
-    FileUtils.mkdir_p(File.join(@dir, 'shipped-secrets'))
-    File.write(File.join(@dir, 'shipped-secrets', 'wear.yml'), '[]')
-    apk = 'wear/build/outputs/apk/release/watch app.apk'
-    FileUtils.mkdir_p(File.join(@dir, File.dirname(apk)))
-    FileUtils.touch(File.join(@dir, apk))
+    FileUtils.cp_r(File.expand_path('../../.buildkite/shipped-secrets', __dir__), @dir)
     %w[commands/restore-cache.sh commands/install-secrets.sh install_gems gradlew].each { |name| File.symlink('/usr/bin/true', File.join(@dir, name)) }
     agent = File.join(@dir, 'buildkite-agent')
     File.write(agent, "#!/bin/sh\necho \"$4\" >> uploads\n")
     File.chmod(0o755, agent)
-    env = { 'A8C_CI_TOOLKIT_PLUGIN_DIR' => @dir, 'PATH' => "#{@dir}:#{ENV.fetch('PATH')}", 'BUILDKITE' => 'true', 'EXPECTED_PACKAGE' => apk }
+    env = { 'A8C_CI_TOOLKIT_PLUGIN_DIR' => @dir, 'PATH' => "#{@dir}:#{ENV.fetch('PATH')}", 'BUILDKITE' => 'true' }
     uploads = File.join(@dir, 'uploads')
-    [1, 2, 0].each do |code|
-      install_scanner(code)
-      output, status = Open3.capture2e(env, 'bash', File.join(commands, script), 'wear', chdir: @dir)
-      assert_equal code, status.exitstatus, output
-      code.zero? ? assert_equal(apk, File.read(uploads).chomp) : refute_path_exists(uploads)
+    %w[app wear automotive tv].each do |app|
+      apk = "#{app}/build/outputs/apk/release/test app.apk"
+      FileUtils.mkdir_p(File.join(@dir, File.dirname(apk)))
+      FileUtils.touch(File.join(@dir, apk))
+      [1, 2, 0].each do |code|
+        install_scanner(code)
+        output, status = Open3.capture2e(env.merge('EXPECTED_PACKAGE' => apk), 'bash', File.join(commands, script), app, chdir: @dir)
+        assert_equal code, status.exitstatus, output
+        code.zero? ? assert_equal(apk, File.read(uploads).chomp) : refute_path_exists(uploads)
+      end
+      File.delete(uploads)
     end
   end
 end
