@@ -1,2 +1,63 @@
-# Approve only values the Pocket Casts team has confirmed are safe to ship.
-[]
+# Pocket Casts Automotive release scan. Each entry covers one detector and one exact value.
+# Review what a new match allows before adding its digest.
+
+# Crash reporting
+- detector: URLWithCredentials
+  digest: "dd98cad5fcf730ad"
+  reason: Sentry event submission URL with a public client key and no password.
+
+# Database schemas
+- detector: BareHexKey
+  digest: "6093c8d22c98a674"
+  reason: Room schema hash for AppDatabase v140.
+- detector: BareHexKey
+  digest: "d2d29603de697a2f"
+  reason: Room schema hash for AppDatabase v140.
+- detector: BareHexKey
+  digest: "7987482088ea2bdf"
+  reason: Room schema hash for WorkManager WorkDatabase.
+- detector: BareHexKey
+  digest: "f63a8b4be82f6a80"
+  reason: Room schema hash for WorkManager WorkDatabase.
+- detector: BareHexKey
+  digest: "9a23c8c5a89583c1"
+  reason: Room schema hash for encryptedlogging EncryptedLogDatabase.
+- detector: BareHexKey
+  digest: "e0c86b455cd9e32d"
+  reason: Room schema hash for encryptedlogging EncryptedLogDatabase.
+
+# Firebase
+- detector: GoogleGeminiAPIKey
+  digest: "d7828de6f2f15679"
+  reason: Same Firebase client key and Android application ID as the phone app. The team restricted the release key to Firebase APIs under AINFRA-2231.
+
+# Library constants
+- detector: BareHexKey
+  digest: "e429aceb421f962a"
+  reason: JNA API checksum embedded in libjnidispatch.so.
+
+# OkHttp certificate blocklist
+- detector: BareHexKey
+  digest: "344984c9e3ce1f00"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "46b57b73581f205f"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "568af9c39c49f081"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "5c117c419c89dc2c"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "7671bea6a247b63a"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "83998e664c63ff83"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "9fd7227b8b8a8b0c"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "d980a25fe4040074"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
