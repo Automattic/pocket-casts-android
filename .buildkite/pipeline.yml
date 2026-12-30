@@ -114,7 +114,8 @@ steps:
         skip: "$SKIP_AUTOMOTIVE_BUILD"
         plugins: [ $CI_TOOLKIT ]
         artifact_paths:
-          - "**/build/outputs/apk/**/*"
+          - "automotive/build/outputs/apk/release/output-metadata.json"
+          - "automotive/build/outputs/apk/release/baselineProfiles/**/*.dm"
         notify:
           - github_commit_status:
               context: buildkite/pocket-casts-android/assemble-automotive-release-apk
@@ -125,7 +126,8 @@ steps:
         skip: "$SKIP_WEAR_BUILD"
         plugins: [ $CI_TOOLKIT ]
         artifact_paths:
-          - "**/build/outputs/apk/**/*"
+          - "wear/build/outputs/apk/release/output-metadata.json"
+          - "wear/build/outputs/apk/release/baselineProfiles/**/*.dm"
         notify:
           - github_commit_status:
               context: buildkite/pocket-casts-android/assemble-wear-release-apk
@@ -136,7 +138,8 @@ steps:
         skip: "$SKIP_TV_BUILD"
         plugins: [ $CI_TOOLKIT ]
         artifact_paths:
-          - "**/build/outputs/apk/**/*"
+          - "tv/build/outputs/apk/release/output-metadata.json"
+          - "tv/build/outputs/apk/release/baselineProfiles/**/*.dm"
 
     ##########
     # Optional Prototype Builds

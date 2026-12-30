@@ -3,7 +3,7 @@
 set -euo pipefail
 
 # Build one Android module on a release agent, e.g. `assemble-release-apk.sh app`.
-# Only upload phone APKs after all pass. Propagate a failed build or scan to CI.
+# Only upload APKs after all pass. Propagate a failed build or scan to CI.
 
 APP="${1:?Expected an app module: app, automotive, wear, or tv}"
 GRADLE_PROPERTIES=(-PskipSentryProguardMappingUpload=true)
@@ -16,9 +16,7 @@ case "$APP" in
 esac
 
 commands_dir="$(dirname "${BASH_SOURCE[0]}")"
-if [[ "$APP" == app ]]; then
-  "$commands_dir/scan-phone-release.sh" --check
-fi
+"$commands_dir/scan-release.sh" "$APP" --check
 
 "$commands_dir/restore-cache.sh"
 
@@ -32,14 +30,12 @@ echo "--- ⚙️ Building release variant"
 
 ./gradlew "$APP:assembleRelease" "${GRADLE_PROPERTIES[@]}"
 
-if [[ "$APP" == app ]]; then
-  apks=(app/build/outputs/apk/release/*.apk)
-  "$commands_dir/scan-phone-release.sh" "${apks[@]}"
+apks=("$APP"/build/outputs/apk/release/*.apk)
+"$commands_dir/scan-release.sh" "$APP" "${apks[@]}"
 
-  # Buildkite's automatic artifact collection also runs after a failed scan.
-  if [[ "${BUILDKITE:-}" == true ]]; then
-    for apk in "${apks[@]}"; do
-      buildkite-agent artifact upload --literal "$apk"
-    done
-  fi
+# Buildkite's automatic artifact collection also runs after a failed scan.
+if [[ "${BUILDKITE:-}" == true ]]; then
+  for apk in "${apks[@]}"; do
+    buildkite-agent artifact upload --literal "$apk"
+  done
 fi

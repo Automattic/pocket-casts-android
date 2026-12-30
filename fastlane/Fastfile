@@ -617,7 +617,7 @@ platform :android do
   # @param app [String] The Android app to build (i.e. 'app', 'automotive', 'tv', or 'wear')
   lane :build_bundle do |app:, version: version_name_current, build_code: build_code_current|
     scanner = release_scanner(app)
-    sh(scanner, '--check') if scanner
+    sh(*scanner, '--check')
 
     aab_artifact_path = aab_artifact_path(app, version)
     gradle_properties = gradle_properties_for_app(app: app)
@@ -857,7 +857,7 @@ platform :android do
   # Utils
   #####################################################################################
   def release_scanner(app)
-    File.join(PROJECT_ROOT_FOLDER, '.buildkite/commands/scan-phone-release.sh') if app == APPS_APP
+    [File.join(PROJECT_ROOT_FOLDER, '.buildkite/commands/scan-release.sh'), app]
   end
 
   def aab_artifact_path(app, version)
