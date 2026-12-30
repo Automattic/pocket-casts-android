@@ -94,7 +94,7 @@ class SmartRulesEditor @AssistedInject constructor(
 
     fun selectAllPodcasts() {
         _builderFlow.update { builder ->
-            builder.copy(selectedPodcasts = followedPodcastUuids.value)
+            builder.copy(selectedPodcasts = builder.selectedPodcasts + followedPodcastUuids.value)
         }
     }
 

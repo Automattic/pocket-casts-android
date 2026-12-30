@@ -57,7 +57,7 @@ class SmartRulesEditorTest {
     }
 
     @Test
-    fun `select all picks every followed podcast while searching`() = runTest {
+    fun `select all picks every followed podcast while searching and keeps unfollowed picks`() = runTest {
         val editor = SmartRulesEditor(
             playlistManager = FakePlaylistManager(),
             podcastManager = mock {
@@ -65,7 +65,7 @@ class SmartRulesEditorTest {
                 on { findSubscribedNoOrderFlow() } doReturn flowOf(listOf(Podcast(uuid = "id-1"), Podcast(uuid = "id-2")))
             },
             scope = backgroundScope,
-            initialBuilder = RulesBuilder.Empty,
+            initialBuilder = RulesBuilder.Empty.copy(selectedPodcasts = setOf("id-unfollowed")),
             initialAppliedRules = AppliedRules.Empty,
             sortType = PlaylistEpisodeSortType.NewestToOldest,
             podcastSearchState = SearchFieldState(initialText = "One"),
@@ -74,6 +74,6 @@ class SmartRulesEditorTest {
 
         editor.selectAllPodcasts()
 
-        assertEquals(setOf("id-1", "id-2"), editor.builderFlow.value.selectedPodcasts)
+        assertEquals(setOf("id-unfollowed", "id-1", "id-2"), editor.builderFlow.value.selectedPodcasts)
     }
 }
