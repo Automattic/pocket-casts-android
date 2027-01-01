@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-Translation-Revision-Date: 2026-11-24 22:58:08+0000
+Translation-Revision-Date: 2026-12-22 13:58:44+0000
 Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);
 Generator: GlotPress/2.4.0-alpha
 Language: ru
 -->
 <resources>
+    <string name="episode_moved_to_bottom_of_up_next">Перемещено в конец списка «В очереди»</string>
+    <string name="episode_moved_to_top_of_up_next">Перемещено в начало списка «В очереди»</string>
+    <string name="episode_removed_from_up_next_undo">Отмена</string>
+    <string name="podcasts_in_up_next">В списке «В очереди»</string>
+    <string name="settings_media_actions_show_subtitle_automotive">Отображение пользовательских действий с медиафайлами в соответствующих уведомлениях в Android 13+, Android Auto и Android Automotive.</string>
+    <string name="settings_media_actions_prioritize_subtitle_top_count">Ваши основные действия (%1$d) отображаются в Android Auto и Android Automotive. Уведомления на телефоне отображаются в том количестве, которое помещается на экране, начиная сверху.</string>
+    <string name="tv_files_empty_subtitle">Файлы, загружаемые в Pocket Casts с телефона или из Интернета, будут отображаться здесь</string>
+    <string name="tv_files_empty_title">Файлов нет</string>
+    <string name="episode_chat_tooltip_ask_anything">Спросить о чём-либо в этом выпуске</string>
     <string name="onboarding_upgrade_regular_price">Обычная цена %1$s</string>
     <string name="onboarding_upgrade_intro_offer_renewal">Регулярные платежи в %1$s по истечении 1 года (%2$s).</string>
     <string name="onboarding_upgrade_intro_offer_claim">Получить скидку %1$d %%</string>
@@ -13,7 +22,6 @@ Language: ru
     <string name="onboarding_upgrade_intro_offer_tag">Ограниченное по времени предложение</string>
     <string name="onboarding_upgrade_intro_offer_price">%1$s первый год</string>
     <string name="onboarding_upgrade_intro_offer_badge">Скидка %1$d %%</string>
-    <string name="episode_chat_tooltip_message">Или задайте любой вопрос об этом.</string>
     <string name="chat_jumping_to_time">Переход к %1$s…</string>
     <string name="chat_jumped_to_time">Перейти к %1$s</string>
     <string name="playback_2026_sheet_button">Просмотреть мою историю прослушиваний за 2026 год</string>

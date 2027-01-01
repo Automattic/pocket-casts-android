@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-Translation-Revision-Date: 2026-11-24 09:54:54+0000
+Translation-Revision-Date: 2026-12-22 09:55:46+0000
 Plural-Forms: nplurals=1; plural=0;
 Generator: GlotPress/2.4.0-alpha
 Language: ja_JP
 -->
 <resources>
+    <string name="episode_moved_to_bottom_of_up_next">「次のエピソード」の一番下に移動しました</string>
+    <string name="episode_moved_to_top_of_up_next">「次のエピソード」の一番上に移動しました</string>
+    <string name="episode_removed_from_up_next_undo">元に戻す</string>
+    <string name="podcasts_in_up_next">「次のエピソード」内</string>
+    <string name="settings_media_actions_show_subtitle_automotive">Android 13以降のメディア通知、Android Auto、Android Automotive でカスタムメディアアクションを表示します。</string>
+    <string name="settings_media_actions_prioritize_subtitle_top_count">Android Auto と Android Automotive で上位%1$d件のアクションが表示されます。 スマートフォンの通知は一番上から収まる分のみ表示されます。</string>
+    <string name="tv_files_empty_subtitle">スマートフォンまたはウェブから Pocket Casts にアップロードしたファイルがここに表示されます</string>
+    <string name="tv_files_empty_title">ファイルなし</string>
+    <string name="episode_chat_tooltip_ask_anything">このエピソードの内容について尋ねる</string>
     <string name="onboarding_upgrade_regular_price">標準価格 %1$s</string>
     <string name="onboarding_upgrade_intro_offer_renewal">初年 (%2$s) 後、%1$sの定期支払い</string>
     <string name="onboarding_upgrade_intro_offer_claim">%1$d%% オフを取得</string>
@@ -13,7 +22,6 @@ Language: ja_JP
     <string name="onboarding_upgrade_intro_offer_tag">時間限定オファー</string>
     <string name="onboarding_upgrade_intro_offer_price">%1$s (最初の1年)</string>
     <string name="onboarding_upgrade_intro_offer_badge">%1$d%% オフ</string>
-    <string name="episode_chat_tooltip_message">または、それについて尋ねます。</string>
     <string name="chat_jumping_to_time">%1$sに移動中…</string>
     <string name="chat_jumped_to_time">%1$sに移動しました</string>
     <string name="playback_2026_sheet_button">マイプレイバック2026を表示</string>

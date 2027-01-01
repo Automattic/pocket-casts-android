@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-Translation-Revision-Date: 2026-11-24 09:58:53+0000
+Translation-Revision-Date: 2026-12-22 09:58:54+0000
 Plural-Forms: nplurals=1; plural=0;
 Generator: GlotPress/2.4.0-alpha
 Language: ko_KR
 -->
 <resources>
+    <string name="episode_moved_to_bottom_of_up_next">다음 재생 항목 맨 아래로 이동함</string>
+    <string name="episode_moved_to_top_of_up_next">다음 재생 항목 맨 위로 이동함</string>
+    <string name="episode_removed_from_up_next_undo">되돌리기</string>
+    <string name="podcasts_in_up_next">다음 재생 항목에서</string>
+    <string name="settings_media_actions_show_subtitle_automotive">Android 13 미디어 알림, Android Auto, Android Automotive에 사용자 정의 미디어 작업을 표시합니다.</string>
+    <string name="settings_media_actions_prioritize_subtitle_top_count">상위 %1$d개 활동이 Android Auto와 Android Automotive에 표시됩니다. 전화 알림은 맨 위부터 해당하는 만큼 표시됩니다.</string>
+    <string name="tv_files_empty_subtitle">스마트폰 또는 웹에서 Pocket Casts에 업로드하는 파일이 여기에 표시됩니다.</string>
+    <string name="tv_files_empty_title">파일 없음</string>
+    <string name="episode_chat_tooltip_ask_anything">이 에피소드와 관련된 무엇이든 물어보기</string>
     <string name="onboarding_upgrade_regular_price">정가 %1$s</string>
     <string name="onboarding_upgrade_intro_offer_renewal">1년 후부터 %1$s이 반복 결제됩니다(%2$s).</string>
     <string name="onboarding_upgrade_intro_offer_claim">%1$d%% 할인 받기</string>
@@ -13,7 +22,6 @@ Language: ko_KR
     <string name="onboarding_upgrade_intro_offer_tag">한시적 행사</string>
     <string name="onboarding_upgrade_intro_offer_price">첫해 %1$s</string>
     <string name="onboarding_upgrade_intro_offer_badge">%1$d%% 할인</string>
-    <string name="episode_chat_tooltip_message">또는 무엇이든 물어보세요.</string>
     <string name="chat_jumping_to_time">%1$s(으)로 이동 중…</string>
     <string name="chat_jumped_to_time">%1$s(으)로 이동했습니다</string>
     <string name="playback_2026_sheet_button">2026년 나의 청취한 목록 보기</string>
