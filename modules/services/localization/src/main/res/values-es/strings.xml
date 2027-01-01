@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-Translation-Revision-Date: 2026-11-24 14:58:07+0000
+Translation-Revision-Date: 2026-12-22 11:55:19+0000
 Plural-Forms: nplurals=2; plural=n != 1;
 Generator: GlotPress/2.4.0-alpha
 Language: es
 -->
 <resources>
+    <string name="episode_moved_to_bottom_of_up_next">Se ha movido al final de A continuación</string>
+    <string name="episode_moved_to_top_of_up_next">Se ha movido al principio de A continuación</string>
+    <string name="episode_removed_from_up_next_undo">Deshacer</string>
+    <string name="podcasts_in_up_next">En A continuación</string>
+    <string name="settings_media_actions_show_subtitle_automotive">Muestra acciones de multimedia personalizadas en las notificaciones de contenido multimedia de Android 13 y versiones posteriores, Android Auto y Android Automotive.</string>
+    <string name="settings_media_actions_prioritize_subtitle_top_count">Tus %1$d acciones principales se muestran en Android Auto y Android Automotive. Las notificaciones telefónicas muestran tantas como caben, empezando por la parte superior.</string>
+    <string name="tv_files_empty_subtitle">Los archivos que subas a Pocket Casts desde tu teléfono o desde la web aparecerán aquí</string>
+    <string name="tv_files_empty_title">No hay archivos</string>
+    <string name="episode_chat_tooltip_ask_anything">Pregunta lo que quieras sobre este episodio</string>
     <string name="onboarding_upgrade_regular_price">Precio normal %1$s</string>
     <string name="onboarding_upgrade_intro_offer_renewal">Pagos recurrentes de %1$s después del primer año (%2$s).</string>
     <string name="onboarding_upgrade_intro_offer_claim">Obtener un %1$d%% de descuento</string>
@@ -13,7 +22,6 @@ Language: es
     <string name="onboarding_upgrade_intro_offer_tag">Oferta por tiempo limitado</string>
     <string name="onboarding_upgrade_intro_offer_price">%1$s primer año</string>
     <string name="onboarding_upgrade_intro_offer_badge">%1$d%% de descuento</string>
-    <string name="episode_chat_tooltip_message">O pregunta cualquier cosa sobre el episodio.</string>
     <string name="chat_jumping_to_time">Saltando a las %1$s…</string>
     <string name="chat_jumped_to_time">Ha saltado a las %1$s</string>
     <string name="playback_2026_sheet_button">Ver mi reproducción de 2026</string>

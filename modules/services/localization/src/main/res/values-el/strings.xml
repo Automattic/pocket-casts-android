@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-Translation-Revision-Date: 2026-11-25 10:55:24+0000
+Translation-Revision-Date: 2026-12-08 11:30:49+0000
 Plural-Forms: nplurals=2; plural=n != 1;
 Generator: GlotPress/2.4.0-alpha
 Language: el_GR
 -->
 <resources>
+    <string name="tv_files_empty_title">Κανένα αρχείο</string>
+    <string name="tv_files_empty_subtitle">Τα αρχεία που ανεβάζεις στο Pocket Casts από το κινητό σου ή από τον ιστό θα εμφανίζονται εδώ</string>
+    <string name="episode_chat_tooltip_ask_anything">Ρώτα οτιδήποτε για το επεισόδιο</string>
     <string name="onboarding_upgrade_regular_price">Κανονική τιμή %1$s</string>
     <string name="onboarding_upgrade_intro_offer_renewal">Επαναλαμβανόμενες πληρωμές στα %1$s μετά από 1 έτος (%2$s).</string>
     <string name="onboarding_upgrade_intro_offer_claim">Διεκδίκησε έκπτωση %1$d%%</string>
@@ -13,16 +16,19 @@ Language: el_GR
     <string name="onboarding_upgrade_intro_offer_tag">Προσφορά περιορισμένου χρόνου</string>
     <string name="onboarding_upgrade_intro_offer_price">%1$s το πρώτο έτος</string>
     <string name="onboarding_upgrade_intro_offer_badge">Έκπτωση %1$d%%</string>
-    <string name="episode_chat_tooltip_message">Ή ρώτησε οτιδήποτε σχετικά με αυτό.</string>
     <string name="chat_jumping_to_time">Μετάβαση στο %1$s…</string>
     <string name="chat_jumped_to_time">Έγινε μετάβαση στο %1$s</string>
     <string name="playback_2026_sheet_description">Όσα άκουσες. Τα podcast που αγάπησες. Και όσα σε ξεχωρίζουν ως ακροατή. Η χρονιά σου στο Pocket Casts είναι εδώ.</string>
     <string name="playback_2026_banner_description">Ανακάλυψε τα στατιστικά ακρόασής σου, τι είδους ακροατής είσαι και πολλά άλλα.</string>
+    <string name="playback_2026_sheet_button">Προβολή του Η Αναπαραγωγή μου 2026</string>
+    <string name="playback_2026_banner_title">Η Αναπαραγωγή 2026 είναι εδώ!</string>
+    <string name="chapters_generated_none_message">Δεν μπορέσαμε να δημιουργήσουμε κεφάλαια για αυτό το επεισόδιο.</string>
     <string name="chapters_generated_none_title">Δεν υπάρχουν κεφάλαια για αυτό το επεισόδιο</string>
     <string name="chapters_generated_generating_note">Αυτό μπορεί να διαρκέσει κάμποσο για μεγαλύτερα επεισόδια. Τα κεφάλαια θα εμφανιστούν στη συσκευή αναπαραγωγής όταν είναι έτοιμα.</string>
     <string name="chapters_generated_generating">Δημιουργία κεφαλαίων…</string>
     <string name="chapters_generated_ai_note">Τα κεφάλαια δημιουργούνται με χρήση ΤΝ και ενδέχεται να μην είναι απόλυτα ακριβή.</string>
     <string name="chapters_generated_generate">Δημιουργία κεφαλαίων</string>
+    <string name="chapters_generated_none_yet_message">Δημιούργησε κεφάλαια και πήγαινε απευθείας στο σημείο που θέλεις.</string>
     <string name="chapters_generated_none_yet_title">Δεν υπάρχουν κεφάλαια ακόμη</string>
     <string name="chat_playback_position">Θέση αναπαραγωγής</string>
     <string name="settings_generated_chapters_summary">Όταν ένα επεισόδιο δεν έχει δικά του κεφάλαια, το Pocket Casts θα τα δημιουργεί αυτόματα για εσένα.</string>
@@ -32,10 +38,12 @@ Language: el_GR
     <string name="podcasts_menu_played_podcasts">Αναπαραγμένα podcast</string>
     <string name="chapters_generated_upsell_button">Απόκτησε δημιουργημένα κεφάλαια</string>
     <string name="chapters_generated_upsell_title">Αυτόματα δημιουργημένα κεφάλαια</string>
+    <string name="chapters_generated_upsell_message">Με το Pocket Casts Plus, τέλος το ψάξιμο. Πήγαινε απευθείας στο σημείο που σε ενδιαφέρει.</string>
     <string name="chapters_generated_turn_on">Ενεργοποίηση</string>
     <string name="chapters_generated_off_title">Τα δημιουργημένα κεφάλαια είναι απενεργοποιημένα</string>
     <string name="chapters_generated_undo">Αναίρεση</string>
     <string name="chapters_generated_turned_off">Τα δημιουργημένα κεφάλαια απενεργοποιήθηκαν</string>
+    <string name="chapters_generated_off_message">Ενεργοποίησέ τα ξανά για να πας απευθείας στο σημείο που σε ενδιαφέρει.</string>
     <string name="chapters_generated_turn_off">Απενεργοποίηση δημιουργημένων κεφαλαίων</string>
     <string name="chat_loading_still_working">Ακόμα το επεξεργάζομαι…</string>
     <string name="chat_loading_writing_answer">Σύνταξη της απάντησής σου</string>
@@ -189,6 +197,7 @@ Language: el_GR
     <string name="tv_playlist_play_all_play_without_saving">Αναπαραγωγή χωρίς αποθήκευση</string>
     <string name="tv_playlist_play_all_save_and_play">Αποθήκευση και αναπαραγωγή</string>
     <string name="tv_playlist_play_all_clear_up_next_message">Μπορούμε να αποθηκεύσουμε την τρέχουσα λίστα Επόμενο ως\u00A0λίστα αναπαραγωγής</string>
+    <string name="tv_playlist_play_all_clear_up_next_title">Αυτό θα εκκαθαρίσει τη λίστα Επόμενο</string>
     <string name="tv_archive_confirmation_title">Αρχειοθέτηση επεισοδίου;</string>
     <string name="tv_mark_played_confirmation_title">Σημείωση ως παιγμένο;</string>
     <string name="tv_stop_playback_confirmation_message">Αυτό θα διακόψει την τρέχουσα αναπαραγωγή.</string>
@@ -272,6 +281,8 @@ Language: el_GR
     <string name="sort_longest_to_shortest">Από το μεγαλύτερο στο συντομότερο</string>
     <string name="sort_shortest_to_longest">Από το συντομότερο στο μεγαλύτερο</string>
     <string name="synced_transcripts_whats_new_button_note">Οι συγχρονισμένες μεταγραφές είναι διαθέσιμες μόνο για πρόσφατα επεισόδια.</string>
+    <string name="synced_transcripts_whats_new_message">Διάβασε γρήγορα, μη χάνεις τίποτα. Το όνομα που προσπέρασες, το βιβλίο που πρότειναν, το στατιστικό που ήθελες — πάτα τη λέξη, γύρνα πίσω.</string>
+    <string name="synced_transcripts_whats_new_title">Διάβαζε παράλληλα. Ακόμα και στο 2x.</string>
     <string name="settings_beta_features_sort_release_date">Ημερομηνία κυκλοφορίας (νεότερα πρώτα)</string>
     <string name="settings_beta_features_sort_name">Όνομα (Α–Ω)</string>
     <string name="settings_beta_features_sort">Ταξινόμηση λειτουργιών beta</string>
@@ -332,6 +343,7 @@ Language: el_GR
     <string name="profile_last_refresh_at">Τελευταία ανανέωση: %s</string>
     <string name="profile_just_now">Μόλις τώρα</string>
     <string name="referrals_claim_guest_pass_description_installment">Δωρεάν για %1$s, στη συνέχεια %2$s/μήνα για %3$d μήνες. Συνολική δέσμευση: %4$s για 1 έτος.</string>
+    <string name="winback_claimed_offer_message_6">Ευχαριστούμε που επέλεξες το Pocket Casts. Το πρόγραμμα 12 μηνιαίων δόσεων με έκπτωση ξεκινά μετά την τρέχουσα περίοδο χρέωσης.</string>
     <string name="winback_claimed_offer_message_5">Έκπτωση 50% για το επόμενο έτος με μηνιαίες πληρωμές!</string>
     <string name="winback_offer_free_offer_installment_description">Εξασφάλισε έναν χρόνο Pocket Casts Plus στη μισή τιμή με 12 μηνιαίες πληρωμές των %1$s. Το πρόγραμμα δόσεων με έκπτωση ξεκινά μετά τη λήξη του τρέχοντος προγράμματός σου.</string>
     <string name="winback_offer_free_offer_installment_title">Απόκτησε έκπτωση 50%% για το επόμενο έτος — πλήρωσε μόνο %1$s/μήνα και εξοικονόμησε %2$s</string>
@@ -379,6 +391,7 @@ Language: el_GR
     <string name="player_notification_skip_back_seconds">Πίσω %d δευτερόλεπτα</string>
     <string name="set_volume">Ορισμός έντασης</string>
     <string name="eoy_story_top_podcasts_title">Οι άλλες σταθερές επιλογές σου</string>
+    <string name="eoy_story_top_podcasts_subtitle">Περισσότερα αγαπημένα, περισσότερη ακρόαση, περισσότερο εσύ</string>
     <string name="end_of_year_listening_time_subtitle_with_number">%1$d λεπτά ακρόασης</string>
     <string name="pocket_casts_patron_badge">Σήμα Pocket Casts Patron</string>
     <string name="pocket_casts_plus_badge">Σήμα Pocket Casts Plus</string>
@@ -386,18 +399,29 @@ Language: el_GR
     <string name="end_of_year_previous_story">Προηγούμενη ιστορία</string>
     <string name="end_of_year_next_story">Επόμενη ιστορία</string>
     <string name="end_of_year_story_listened_to_numbers">Συντονίστηκες σε %1$d podcast και %2$d επεισόδια</string>
+    <string name="up_next_as_playlist_replace_switch_description">Αποθήκευσε την τρέχουσα ουρά Επόμενο ως λίστα αναπαραγωγής.</string>
     <string name="added_to_playlist_single">Προστέθηκε στο %1$s</string>
     <string name="end_of_year_failed_to_load_message">Λυπούμαστε, δεν ήταν δυνατή η φόρτωση της Αναπαραγωγής</string>
     <string name="end_of_year_stories_theres_more">Θέλεις να εμβαθύνεις;</string>
+    <string name="end_of_year_stories_already_subscribed_to_plus">Τα προνόμια του Plus ξεκλειδώνουν επιπλέον στατιστικά και προηγμένες λειτουργίες</string>
+    <string name="end_of_year_stories_subscribe_to_plus">Εγγράψου στο Pocket Casts Plus για εκτεταμένα στατιστικά, σελιδοδείκτες, φακέλους, επιλογή κεφαλαίων και περισσότερους τρόπους να εξερευνήσεις τις συνήθειες ακρόασής σου</string>
+    <string name="end_of_year_stories_plus_title">Ευχαριστούμε που στηρίζεις το Pocket Casts!</string>
     <string name="end_of_year_story_longest_episode_stats">Το μεγαλύτερο σε διάρκεια επεισόδιο ήταν το «%1$s» από το «%2$s»</string>
     <string name="end_of_year_story_longest_episode_subtitle">Ελπίζουμε να έκανες ζέσταμα πρώτα!</string>
     <string name="end_of_year_story_longest_episode_title">Η μαραθώνια ακρόασή σου: %1$s</string>
     <string name="eoy_story_ratings_subtitle_2">Οι κριτικές βοηθούν τις εξαιρετικές εκπομπές να ανακαλυφθούν</string>
     <string name="eoy_story_ratings_title_2">Ευχαριστούμε που μοιράστηκες τα σχόλιά σου.</string>
     <string name="end_of_year_listening_time_subtitle">λεπτά ακρόασης</string>
+    <string name="eoy_story_ratings_subtitle_no_ratings">Βοήθησε τους αγαπημένους σου δημιουργούς να γίνουν γνωστοί κοινοποιώντας αυτά που αγαπάς</string>
+    <string name="eoy_story_ratings_subtitle_1">Οι δημιουργοί εκτιμούν την αγάπη σου</string>
+    <string name="eoy_story_ratings_title_no_ratings">Δεν υπάρχουν βαθμολογίες ακόμη, αλλά υπάρχει ακόμα χρόνος!</string>
+    <string name="eoy_story_ratings_title_1">Πετούσες βαθμολογίες %1$d αστεριών από \'δω κι από \'κει σαν κομφετί!</string>
     <string name="end_of_year_stories_year_over_year_subtitle_went_down">Ποιότητα, όχι ποσότητα, έτσι;</string>
+    <string name="end_of_year_stories_year_over_year_title_went_down">Η ακρόασή σου βυθίστηκε κατά %1$s%% φέτος</string>
+    <string name="end_of_year_stories_year_over_year_subtitle_flat">Σταθερή, αξιόπιστη, όπως ο καφές που πίνεις</string>
     <string name="end_of_year_stories_year_over_year_title_flat">Η ακρόασή σου το %1$s παρέμεινε σταθερή</string>
     <string name="end_of_year_stories_year_over_year_title_went_up_a_lot">Από το μηδέν στην κορυφή!</string>
+    <string name="end_of_year_stories_year_over_year_subtitle_went_up_a_lot">Άκουσες πάνω από 500% παραπάνω φέτος — καλώς ήρθες στο κλαμπ</string>
     <string name="not_normalized">Χωρίς κανονικοποίηση</string>
     <string name="normalized">Κανονικοποιημένο</string>
     <string name="database">Βάση δεδομένων</string>
@@ -409,6 +433,8 @@ Language: el_GR
     <string name="app_rating_body">Γεια! Θα θέλαμε πολύ να μάθουμε αν απολαμβάνεις την\u00A0εφαρμογή μας.</string>
     <string name="app_rating_title">Απολαμβάνεις το Pocket\u00A0Casts;</string>
     <string name="end_of_year_story_epilogue_title">Ευχαριστούμε που πέρασες τη χρονιά σου με το Pocket\u00A0Casts</string>
+    <string name="end_of_year_story_epilogue_subtitle">Μοιράσου την Αναπαραγωγή σου με φίλους και δείξε την αγάπη σου στους podcasters που σου κράτησαν συντροφιά όλο τον χρόνο</string>
+    <string name="end_of_year_stories_year_completion_rate_subtitle">Από τα %2$d επεισόδια που ξεκίνησες, ολοκλήρωσες %1$d.\n\nΜεγαλύτερη συνέπεια από τις περισσότερες συνδρομές γυμναστηρίου.</string>
     <string name="search_suggestions_no_results_message">Δοκίμασε μια νέα αναζήτηση ή πρόσθεσε μια διεύθυνση URL ροής podcast</string>
     <string name="search_suggestions_no_results_title">Κανένα αποτέλεσμα</string>
     <string name="eoy_playback_intro_title">Η χρονιά σου στα podcast,\nτυλιγμένη και έτοιμη να τη ξαναζήσεις</string>
@@ -557,6 +583,7 @@ Language: el_GR
     <string name="playlists_onboarding_playlist_description">Θέλεις περισσότερο έλεγχο; Οι χειροκίνητες λίστες αναπαραγωγής σού επιτρέπουν να δημιουργείς προσαρμοσμένες ουρές, ιδανικές για ταξίδια, θεματικές ή απλώς για την τρέχουσα διάθεσή σου. Είτε έξυπνες είτε χειροκίνητες, οι λίστες αναπαραγωγής λειτουργούν όπως εσύ.</string>
     <string name="playlists_onboarding_playlist_title">Παρουσιάζουμε τις λίστες αναπαραγωγής</string>
     <string name="playlists_onboarding_smart_playlist_description">Εξακολουθούν να λειτουργούν ακριβώς με τον ίδιο τρόπο, χρησιμοποιώντας κανόνες για την αυτόματη προσθήκη των επεισοδίων σου. Όλα τα υπάρχοντα φίλτρα σου είναι ακριβώς εδώ, τίποτα δεν άλλαξε εκτός από το όνομα.</string>
+    <string name="playlists_onboarding_smart_playlist_title">Τα φίλτρα είναι πλέον έξυπνες λίστες αναπαραγωγής</string>
     <string name="playlists">Λίστες αναπαραγωγής</string>
     <string name="onboarding_upgrade_billing_cycle_yearly">Ετήσιο πρόγραμμα</string>
     <string name="onboarding_upgrade_billing_cycle_monthly">Μηνιαίο πρόγραμμα</string>
@@ -611,6 +638,7 @@ Language: el_GR
     <string name="notifications_settings_turn_on_push_title">Ενεργοποίηση ειδοποιήσων push;</string>
     <string name="notification_content_recommendations_message">Αναρωτιέσαι τι να ακούσεις μετά; Δες αυτές τις εκπομπές!</string>
     <string name="notification_content_recommendations_title">Νέες προτάσεις για σένα</string>
+    <string name="notification_content_recommendations_trending_message">Δες τι ακούει ο κόσμος αυτή την εβδομάδα.</string>
     <string name="notification_reengage_we_miss_you_title">Μας λείπεις!</string>
     <string name="notification_plus_upsell_message">Ξεκλείδωσε αποκλειστικές δυνατότητες όπως φακέλους, σελιδοδείκτες και άλλα με το Plus!</string>
     <string name="notification_plus_upsell_title">Αναβάθμισε το παιχνίδι podcast σου</string>
@@ -1265,6 +1293,7 @@ Language: el_GR
     <string name="filter_id_or_title">ID Playlist ή Τίτλος</string>
     <string name="filter_id_description">Ένα μοναδικό ID που αντιπροσωπεύει τη playlist. Μπορεί να χρησιμοποιηθεί στην ενέργεια «Ερώτημα Φίλτρου Επεισοδίων Playlist».</string>
     <string name="pocket_casts_query_filter_episodes">Pocket Casts Ερώτημα Φιλτράρισμα Επεισοδίων Playlist</string>
+    <string name="pocket_casts_query_filters">Ερώτημα σε λίστες αναπαραγωγής Pocket Casts</string>
     <string name="profile_cancel_confirm_item_folders">Οι φάκελοι σου θα αφαιρεθούν και το περιεχόμενό τους θα μετακινηθούν πίσω στην οθόνη Podcasts.</string>
     <string name="profile_cancel_confirm_item_web_player">Δεν θα μπορείς πλέον να έχετε πρόσβαση στο Pockets Casts από το πρόγραμμα περιήγησής ή τον υπολογιστή σου.</string>
     <string name="profile_cancel_confirm_cancel_button_title">Ναι, ακύρωσε τη συνδρομή μου</string>
@@ -1358,6 +1387,7 @@ Language: el_GR
     <string name="pocket_casts_control_playback">Έλεγχος Αναπαραγωγής Pocket Casts</string>
     <string name="time_to_skip_not_valid">Ο χρόνος παράλειψης %1$s δεν είναι έγκυρος</string>
     <string name="time_to_skip_seconds">Χρόνος Παράλειψης (δευτερόλεπτα)</string>
+    <string name="pocket_casts_play_filter">Αναπ. λίστας αναπαραγωγής Pocket Casts</string>
     <string name="settings_import_url">Με URL</string>
     <string name="settings_import_url_summary">Εισήγαγε τα podcasts σου από ένα αρχείο OPML χρησιμοποιώντας μια διεύθυνση URL.</string>
     <string name="tasker_variables">Μεταβλητές Tasker</string>

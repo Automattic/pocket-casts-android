@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-Translation-Revision-Date: 2026-11-25 00:30:09+0000
+Translation-Revision-Date: 2026-12-18 00:30:59+0000
 Plural-Forms: nplurals=2; plural=n != 1;
 Generator: GlotPress/2.4.0-alpha
 Language: ca
 -->
 <resources>
+    <string name="episode_moved_to_bottom_of_up_next">S\'ha mogut al final de «Tot seguit»</string>
+    <string name="episode_moved_to_top_of_up_next">S\'ha mogut al principi de «Tot seguit»</string>
+    <string name="episode_removed_from_up_next_undo">Desfés</string>
+    <string name="podcasts_in_up_next">A «Tot seguit»</string>
+    <string name="settings_media_actions_show_subtitle_automotive">Mostra accions multimèdia personalitzades a les notificacions multimèdia d\'Android 13 o posterior, Android Auto i Android Automotive.</string>
+    <string name="settings_media_actions_prioritize_subtitle_top_count">Les %1$d primeres accions es mostren a Android Auto i Android Automotive. Les notificacions del telèfon en mostren tantes com hi càpiguen, començant per dalt.</string>
+    <string name="tv_files_empty_subtitle">Els fitxers que pugis a Pocket Casts des del telèfon o des del web apareixeran aquí</string>
+    <string name="tv_files_empty_title">No hi ha cap fitxer</string>
+    <string name="episode_chat_tooltip_ask_anything">Pregunta qualsevol cosa sobre aquest episodi</string>
     <string name="onboarding_upgrade_regular_price">Preu habitual: %1$s</string>
     <string name="onboarding_upgrade_intro_offer_renewal">Pagaments periòdics de %1$s després d\'1 any (%2$s).</string>
     <string name="onboarding_upgrade_intro_offer_claim">Aconsegueix un %1$d%% de descompte</string>
@@ -13,7 +22,6 @@ Language: ca
     <string name="onboarding_upgrade_intro_offer_tag">Oferta per temps limitat</string>
     <string name="onboarding_upgrade_intro_offer_price">%1$s el primer any</string>
     <string name="onboarding_upgrade_intro_offer_badge">%1$d%% de descompte</string>
-    <string name="episode_chat_tooltip_message">O pregunta el que vulguis sobre l\'episodi.</string>
     <string name="chat_jumping_to_time">S\'està saltant a %1$s…</string>
     <string name="chat_jumped_to_time">S\'ha saltat a %1$s</string>
     <string name="playback_2026_sheet_description">El que has escoltat. Els pòdcasts que t\'han encantat. I el que et fa diferent com a oient. Ja és aquí el teu any a Pocket Casts.</string>
