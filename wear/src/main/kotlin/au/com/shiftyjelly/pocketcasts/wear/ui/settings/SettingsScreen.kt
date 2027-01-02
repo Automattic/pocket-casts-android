@@ -43,11 +43,13 @@ import au.com.shiftyjelly.pocketcasts.settings.R as SR
 
 object SettingsScreen {
     const val ROUTE = "settings_screen"
+    const val LOG_OUT_CONFIRMATION_ROUTE = "log_out_confirmation"
 }
 
 @Composable
 fun SettingsScreen(
     signInClick: () -> Unit,
+    navigateToLogOutConfirmation: () -> Unit,
     navigateToPrivacySettings: () -> Unit,
     navigateToAbout: () -> Unit,
     navigateToHelp: () -> Unit,
@@ -67,7 +69,7 @@ fun SettingsScreen(
             onWarnOnMeteredChange = { viewModel.setWarnOnMeteredNetwork(it) },
             onRefreshInBackgroundChange = { viewModel.setRefreshPodcastsInBackground(it) },
             signInClick = signInClick,
-            onSignOutClick = viewModel::signOut,
+            onSignOutClick = navigateToLogOutConfirmation,
             onRefreshClick = viewModel::refresh,
             onPrivacyClick = navigateToPrivacySettings,
             onAboutClick = navigateToAbout,
