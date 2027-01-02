@@ -62,6 +62,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapLatest
@@ -168,6 +169,8 @@ class EpisodeViewModel @Inject constructor(
             .distinctUntilChanged()
 
         val showNotesTextFlow = episodeFlow
+            // Playback and downloads keep updating the episode, and reloading each time collapses the expanded notes.
+            .distinctUntilChangedBy { it.uuid }
             .flatMapLatest {
                 when (it) {
                     is PodcastEpisode -> showNotesManager.loadShowNotesFlow(
