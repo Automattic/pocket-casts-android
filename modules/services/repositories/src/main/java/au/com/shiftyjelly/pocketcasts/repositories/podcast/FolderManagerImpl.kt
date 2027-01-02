@@ -174,8 +174,10 @@ class FolderManagerImpl @Inject constructor(
         val folderItems = folders.map { folder -> FolderItem.Folder(folder = folder, podcasts = emptyList()) }
         val items = mutableListOf<FolderItem>()
         val uuidToFolder = folderItems.associateBy({ it.uuid }, { it }).toMutableMap()
+        val folderUuids = uuidToFolder.keys.toSet()
         for (podcast in podcasts) {
-            if (podcast.folderUuid == null) {
+            // A synced folderUuid can point at a folder that was deleted, so show the podcast at the top level
+            if (podcast.folderUuid == null || podcast.folderUuid !in folderUuids) {
                 items.add(FolderItem.Podcast(podcast))
             } else {
                 // add the folder in the position of the podcast with the latest release date
