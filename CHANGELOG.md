@@ -1,6 +1,7 @@
 8.28
 -----
 *   Bug Fixes
+    *   Rearrange player toolbar actions by dragging their handles without a long press.
     *   Fix the Classic widget's buttons being hard to see with dynamic colors on, and round the corners of its artwork
         ([#6520](https://github.com/Automattic/pocket-casts-android/pull/6520))
     *   Refresh a podcast's private flag so sharing becomes available again once a podcast is made public
