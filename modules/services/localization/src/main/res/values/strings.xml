@@ -1892,6 +1892,10 @@
     <string name="settings_auto_up_next_limit_reached_top_summary">When Up Next reaches %d, new episodes auto‑added to the top will remove the last episode in the queue. Episodes set to auto‑add to the bottom won’t be added until Up Next is below the limit.</string>
     <string name="settings_auto_up_next_limit_reached_stop">Stop adding</string>
     <string name="settings_auto_up_next_limit_reached_stop_summary">New episodes will stop being added when Up Next reaches %d.</string>
+    <string name="settings_auto_up_next_limit_notice_title">Up Next is at the Auto add limit</string>
+    <string name="settings_auto_up_next_limit_notice_stop">Up Next has reached the limit (%d), so new episodes aren’t being added. Raise the limit or remove some episodes from Up Next to start adding new ones again.</string>
+    <string name="settings_auto_up_next_limit_notice_bottom">Up Next has reached the limit (%d), so episodes set to add to the bottom aren’t being added. Raise the limit or remove some episodes from Up Next to start adding them again.</string>
+    <string name="settings_auto_up_next_limit_notice_action">Change limit</string>
     <string name="settings_stats_funny_empty">You really don\'t listen much, do you?</string>
     <string name="settings_stats_funny_babies">During which time %1$,.0f babies were born. Wahhh!</string>
     <string name="settings_stats_funny_blinked">During which time you blinked %1$,.0f times. Heyooo!</string>

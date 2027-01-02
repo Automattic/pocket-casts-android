@@ -393,6 +393,11 @@ class Support @Inject constructor(
                 }
                 output.append(eol)
 
+                output.append("Auto add to Up Next").append(eol)
+                output.append("Auto add limit: ").append(settings.autoAddUpNextLimit.value).append(eol)
+                output.append("If limit reached: ").append(settings.autoAddUpNextLimitBehaviour.value).append(eol)
+                output.append(eol)
+
                 output.append("Notifications").append(eol)
                 output.append("Play over notifications? ").append(settings.playOverNotification.value.analyticsValue).append(eol)
                 output.append("Hide notification on pause? ").append(if (settings.hideNotificationOnPause.value) "yes" else "no").append(eol)

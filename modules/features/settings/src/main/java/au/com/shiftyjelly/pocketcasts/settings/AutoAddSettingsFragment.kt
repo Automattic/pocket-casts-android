@@ -24,6 +24,7 @@ import au.com.shiftyjelly.pocketcasts.localization.extensions.getStringPluralPod
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.model.AutoAddUpNextLimitBehaviour
+import au.com.shiftyjelly.pocketcasts.settings.viewmodel.AutoAddLimitNotice
 import au.com.shiftyjelly.pocketcasts.settings.viewmodel.AutoAddSettingsState
 import au.com.shiftyjelly.pocketcasts.settings.viewmodel.AutoAddSettingsViewModel
 import au.com.shiftyjelly.pocketcasts.ui.theme.ThemeColor
@@ -57,6 +58,7 @@ class AutoAddSettingsFragment :
                 val currentState = state
                 AutoAddSettingsPage(
                     options = currentState?.let { options(it) }.orEmpty(),
+                    limitBanner = currentState?.let { limitBanner(it) },
                     footer = when (currentState?.behaviour) {
                         AutoAddUpNextLimitBehaviour.ONLY_ADD_TO_TOP -> stringResource(LR.string.settings_auto_up_next_limit_reached_top_summary, currentState.limit)
                         AutoAddUpNextLimitBehaviour.STOP_ADDING -> stringResource(LR.string.settings_auto_up_next_limit_reached_stop_summary, currentState.limit)
@@ -76,6 +78,16 @@ class AutoAddSettingsFragment :
             id = R.id.fragment_container
             addView(content)
         }
+    }
+
+    @Composable
+    private fun limitBanner(state: AutoAddSettingsState): AutoAddLimitBanner? {
+        val description = when (state.limitNotice) {
+            AutoAddLimitNotice.STOP_ADDING -> stringResource(LR.string.settings_auto_up_next_limit_notice_stop, state.limit)
+            AutoAddLimitNotice.BOTTOM_SKIPPED -> stringResource(LR.string.settings_auto_up_next_limit_notice_bottom, state.limit)
+            null -> return null
+        }
+        return AutoAddLimitBanner(description = description, onChangeLimitClick = ::showLimitOptions)
     }
 
     @Composable
