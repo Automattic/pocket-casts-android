@@ -113,11 +113,14 @@ internal fun PodcastsRulePage(
 internal fun PodcastRulesActions(
     useAllPodcasts: Boolean,
     selectedPodcastUuids: Set<String>,
-    podcasts: List<Podcast>,
+    followedPodcastUuids: Set<String>,
     onSelectAllPodcasts: () -> Unit,
     onDeselectAllPodcasts: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val areAllPodcastsSelected = remember(followedPodcastUuids, selectedPodcastUuids) {
+        followedPodcastUuids.isNotEmpty() && selectedPodcastUuids.containsAll(followedPodcastUuids)
+    }
     AnimatedVisibility(
         enter = fadeIn,
         exit = fadeOut,
@@ -131,7 +134,7 @@ internal fun PodcastRulesActions(
                 .clickable(
                     role = Role.Button,
                     onClick = {
-                        if (podcasts.size == selectedPodcastUuids.size) {
+                        if (areAllPodcastsSelected) {
                             onDeselectAllPodcasts()
                         } else {
                             onSelectAllPodcasts()
@@ -142,7 +145,7 @@ internal fun PodcastRulesActions(
                 .semantics(mergeDescendants = true) {},
         ) {
             Text(
-                text = if (podcasts.size == selectedPodcastUuids.size) {
+                text = if (areAllPodcastsSelected) {
                     stringResource(LR.string.deselect_all)
                 } else {
                     stringResource(LR.string.select_all)

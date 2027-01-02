@@ -39,6 +39,8 @@ internal fun ManageSmartRulesPage(
     smartEpisodes: List<PlaylistEpisode.Available>,
     smartStarredEpisodes: List<PlaylistEpisode.Available>,
     followedPodcasts: List<Podcast>,
+    followedPodcastUuids: Set<String>,
+    selectedPodcastCount: Int,
     starredEpisodeCount: Int,
     useEpisodeArtwork: Boolean,
     navController: NavHostController,
@@ -70,7 +72,7 @@ internal fun ManageSmartRulesPage(
                     PodcastRulesActions(
                         useAllPodcasts = rulesBuilder.useAllPodcasts,
                         selectedPodcastUuids = rulesBuilder.selectedPodcasts,
-                        podcasts = followedPodcasts,
+                        followedPodcastUuids = followedPodcastUuids,
                         onSelectAllPodcasts = listener::onSelectAllPodcasts,
                         onDeselectAllPodcasts = listener::onDeselectAllPodcasts,
                     )
@@ -100,6 +102,7 @@ internal fun ManageSmartRulesPage(
                 AppliedRulesPage(
                     playlistName = playlistName,
                     appliedRules = appliedRules,
+                    selectedPodcastCount = selectedPodcastCount,
                     availableEpisodes = smartEpisodes,
                     starredEpisodeCount = starredEpisodeCount,
                     useEpisodeArtwork = useEpisodeArtwork,

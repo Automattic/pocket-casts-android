@@ -62,6 +62,7 @@ class CreatePlaylistViewModelTest {
                     playlistManager = playlistManager,
                     podcastManager = mock {
                         on { findSubscribedFlow(anyOrNull()) } doReturn followedPodcasts
+                        on { findSubscribedNoOrderFlow() } doReturn followedPodcasts
                     },
                     scope = scope,
                     initialBuilder = initialBuilder,
@@ -127,7 +128,13 @@ class CreatePlaylistViewModelTest {
             assertEquals(PodcastsRule.Selected(setOf("id-1", "id-2")), state.appliedRules.podcasts)
 
             followedPodcasts.value = List(4) { index -> Podcast(uuid = "id-$index") }
-            skipItems(1)
+            do {
+                state = awaitItem()
+            } while (
+                state.followedPodcasts.size != 4 ||
+                state.followedPodcastUuids.size != 4 ||
+                state.selectedPodcastCount != 2
+            )
 
             viewModel.selectAllPodcasts()
             state = awaitItem()

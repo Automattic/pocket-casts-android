@@ -23,6 +23,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -73,17 +74,20 @@ class EditRulesViewModel @AssistedInject constructor(
                     editor.rulesFlow,
                     editor.builderFlow,
                     editor.followedPodcasts,
+                    combine(editor.followedPodcastUuids, editor.selectedPodcastCount, ::Pair),
                     editor.smartEpisodes,
                     editor.smartStarredEpisodes,
                     editor.starredEpisodeCount,
                     settings.artworkConfiguration.flow.map { it.useEpisodeArtwork(Element.Filters) },
                     areSmartRulesEditedFlow,
-                ) { rules, builder, podcasts, episodes, smartEpisodes, episodeCount, showEpisodeArtwork, areSmartRulesEdited ->
+                ) { rules, builder, podcasts, (podcastUuids, podcastCount), episodes, smartEpisodes, episodeCount, showEpisodeArtwork, areSmartRulesEdited ->
                     UiState(
                         playlistTitle = playlist.title,
                         appliedRules = rules,
                         rulesBuilder = builder,
                         followedPodcasts = podcasts,
+                        followedPodcastUuids = podcastUuids,
+                        selectedPodcastCount = podcastCount,
                         smartEpisodes = episodes,
                         smartStarredEpisodes = smartEpisodes,
                         starredEpisodeCount = episodeCount,
@@ -195,6 +199,8 @@ class EditRulesViewModel @AssistedInject constructor(
         val appliedRules: AppliedRules,
         val rulesBuilder: RulesBuilder,
         val followedPodcasts: List<Podcast>,
+        val followedPodcastUuids: Set<String>,
+        val selectedPodcastCount: Int,
         val smartEpisodes: List<PlaylistEpisode.Available>,
         val smartStarredEpisodes: List<PlaylistEpisode.Available>,
         val starredEpisodeCount: Int,
