@@ -9,8 +9,14 @@ import com.google.android.horologist.compose.layout.ScreenScaffold
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 object StreamingConfirmationScreen {
-    const val ROUTE = "streaming_confirmation"
-    const val RESULT_KEY = "${ROUTE}_result"
+    const val RESULT_KEY_ARGUMENT = "resultKey"
+    const val ROUTE = "streaming_confirmation/{$RESULT_KEY_ARGUMENT}"
+
+    // The episode and Now Playing pages share a back stack entry, so each needs its own key.
+    const val EPISODE_RESULT_KEY = "episode_streaming_confirmation_result"
+    const val NOW_PLAYING_RESULT_KEY = "now_playing_streaming_confirmation_result"
+
+    fun navigateRoute(resultKey: String) = "streaming_confirmation/$resultKey"
 
     enum class Result {
         CONFIRMED,

@@ -61,7 +61,7 @@ fun NowPlayingScreen(
     // Listen for results from streaming confirmation screen
     navController.currentBackStackEntry?.savedStateHandle
         ?.getStateFlow<StreamingConfirmationScreen.Result?>(
-            key = StreamingConfirmationScreen.RESULT_KEY,
+            key = StreamingConfirmationScreen.NOW_PLAYING_RESULT_KEY,
             initialValue = null,
         )
         ?.collectAsStateWithLifecycle()?.value?.let { streamingConfirmationResult ->
@@ -74,7 +74,7 @@ fun NowPlayingScreen(
                     .currentBackStackEntry
                     ?.savedStateHandle
                     ?.remove<StreamingConfirmationScreen.Result?>(
-                        key = StreamingConfirmationScreen.RESULT_KEY,
+                        key = StreamingConfirmationScreen.NOW_PLAYING_RESULT_KEY,
                     )
             }
         }
@@ -126,7 +126,11 @@ fun NowPlayingScreen(
                             onPlayButtonClick = {
                                 playerViewModel.onPlayButtonClick(
                                     showStreamingConfirmation = {
-                                        navController.navigate(StreamingConfirmationScreen.ROUTE)
+                                        navController.navigate(
+                                            StreamingConfirmationScreen.navigateRoute(
+                                                resultKey = StreamingConfirmationScreen.NOW_PLAYING_RESULT_KEY,
+                                            ),
+                                        )
                                     },
                                 )
                             },
