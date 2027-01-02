@@ -315,6 +315,15 @@ enum class Feature(
         hasDevToggle = true,
         addedOn = LocalDate.parse("2026-05-29"),
     ),
+    TRANSCRIPT_WORD_HIGHLIGHT(
+        key = "transcript_word_highlight",
+        title = "Synced transcript word highlight",
+        defaultValue = false,
+        tier = FeatureTier.Free,
+        hasFirebaseRemoteFlag = false,
+        hasDevToggle = true,
+        addedOn = LocalDate.parse("2026-12-11"),
+    ),
     UP_NEXT_SORT(
         key = "up_next_sort",
         title = "Up Next sort by duration",
