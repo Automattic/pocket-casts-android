@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.Icon
 import au.com.shiftyjelly.pocketcasts.images.R
 import au.com.shiftyjelly.pocketcasts.wear.theme.WearAppTheme
+import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
 fun QueueButton(
@@ -30,7 +31,7 @@ fun QueueButton(
     Icon(
         painter = painterResource(icon),
         tint = tint,
-        contentDescription = stringResource(au.com.shiftyjelly.pocketcasts.localization.R.string.podcasts_up_next),
+        contentDescription = stringResource(if (inUpNext) LR.string.remove_from_up_next else LR.string.add_to_up_next),
         modifier = modifier
             .size(24.dp)
             .clickable { onClick() },

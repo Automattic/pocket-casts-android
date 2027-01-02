@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import au.com.shiftyjelly.pocketcasts.images.R
 import au.com.shiftyjelly.pocketcasts.wear.theme.WearAppTheme
+import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
 fun PlayButton(
@@ -42,7 +43,8 @@ fun PlayButton(
                     R.drawable.button_play
                 },
             ),
-            contentDescription = stringResource(au.com.shiftyjelly.pocketcasts.localization.R.string.play),
+            // Static: TalkBack's speech pauses playback, so a label that follows isPlaying is read out in a loop.
+            contentDescription = stringResource(LR.string.play_or_pause),
             modifier = Modifier.size(52.dp),
         )
     }

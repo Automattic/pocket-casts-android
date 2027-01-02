@@ -94,6 +94,7 @@
     <string name="playback_speed">Playback speed</string>
     <string name="play_now">Play now</string>
     <string name="play_on">Play on&#8230;</string>
+    <string name="play_or_pause">Play or pause</string>
     <string name="played">Played</string>
     <string name="podcast_and_episode">Podcast &amp; Episode</string>
     <string name="remove_from_up_next">Remove from Up Next</string>
