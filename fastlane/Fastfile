@@ -578,11 +578,13 @@ platform :android do
     # Check local repo status
     ensure_git_status_clean unless is_ci
 
-    release_assets = []
-
+    # Play consumes a version code on upload, even for drafts. Check all bundles first.
     APPS.each do |app|
       build_bundle(app: app, version: version, build_code: build_code)
+    end
 
+    release_assets = []
+    APPS.each do |app|
       aab_artifact_path = aab_artifact_path(app, version)
       UI.user_error!("Unable to find a build artifact at #{aab_artifact_path}") unless File.file?(aab_artifact_path)
 
@@ -617,7 +619,7 @@ platform :android do
   # @param app [String] The Android app to build (i.e. 'app', 'automotive', 'tv', or 'wear')
   lane :build_bundle do |app:, version: version_name_current, build_code: build_code_current|
     scanner = release_scanner(app)
-    sh(scanner, '--check') if scanner
+    sh(*scanner, '--check')
 
     aab_artifact_path = aab_artifact_path(app, version)
     gradle_properties = gradle_properties_for_app(app: app)
@@ -857,7 +859,7 @@ platform :android do
   # Utils
   #####################################################################################
   def release_scanner(app)
-    File.join(PROJECT_ROOT_FOLDER, '.buildkite/commands/scan-phone-release.sh') if app == APPS_APP
+    [File.join(PROJECT_ROOT_FOLDER, '.buildkite/commands/scan-release.sh'), app]
   end
 
   def aab_artifact_path(app, version)
