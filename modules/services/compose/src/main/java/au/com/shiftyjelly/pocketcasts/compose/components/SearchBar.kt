@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -61,7 +61,6 @@ import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
 import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
-import au.com.shiftyjelly.pocketcasts.utils.extensions.removeNewLines
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -162,6 +161,8 @@ enum class SearchBarStyle {
     }
 }
 
+// TODO: Remove once migrated to Material3, Material2 has no replacement for the decoration box
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun SearchBar(
@@ -189,19 +190,17 @@ fun SearchBar(
     val mergedTextStyle = textStyle.merge(TextStyle(color = textColor))
 
     val shape = RoundedCornerShape(cornerRadius)
+    val synced = rememberSyncedTextFieldState(text, onTextChange)
     BasicTextField(
-        value = text,
-        onValueChange = {
-            onTextChange(it.removeNewLines())
-        },
+        state = synced.state,
+        inputTransformation = InputTransformation.removeNewLines(),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(
-            onSearch = {
-                onSearch()
-                focusManager.clearFocus()
-            },
-        ),
-        maxLines = 1,
+        onKeyboardAction = {
+            synced.flush()
+            onSearch()
+            focusManager.clearFocus()
+        },
+        lineLimits = TextFieldLineLimits.SingleLine,
         enabled = enabled,
         textStyle = mergedTextStyle,
         cursorBrush = SolidColor(colors.cursorColor(false).value),
@@ -220,9 +219,9 @@ fun SearchBar(
                 minWidth = TextFieldDefaults.MinWidth,
                 minHeight = 42.dp,
             ),
-        decorationBox = @Composable { innerTextField ->
+        decorator = { innerTextField ->
             TextFieldDefaults.OutlinedTextFieldDecorationBox(
-                value = text,
+                value = synced.state.text.toString(),
                 innerTextField = innerTextField,
                 placeholder = {
                     Text(
@@ -238,7 +237,7 @@ fun SearchBar(
                     )
                 },
                 trailingIcon = trailingContent ?: {
-                    if (text.isNotEmpty()) {
+                    if (synced.state.text.isNotEmpty()) {
                         IconButton(
                             onClick = {
                                 onClickClear()
@@ -265,6 +264,8 @@ fun SearchBar(
     )
 }
 
+// TODO: Remove once migrated to Material3, Material2 has no replacement for the decoration box
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun SearchBar(

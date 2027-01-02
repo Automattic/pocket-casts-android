@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
@@ -27,6 +28,7 @@ import au.com.shiftyjelly.pocketcasts.compose.components.FormField
 import au.com.shiftyjelly.pocketcasts.compose.components.TextC70
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP40
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP50
+import au.com.shiftyjelly.pocketcasts.compose.components.truncate
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 import au.com.shiftyjelly.pocketcasts.views.R as VR
@@ -67,6 +69,7 @@ fun FolderEditPage(
                     viewModel.saveFolderName(resources = resources)
                 },
                 onImeAction = { focusManager.clearFocus() },
+                inputTransformation = InputTransformation.truncate(FolderEditViewModel.MAX_NAME_LENGTH),
                 modifier = Modifier
                     .padding(top = 8.dp, start = 16.dp, end = 16.dp, bottom = 16.dp),
             )

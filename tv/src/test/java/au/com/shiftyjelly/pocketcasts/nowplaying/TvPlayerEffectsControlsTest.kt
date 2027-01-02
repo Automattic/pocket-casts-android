@@ -12,7 +12,7 @@ class TvPlayerEffectsControlsTest {
         assertEquals(26, tvPlaybackSpeedOptions.size)
         assertEquals(0.5, tvPlaybackSpeedOptions.first(), 0.0)
         assertEquals(3.0, tvPlaybackSpeedOptions.last(), 0.0)
-        tvPlaybackSpeedOptions.zipWithNext { previous, next ->
+        tvPlaybackSpeedOptions.zipWithNext().forEach { (previous, next) ->
             assertEquals(0.1, next - previous, 1e-9)
         }
     }

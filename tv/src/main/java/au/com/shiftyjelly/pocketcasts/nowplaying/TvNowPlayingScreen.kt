@@ -87,6 +87,7 @@ import au.com.shiftyjelly.pocketcasts.theme.tvTypography
 import java.util.Date
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
+import timber.log.Timber
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -193,7 +194,7 @@ private fun TvNowPlayingContent(
     LaunchedEffect(isPlayerFocusRequested) {
         if (isPlayerFocusRequested) {
             withFrameNanos { }
-            runCatching { seekBarFocusRequester.requestFocus() }
+            runCatching { seekBarFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
             currentOnConsumePlayerFocusRequest()
         }
     }
@@ -204,7 +205,7 @@ private fun TvNowPlayingContent(
         if (state.isPlaying && !isAnyOverlayVisible) {
             delay(CHROME_HIDE_DELAY)
             isChromeVisible = false
-            runCatching { seekBarFocusRequester.requestFocus() }
+            runCatching { seekBarFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
         } else {
             isChromeVisible = true
         }

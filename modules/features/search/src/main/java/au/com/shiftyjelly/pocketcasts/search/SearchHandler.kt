@@ -369,16 +369,16 @@ class SearchHandler @Inject constructor(
                         )
                         emit(SearchUiState.SearchOperation.Success(searchTerm = query, results = SearchResults.Results(results = podcastSearch, filter = ResultsFilters.TOP_RESULTS)))
                     } else {
-                        val localResults = localPodcasts.map {
-                            when (it) {
-                                is FolderItem.Folder -> ImprovedSearchResultItem.FolderItem(folder = it.folder, podcasts = it.podcasts)
+                        val localResults = localPodcasts.map { item: FolderItem ->
+                            when (item) {
+                                is FolderItem.Folder -> ImprovedSearchResultItem.FolderItem(folder = item.folder, podcasts = item.podcasts)
 
                                 is FolderItem.Podcast -> ImprovedSearchResultItem.PodcastItem(
-                                    uuid = it.uuid,
+                                    uuid = item.uuid,
                                     isFollowed = true,
-                                    title = it.podcast.title,
-                                    author = it.podcast.author,
-                                    isExplicit = it.podcast.explicit == true,
+                                    title = item.podcast.title,
+                                    author = item.podcast.author,
+                                    isExplicit = item.podcast.explicit == true,
                                 )
                             }
                         }

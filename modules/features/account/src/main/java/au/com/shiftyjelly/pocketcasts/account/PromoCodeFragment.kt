@@ -64,9 +64,9 @@ class PromoCodeFragment : BaseFragment() {
         form = initialState()
         viewModel.state.observe(
             viewLifecycleOwner,
-            Observer {
+            Observer { state: PromoCodeViewModel.ViewState ->
                 val form = form ?: return@Observer
-                when (it) {
+                when (state) {
                     is PromoCodeViewModel.ViewState.Loading -> {
                         showLoading()
                     }
@@ -78,7 +78,7 @@ class PromoCodeFragment : BaseFragment() {
                         settings.freeGiftAcknowledged.set(true, updateModifiedAt = true)
 
                         val result = Intent()
-                        result.putExtra(AccountActivity.PROMO_CODE_RETURN_DESCRIPTION, it.response.description)
+                        result.putExtra(AccountActivity.PROMO_CODE_RETURN_DESCRIPTION, state.response.description)
                         activity?.setResult(RESULT_OK, result)
                         activity?.finish()
                     }
@@ -106,17 +106,17 @@ class PromoCodeFragment : BaseFragment() {
                             isProgressVisible = false,
                             isLoaded = true,
                             isSignInVisible = false,
-                            createText = if (it.shouldShowSignup) getString(if (it.isSignedIn) LR.string.profile_promo_sign_up_for_plus else LR.string.profile_promo_create_pocket_casts_account) else null,
-                            title = it.title,
-                            detail = it.errorMessage,
-                            imageRes = it.errorImageRes,
-                            overlayRes = it.errorOverlayRes,
+                            createText = if (state.shouldShowSignup) getString(if (state.isSignedIn) LR.string.profile_promo_sign_up_for_plus else LR.string.profile_promo_create_pocket_casts_account) else null,
+                            title = state.title,
+                            detail = state.errorMessage,
+                            imageRes = state.errorImageRes,
+                            overlayRes = state.errorOverlayRes,
                             doneText = getString(LR.string.done),
                         )
                         onDoneClick = { activity?.finish() }
                         onCreateClick = {
                             activity?.finish()
-                            val intent = if (it.isSignedIn) AccountActivity.newUpgradeInstance(view.context) else AccountActivity.newAutoSelectPlusInstance(view.context)
+                            val intent = if (state.isSignedIn) AccountActivity.newUpgradeInstance(view.context) else AccountActivity.newAutoSelectPlusInstance(view.context)
                             view.context.startActivity(intent)
                         }
                     }

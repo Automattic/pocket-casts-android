@@ -4,14 +4,20 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import au.com.shiftyjelly.pocketcasts.repositories.images.PocketCastsImageRequestFactory
+import au.com.shiftyjelly.pocketcasts.repositories.images.PodcastImage
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
+import coil3.request.CachePolicy
 import coil3.request.ErrorResult
+import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -26,6 +32,7 @@ class AlbumArtContentProvider : ContentProvider() {
 
     companion object {
         private const val AUTHORITY = "%s.media.library.provider"
+        private const val FOLDER_ARTWORK_DIRECTORY = "auto_folder_artwork"
 
         fun getAuthority(context: Context): String = String.format(AUTHORITY, context.packageName)
     }
@@ -38,11 +45,17 @@ class AlbumArtContentProvider : ContentProvider() {
 
             val applicationContext = context?.applicationContext ?: return@runCatching null
 
+            val folderArtworkRequest = uri.lastPathSegment?.let(FolderArtworkRequest::fromPath)
+            if (folderArtworkRequest != null) {
+                return@runCatching openFolderArtwork(folderArtworkRequest, applicationContext)
+            }
+
             val imageUrl = uri.toImageUrl()
             val artworkFile = if (imageUrl != null) {
                 getEntryPoint(applicationContext).imageLoader()
                     .getArtworkFile(imageUrl, applicationContext)
                     ?.takeIf(File::exists)
+                    ?: DefaultArtwork.file(applicationContext, FolderArtworkRequest.usesDarkArtwork(applicationContext))
             } else {
                 // The provider is exported, so only serve local files from our own private storage
                 // to stop a crafted uri from traversing to and leaking other files owned by our uid.
@@ -58,6 +71,28 @@ class AlbumArtContentProvider : ContentProvider() {
                 LogBuffer.e("AlbumArtProvider", exception, message)
             }
             .getOrNull()
+    }
+
+    private fun openFolderArtwork(request: FolderArtworkRequest, context: Context): ParcelFileDescriptor {
+        val imageLoader by lazy { getEntryPoint(context).imageLoader() }
+        val store = FolderArtworkStore(
+            directory = File(context.cacheDir, FOLDER_ARTWORK_DIRECTORY),
+            loadCover = { podcastUuid -> imageLoader.loadFolderCover(podcastUuid, context) },
+            loadMissingCover = { DefaultArtwork.bitmap(context, request.isDark, FolderArtworkRenderer.SLOT_SIZE_PX) },
+        )
+        return store.openArtwork(request)
+    }
+
+    // The Auto podcast tiles use the same medium artwork, so it's usually in the disk cache already.
+    private fun ImageLoader.loadFolderCover(podcastUuid: String, context: Context): Bitmap? {
+        val request = ImageRequest.Builder(context)
+            .data(PodcastImage.getMediumArtworkUrl(podcastUuid))
+            .size(FolderArtworkRenderer.SLOT_SIZE_PX)
+            .allowHardware(false)
+            .memoryCachePolicy(CachePolicy.READ_ONLY)
+            .build()
+        val result = runBlocking { execute(request) } as? SuccessResult ?: return null
+        return result.image.toBitmap()
     }
 
     private fun getEntryPoint(context: Context): AlbumArtEntryPoint {

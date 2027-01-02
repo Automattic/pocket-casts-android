@@ -34,6 +34,7 @@ import au.com.shiftyjelly.pocketcasts.theme.TvTopBarHeight
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
 import kotlinx.coroutines.flow.first
+import timber.log.Timber
 
 @Composable
 internal fun TvPodcastGridScaffold(
@@ -60,7 +61,7 @@ internal fun TvPodcastGridScaffold(
     val moveFocusBelowTitleAction = {
         val index = minOf(GRID_COLUMNS, itemKeys.size) - 1
         if (index >= 0) {
-            runCatching { focusRequesters[index].requestFocus() }
+            runCatching { focusRequesters[index].requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
         }
     }
 
@@ -80,7 +81,7 @@ internal fun TvPodcastGridScaffold(
         if (autoFocusFirstItem) {
             LaunchedEffect(Unit) {
                 snapshotFlow { gridState.layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
-                runCatching { focusRequesters.firstOrNull()?.requestFocus() }
+                runCatching { focusRequesters.firstOrNull()?.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
             }
         }
 
@@ -91,7 +92,7 @@ internal fun TvPodcastGridScaffold(
             if (isInitialComposition) {
                 isInitialComposition = false
             } else {
-                runCatching { gridFocusRequester.requestFocus() }
+                runCatching { gridFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
             }
         }
 
@@ -117,7 +118,7 @@ internal fun TvPodcastGridScaffold(
                         val target = itemKeys.indexOfFirst { it.toString() == lastFocusedKey }
                             .takeIf { index -> index >= 0 && visible.any { it.index == index + headerCount } }
                             ?: visible.firstOrNull { it.index >= headerCount }?.index?.minus(headerCount)
-                        target?.let { runCatching { focusRequesters.getOrNull(it)?.requestFocus() } }
+                        target?.let { runCatching { focusRequesters.getOrNull(it)?.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") } }
                     }
                 },
         ) {

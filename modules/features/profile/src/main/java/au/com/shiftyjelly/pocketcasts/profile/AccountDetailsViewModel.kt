@@ -49,7 +49,7 @@ class AccountDetailsViewModel @Inject constructor(
     internal val signInState = userManager.getSignInState()
     internal val marketingOptIn = settings.marketingOptIn.flow
 
-    internal val headerState = signInState.asFlow().map { state ->
+    internal val headerState = signInState.asFlow().map { state: SignInState ->
         when (state) {
             is SignInState.SignedOut -> AccountHeaderState.empty()
 

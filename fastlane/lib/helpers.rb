@@ -1,6 +1,28 @@
 # frozen_string_literal: true
 
+require 'fileutils'
+require 'tmpdir'
+
 SUBMISSION_ROLLOUT_PERCENTAGE = 1
+
+# Buildkite collects artifacts even on failure. Only stage approved phone packages.
+def stage_release_package(source:, destination:, scanner:)
+  sh(scanner, source) if scanner
+  FileUtils.mkdir_p(File.dirname(destination))
+  FileUtils.cp(source, destination)
+end
+
+# Play generates a new APK from the uploaded bundle. Keep the download outside
+# the artifact directory until the exact file going to GitHub passes its scan.
+def stage_play_apk(destination:, scanner:)
+  return yield(destination) unless scanner
+
+  Dir.mktmpdir('play-apk') do |dir|
+    source = File.join(dir, File.basename(destination))
+    yield source
+    stage_release_package(source: source, destination: destination, scanner: scanner)
+  end
+end
 
 # The rollout announcement message for Slack.
 #

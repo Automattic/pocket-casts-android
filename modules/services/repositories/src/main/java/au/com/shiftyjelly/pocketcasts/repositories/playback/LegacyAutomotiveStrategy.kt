@@ -17,7 +17,7 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
  * Matches the old `MediaBrowserServiceCompat` custom action layout:
  * skip buttons first (if [useCustomSkipButtons]), then media control items
  * in settings order (archive, mark as played, play next, speed, star)
- * up to [MediaNotificationControls.MAX_VISIBLE_OPTIONS].
+ * up to [MediaNotificationControls.maxVisibleOptions].
  *
  * Uses generic skip icons (not circular duration icons) to match the old behavior.
  */
@@ -53,8 +53,7 @@ internal class LegacyAutomotiveStrategy(
             )
         }
 
-        val visibleCount = if (settings.customMediaActionsVisibility.value) MediaNotificationControls.MAX_VISIBLE_OPTIONS else 0
-        settings.mediaControlItems.value.take(visibleCount).forEach { mediaControl ->
+        settings.visibleMediaControls().forEach { mediaControl ->
             buildCustomActionButton(mediaControl, currentEpisode)?.let(buttons::add)
         }
 

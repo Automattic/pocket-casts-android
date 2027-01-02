@@ -36,10 +36,14 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
 import au.com.shiftyjelly.pocketcasts.compose.components.TextH10
 import au.com.shiftyjelly.pocketcasts.compose.components.TextH40
+import au.com.shiftyjelly.pocketcasts.compose.images.SubscriptionBadgeDisplayMode
+import au.com.shiftyjelly.pocketcasts.compose.images.SubscriptionBadgeForTier
 import au.com.shiftyjelly.pocketcasts.compose.theme
+import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -147,6 +151,14 @@ fun MenuActionRearrange(
                                 color = textColor,
                                 modifier = Modifier.padding(16.dp),
                             )
+                            if (action.showPlusBadge) {
+                                SubscriptionBadgeForTier(
+                                    tier = SubscriptionTier.Plus,
+                                    displayMode = SubscriptionBadgeDisplayMode.Colored,
+                                    fontSize = 11.sp,
+                                    iconSize = 11.dp,
+                                )
+                            }
                             Spacer(Modifier.weight(1f))
                             IconButton(
                                 modifier = Modifier
@@ -207,6 +219,7 @@ data class MenuAction(
     val key: String,
     @StringRes val name: Int,
     @DrawableRes val icon: Int,
+    val showPlusBadge: Boolean = false,
 )
 
 @Preview

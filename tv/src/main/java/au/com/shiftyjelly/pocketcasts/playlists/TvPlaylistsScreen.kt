@@ -67,6 +67,7 @@ import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import timber.log.Timber
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
@@ -225,7 +226,7 @@ private fun TvPlaylistsGrid(
             if (isInitialComposition) {
                 isInitialComposition = false
             } else {
-                runCatching { gridFocusRequester.requestFocus() }
+                runCatching { gridFocusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
             }
         }
 
@@ -241,7 +242,7 @@ private fun TvPlaylistsGrid(
                 .focusGroup()
                 .focusProperties {
                     onEnter = {
-                        runCatching { focusRequesters.getOrNull(lastFocusedIndex)?.requestFocus() }
+                        runCatching { focusRequesters.getOrNull(lastFocusedIndex)?.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") }
                     }
                 },
         ) {

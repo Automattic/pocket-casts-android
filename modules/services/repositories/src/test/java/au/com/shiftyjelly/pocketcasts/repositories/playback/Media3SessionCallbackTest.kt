@@ -380,7 +380,7 @@ class Media3SessionCallbackTest {
         testScope.advanceUntilIdle()
         shadowOf(android.os.Looper.getMainLooper()).idle()
 
-        verify(bookmarkHelper).handleAddBookmarkAction(any(), any())
+        verify(bookmarkHelper).handleAddBookmarkAction(any(), any(), eq(false))
         verify(playbackManager, never()).playPause(sourceView = any())
     }
 

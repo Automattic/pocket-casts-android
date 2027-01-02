@@ -150,7 +150,7 @@ internal class PodcastSync(
         runCatching {
             val localPodcast = podcastManager.subscribeToPodcastOrThrow(getUuid(serverPodcast), sync = false, shouldAutoDownload = false).apply {
                 isHeaderExpanded = false
-                applyServerPodcast(this, serverPodcast)
+                val _ = applyServerPodcast(this, serverPodcast)
             }
             podcastManager.updatePodcast(localPodcast)
         }.onFailure { failure -> LogBuffer.w("DataSync", "Failed to subscribe to podcast: ${getUuid(serverPodcast)}") }

@@ -78,7 +78,7 @@ class PodcastListFragment : PodcastGridListFragment() {
             listStyle = expandedStyle,
             authenticated = arguments?.getBoolean(ARG_AUTHENTICATED),
         )
-        viewModel.state.observe(viewLifecycleOwner) { state ->
+        viewModel.state.observe(viewLifecycleOwner) { state: PodcastListViewState ->
             when (state) {
                 is PodcastListViewState.Loading -> {}
                 is PodcastListViewState.ListLoaded -> createLoadedView(state)

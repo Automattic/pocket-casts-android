@@ -15,6 +15,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 class PlayAllHandler @AssistedInject constructor(
     private val playbackManager: PlaybackManager,
@@ -67,7 +68,7 @@ class PlayAllHandler @AssistedInject constructor(
                 val formattedDate = LocalDate.now(clock).format(formatter)
                 append(" - ")
                 append(formattedDate)
-            }
+            }.onFailure { Timber.e(it, "Failed to format date for playlist name") }
         }
         val playlistEpisodes = withContext(Dispatchers.Default) {
             episodes

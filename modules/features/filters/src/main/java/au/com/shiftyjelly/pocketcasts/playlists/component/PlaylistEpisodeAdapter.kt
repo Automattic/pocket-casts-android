@@ -84,7 +84,7 @@ class PlaylistEpisodeAdapter(
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-        when (val item = getItem(position)) {
+        when (val item: PlaylistEpisode = getItem(position)) {
             is PlaylistEpisode.Available -> {
                 val episodeHolder = holder as EpisodeAvailableViewHolder
                 bindEpisodeViewHolder(episodeHolder, item, animateMultiSelection = false)
@@ -98,7 +98,7 @@ class PlaylistEpisodeAdapter(
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: List<Any?>) {
-        when (val item = getItem(position)) {
+        when (val item: PlaylistEpisode = getItem(position)) {
             is PlaylistEpisode.Available -> {
                 val episodeHolder = holder as EpisodeAvailableViewHolder
                 bindEpisodeViewHolder(episodeHolder, item, animateMultiSelection = MULTI_SELECT_TOGGLE_PAYLOAD in payloads)
@@ -138,8 +138,7 @@ class PlaylistEpisodeAdapter(
     }
 
     override fun getItemViewType(position: Int): Int {
-        val item = getItem(position)
-        return when (item) {
+        return when (checkNotNull(getItem(position))) {
             is PlaylistEpisode.Available -> PodcastR.layout.adapter_episode
             is PlaylistEpisode.Unavailable -> R.layout.adapter_episode_unavailable
         }

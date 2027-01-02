@@ -566,7 +566,7 @@ private fun PreviewTruncatedRow(
     @PreviewParameter(ThemePreviewParameterProvider::class) theme: Theme.ThemeType,
 ) = AppTheme(theme) {
     TruncatedRow {
-        (0..4).map {
+        (0..4).forEach {
             Box(
                 modifier = Modifier
                     .aspectRatio(1f)

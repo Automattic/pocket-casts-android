@@ -224,6 +224,11 @@ subprojects {
         configure<KspExtension> {
             arg("skipPrivatePreviews", "true")
         }
+
+        // Workaround for Hilt potentially lagging behind latest Kotlin:
+        // https://github.com/google/dagger/issues/5415
+        val kotlinVersion = rootProject.libs.versions.kotlin.asProvider().get()
+        dependencies.constraints.add("ksp", "org.jetbrains.kotlin:kotlin-metadata-jvm:$kotlinVersion")
     }
 
     plugins.withId(rootProject.libs.plugins.sentry.get().pluginId) {
@@ -255,6 +260,11 @@ subprojects {
         checkAllWarnings = false
         warningsAsErrors = false
 
+        // Only useful in the IDE, on CI every outdated dependency would become a code scanning alert
+        if (System.getenv()["CI"].toBoolean()) {
+            disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+        }
+
         checkTestSources = false
         checkGeneratedSources = false
 
@@ -271,6 +281,7 @@ subprojects {
     plugins.withType<BasePlugin>().configureEach {
         configure<CommonExtension> {
             compileSdk = project.property("compileSdkVersion") as Int
+            compileSdkMinor = project.property("compileSdkMinorVersion") as Int
 
             with(compileOptions) {
                 isCoreLibraryDesugaringEnabled = true

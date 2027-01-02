@@ -152,9 +152,9 @@ fun TvEpisodeRow(
 fun TvResumeCard(
     episode: BaseEpisode,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
     dateFormatter: RelativeDateFormatter,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()

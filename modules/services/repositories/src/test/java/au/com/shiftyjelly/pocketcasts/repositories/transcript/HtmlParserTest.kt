@@ -62,7 +62,7 @@ class HtmlParserTest {
         val source = Buffer().writeUtf8(subtitles)
 
         assertThrows(HtmlParser.ScriptDetectedException::class.java) {
-            parser.parse(source).getOrThrow()
+            val _ = parser.parse(source).getOrThrow()
         }
     }
 }

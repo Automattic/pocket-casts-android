@@ -32,6 +32,7 @@ import androidx.tv.material3.Text
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
+import timber.log.Timber
 
 @Composable
 internal fun TvSearchFilters(
@@ -75,7 +76,7 @@ private fun TvSearchFilterPills(
         TabRow(
             selectedTabIndex = selectedIndex,
             modifier = Modifier.focusProperties {
-                onEnter = { runCatching { focusRequester.requestFocus() } }
+                onEnter = { runCatching { focusRequester.requestFocus() }.onFailure { Timber.e(it, "Failed to request focus") } }
             },
             containerColor = Color.Transparent,
             indicator = @Composable { tabPositions, doesTabRowHaveFocus ->
