@@ -25,6 +25,7 @@ class EpisodeFileMetadata(val filenamePrefix: String? = null) {
         private const val TAG_APIC = "APIC"
         private const val TAG_TITLE = "TIT2"
         private const val TAG_LENGTH = "TLEN"
+        internal const val EMBEDDED_ARTWORK_FILE_SUFFIX = "-podcast_embedded_artwork.jpg"
 
         private val START_TIME_COMPARATOR = Comparator<Chapter> { chapterOne, chapterTwo ->
             chapterOne.startTime.compareTo(chapterTwo.startTime)
@@ -33,7 +34,7 @@ class EpisodeFileMetadata(val filenamePrefix: String? = null) {
         internal fun artworkCacheFile(
             context: Context,
             filePrefix: String,
-        ) = File(context.cacheDir, "$filePrefix-podcast_embedded_artwork.jpg")
+        ) = File(context.cacheDir, "$filePrefix$EMBEDDED_ARTWORK_FILE_SUFFIX")
     }
 
     var chapters = Chapters()

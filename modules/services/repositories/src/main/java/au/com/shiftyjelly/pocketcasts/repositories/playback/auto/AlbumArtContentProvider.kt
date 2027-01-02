@@ -7,8 +7,10 @@ import android.database.Cursor
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import au.com.shiftyjelly.pocketcasts.repositories.file.FileStorage
 import au.com.shiftyjelly.pocketcasts.repositories.images.PocketCastsImageRequestFactory
 import au.com.shiftyjelly.pocketcasts.repositories.images.PodcastImage
+import au.com.shiftyjelly.pocketcasts.repositories.playback.EpisodeFileMetadata
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
@@ -57,8 +59,6 @@ class AlbumArtContentProvider : ContentProvider() {
                     ?.takeIf(File::exists)
                     ?: DefaultArtwork.file(applicationContext, FolderArtworkRequest.usesDarkArtwork(applicationContext))
             } else {
-                // The provider is exported, so only serve local files from our own private storage
-                // to stop a crafted uri from traversing to and leaking other files owned by our uid.
                 uri.toArtworkFileInAppStorage(applicationContext)
             }
 
@@ -101,15 +101,28 @@ class AlbumArtContentProvider : ContentProvider() {
 
     private fun Uri.toImageUrl() = lastPathSegment?.toHttpUrlOrNull()
 
-    /**
-     * Resolves the uri to a local artwork file only if it stays within the app's private storage.
-     * Canonicalising first collapses `..` and symlinks, so paths that escape our storage are rejected.
-     */
+    /** The provider is exported, so only resolve the uri to an artwork file the app writes, not other private files. */
     private fun Uri.toArtworkFileInAppStorage(context: Context): File? {
         val path = lastPathSegment ?: return null
         val canonicalFile = runCatching { File(path).canonicalFile }.getOrNull() ?: return null
         val isWithinAppStorage = appStorageRoots(context).any { root -> canonicalFile.isWithin(root) }
-        return canonicalFile.takeIf { isWithinAppStorage && it.isFile }
+        return canonicalFile.takeIf { isWithinAppStorage && it.isFile && it.isArtworkFile(context) }
+    }
+
+    // Embedded episode artwork, the now playing sRGB copy, or a user file's custom artwork.
+    private fun File.isArtworkFile(context: Context): Boolean {
+        val parent = parentFile ?: return false
+        val cacheDir = runCatching { context.cacheDir.canonicalFile }.getOrNull() ?: return false
+        return when {
+            name.endsWith(EpisodeFileMetadata.EMBEDDED_ARTWORK_FILE_SUFFIX) -> parent == cacheDir
+
+            parent.name == NowPlayingArtworkStore.DIRECTORY -> parent.parentFile == cacheDir
+
+            name.endsWith(FileStorage.CLOUD_FILE_IMAGE_SUFFIX) ->
+                parent.name == FileStorage.DIR_CLOUD_FILES && parent.parentFile?.name == FileStorage.DIR_POCKET_CASTS
+
+            else -> false
+        }
     }
 
     private fun appStorageRoots(context: Context): List<File> = listOfNotNull(

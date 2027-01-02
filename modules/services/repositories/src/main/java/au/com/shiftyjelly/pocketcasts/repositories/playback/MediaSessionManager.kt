@@ -123,7 +123,6 @@ class MediaSessionManager(
 
         // shortcut: Media3 loads artwork per queue item so the queue is capped, raise it for deeper queues in the car
         private const val MEDIA3_QUEUE_MAX_ITEMS = 100
-        private const val NOW_PLAYING_ARTWORK_DIRECTORY = "now_playing_artwork"
 
         // These manufacturers have issues when the skip to next/previous track are missing from the media session.
         private val MANUFACTURERS_TO_HIDE_CUSTOM_SKIP_BUTTONS = listOf("mercedes-benz")
@@ -187,7 +186,7 @@ class MediaSessionManager(
     private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val commandMutex = Mutex()
 
-    private val nowPlayingArtworkStore by lazy { NowPlayingArtworkStore(File(context.cacheDir, NOW_PLAYING_ARTWORK_DIRECTORY)) }
+    private val nowPlayingArtworkStore by lazy { NowPlayingArtworkStore(File(context.cacheDir, NowPlayingArtworkStore.DIRECTORY)) }
 
     @Volatile
     private var hasStartedObserving = false
