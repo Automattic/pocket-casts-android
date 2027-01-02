@@ -329,6 +329,14 @@ class UpNextAdapter(
     }
 
     inner class PlayingViewHolder(val binding: AdapterUpNextPlayingBinding) : RecyclerView.ViewHolder(binding.root) {
+        internal val dragToPlayRow = UpNextDragToPlayOverlay.Row(
+            root = itemView,
+            background = binding.chapterProgress,
+            artwork = binding.imageCardView,
+            image = binding.image,
+            title = binding.title,
+        )
+
         private var loadedUuid: String? = null
         private val cardCornerRadius: Float = 4.dpToPx(itemView.context.resources.displayMetrics).toFloat()
         private val cardElevation: Float = 2.dpToPx(itemView.context.resources.displayMetrics).toFloat()

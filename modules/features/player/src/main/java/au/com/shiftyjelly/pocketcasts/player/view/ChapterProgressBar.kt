@@ -35,11 +35,7 @@ class ChapterProgressBar @JvmOverloads constructor(
     var theme: Theme.ThemeType = Theme.ThemeType.DARK
         set(value) {
             field = value
-            backgroundPaint.color = when {
-                field.darkTheme -> ThemeColor.playerContrast06(field)
-                field == Theme.ThemeType.LIGHT_CONTRAST -> ThemeColor.primaryUi05(field)
-                else -> ThemeColor.primaryUi04(field)
-            }
+            backgroundPaint.color = backgroundColor(field)
             progressPaint.color = when {
                 field == Theme.ThemeType.ROSE -> ThemeColor.primaryIcon02Selected(field).colorIntWithAlpha(25)
                 field.darkTheme -> ThemeColor.playerContrast06(field).colorIntWithAlpha(25)
@@ -70,5 +66,13 @@ class ChapterProgressBar @JvmOverloads constructor(
         canvas.clipPath(clipPath)
         canvas.drawRect(backgroundDrawRect, backgroundPaint)
         canvas.drawRect(progressDrawRect, progressPaint)
+    }
+
+    companion object {
+        fun backgroundColor(theme: Theme.ThemeType) = when {
+            theme.darkTheme -> ThemeColor.playerContrast06(theme)
+            theme == Theme.ThemeType.LIGHT_CONTRAST -> ThemeColor.primaryUi05(theme)
+            else -> ThemeColor.primaryUi04(theme)
+        }
     }
 }

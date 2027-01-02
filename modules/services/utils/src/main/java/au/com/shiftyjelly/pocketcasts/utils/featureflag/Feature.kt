@@ -423,6 +423,15 @@ enum class Feature(
         hasDevToggle = true,
         addedOn = LocalDate.parse("2026-12-10"),
     ),
+    UP_NEXT_DRAG_TO_PLAY(
+        key = "up_next_drag_to_play",
+        title = "Play an Up Next episode by dragging it onto the now playing row",
+        defaultValue = BuildConfig.DEBUG,
+        tier = FeatureTier.Free,
+        hasFirebaseRemoteFlag = true,
+        hasDevToggle = true,
+        addedOn = LocalDate.parse("2026-12-22"),
+    ),
 
     // Playback 2026, the yearly listening recap. Also the remote kill switch: turning it off hides every entry point.
     PLAYBACK_2026(
