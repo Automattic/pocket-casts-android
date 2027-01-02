@@ -171,7 +171,7 @@ private fun SpeedChip(
                     IconButton(onClick = onMinusClick) {
                         Icon(
                             painter = painterResource(IR.drawable.minus_simple),
-                            contentDescription = stringResource(LR.string.player_effects_speed_up),
+                            contentDescription = stringResource(LR.string.player_effects_speed_down),
                         )
                     }
                     TextH30(
@@ -181,7 +181,7 @@ private fun SpeedChip(
                     IconButton(onClick = onPlusClick) {
                         Icon(
                             painter = painterResource(IR.drawable.plus_simple),
-                            contentDescription = stringResource(LR.string.player_effects_speed_down),
+                            contentDescription = stringResource(LR.string.player_effects_speed_up),
                         )
                     }
                 }
