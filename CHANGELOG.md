@@ -7,6 +7,10 @@
         ([#6548](https://github.com/Automattic/pocket-casts-android/pull/6548))
     *   Fix shared clip links opening with the top of the clip cut off
         ([#6559](https://github.com/Automattic/pocket-casts-android/pull/6559))
+    *   Fix Pixel phones on the December Android 17 update restarting during playback when "Use episode artwork" is on
+        ([#6564](https://github.com/Automattic/pocket-casts-android/pull/6564))
+    *   Fix the full-screen Up Next list scrolling under the 3-button navigation bar
+        ([#6583](https://github.com/Automattic/pocket-casts-android/pull/6583))
     *   Fix the Wear OS Play next and Play last buttons touching each other on the Add to up next screen
         ([#6597](https://github.com/Automattic/pocket-casts-android/pull/6597))
 *   New Features
