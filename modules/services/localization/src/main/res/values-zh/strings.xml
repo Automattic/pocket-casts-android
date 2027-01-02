@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-Translation-Revision-Date: 2026-11-24 11:54:25+0000
+Translation-Revision-Date: 2026-12-22 13:56:28+0000
 Plural-Forms: nplurals=1; plural=0;
 Generator: GlotPress/2.4.0-alpha
 Language: zh_CN
 -->
 <resources>
+    <string name="episode_moved_to_bottom_of_up_next">已移至“接下来播放”列表底部</string>
+    <string name="episode_moved_to_top_of_up_next">已移至“接下来播放”列表顶部</string>
+    <string name="episode_removed_from_up_next_undo">撤销</string>
+    <string name="podcasts_in_up_next">在“接下来播放”列表中</string>
+    <string name="settings_media_actions_show_subtitle_automotive">在 Android 13 及以上版本的媒体通知、Android Auto 和 Android Automotive 中显示自定义媒体操作。</string>
+    <string name="settings_media_actions_prioritize_subtitle_top_count">您的前 %1$d 项操作会显示在 Android Auto 和 Android Automotive 中。 手机通知从顶部开始显示，显示数量视空间而定。</string>
+    <string name="tv_files_empty_subtitle">您从手机或网页上传到 Pocket Casts 的文件将显示在此处</string>
+    <string name="tv_files_empty_title">无文件</string>
+    <string name="episode_chat_tooltip_ask_anything">询问有关此剧集的任何问题</string>
     <string name="onboarding_upgrade_regular_price">常规售价 %1$s</string>
     <string name="onboarding_upgrade_intro_offer_renewal">第一年 (%2$s) 后按 %1$s 定期付款。</string>
     <string name="onboarding_upgrade_intro_offer_claim">领取 %1$d%% 优惠</string>
@@ -13,7 +22,6 @@ Language: zh_CN
     <string name="onboarding_upgrade_intro_offer_tag">限时优惠</string>
     <string name="onboarding_upgrade_intro_offer_price">首年 %1$s</string>
     <string name="onboarding_upgrade_intro_offer_badge">%1$d%% 优惠</string>
-    <string name="episode_chat_tooltip_message">或者就这方面问任何问题。</string>
     <string name="chat_jumping_to_time">正在跳转至 %1$s…</string>
     <string name="chat_jumped_to_time">已跳转至 %1$s</string>
     <string name="playback_2026_sheet_button">查看我的 2026 年播放记录</string>

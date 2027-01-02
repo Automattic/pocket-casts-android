@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-Translation-Revision-Date: 2026-11-24 16:54:05+0000
+Translation-Revision-Date: 2026-12-22 15:56:56+0000
 Plural-Forms: nplurals=2; plural=n != 1;
 Generator: GlotPress/2.4.0-alpha
 Language: sv_SE
 -->
 <resources>
+    <string name="episode_moved_to_bottom_of_up_next">Flyttad längst ned i Nästa</string>
+    <string name="episode_moved_to_top_of_up_next">Flyttad längst upp i Nästa</string>
+    <string name="episode_removed_from_up_next_undo">Ångra</string>
+    <string name="podcasts_in_up_next">I Nästa</string>
+    <string name="settings_media_actions_show_subtitle_automotive">Visa anpassade mediaåtgärder i mediaaviseringar för Android 13+, Android Auto och Android Automotive.</string>
+    <string name="settings_media_actions_prioritize_subtitle_top_count">Dina %1$d vanligaste åtgärder visas i Android Auto och Android Automotive. Så många telefonaviseringar som får plats visas, med början uppifrån.</string>
+    <string name="tv_files_empty_subtitle">Filer du laddar upp till Pocket Casts från din telefon eller webben kommer att visas här</string>
+    <string name="tv_files_empty_title">Inga filer</string>
+    <string name="episode_chat_tooltip_ask_anything">Fråga om vad som helst i detta avsnitt</string>
     <string name="onboarding_upgrade_regular_price">Ordinarie pris %1$s</string>
     <string name="onboarding_upgrade_intro_offer_renewal">Återkommande betalningar på %1$s efter första året (%2$s).</string>
     <string name="onboarding_upgrade_intro_offer_claim">Få %1$d%% rabatt</string>
@@ -13,7 +22,6 @@ Language: sv_SE
     <string name="onboarding_upgrade_intro_offer_tag">Tidsbegränsat erbjudande</string>
     <string name="onboarding_upgrade_intro_offer_price">%1$s första året</string>
     <string name="onboarding_upgrade_intro_offer_badge">%1$d%% rabatt</string>
-    <string name="episode_chat_tooltip_message">Eller fråga vad som helst om det.</string>
     <string name="chat_jumping_to_time">Hoppar till %1$s…</string>
     <string name="chat_jumped_to_time">Hoppade till %1$s</string>
     <string name="playback_2026_sheet_button">Visa Min uppspelning 2026</string>

@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-Translation-Revision-Date: 2026-11-23 16:56:19+0000
+Translation-Revision-Date: 2026-12-23 09:57:16+0000
 Plural-Forms: nplurals=2; plural=n != 1;
 Generator: GlotPress/2.4.0-alpha
 Language: nl
 -->
 <resources>
+    <string name="episode_moved_to_bottom_of_up_next">Verplaatst naar onder in Hierna</string>
+    <string name="episode_moved_to_top_of_up_next">Verplaatst naar boven in Hierna</string>
+    <string name="episode_removed_from_up_next_undo">Ongedaan maken</string>
+    <string name="podcasts_in_up_next">In Hierna</string>
+    <string name="settings_media_actions_show_subtitle_automotive">Geef aangepaste media-acties weer in Android 13+-mediameldingen, Android Auto en Android Automotive.</string>
+    <string name="settings_media_actions_prioritize_subtitle_top_count">Je %1$d belangrijkste acties worden weergegeven in Android Auto en Android Automotive. Telefoonmeldingen toont zoveel weer als past, beginnend vanaf de bovenkant.</string>
+    <string name="tv_files_empty_subtitle">Bestanden die je vanaf je telefoon of het web naar Pocket Casts uploadt, worden hier weergegeven</string>
+    <string name="tv_files_empty_title">Geen bestanden</string>
+    <string name="episode_chat_tooltip_ask_anything">Vraag naar iets in deze aflevering</string>
     <string name="onboarding_upgrade_regular_price">Reguliere prijs %1$s</string>
     <string name="onboarding_upgrade_intro_offer_renewal">Herhaaldelijke betalingen op %1$s na één jaar (%2$s)</string>
     <string name="onboarding_upgrade_intro_offer_claim">Claim %1$d%% korting</string>
@@ -13,7 +22,6 @@ Language: nl
     <string name="onboarding_upgrade_intro_offer_tag">Tijdelijke aanbieding</string>
     <string name="onboarding_upgrade_intro_offer_price">%1$s het eerste jaar</string>
     <string name="onboarding_upgrade_intro_offer_badge">%1$d%% korting</string>
-    <string name="episode_chat_tooltip_message">Of vraag er iets over.</string>
     <string name="chat_jumping_to_time">Springen naar %1$s…</string>
     <string name="chat_jumped_to_time">Gesprongen naar %1$s</string>
     <string name="playback_2026_sheet_button">Mijn Playback 2026 bekijken</string>
