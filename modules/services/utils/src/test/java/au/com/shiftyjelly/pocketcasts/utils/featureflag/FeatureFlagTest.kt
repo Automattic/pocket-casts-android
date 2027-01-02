@@ -251,4 +251,14 @@ class FeatureFlagTest {
         FeatureFlag.setEnabled(Feature.TEST_FREE_FEATURE, true)
         assertFalse(FeatureFlag.isEnabled(Feature.TEST_FREE_FEATURE, immutable = true))
     }
+
+    @Test
+    fun `mvi screens flag is a disabled developer-only flag`() {
+        val feature = Feature.MVI_SCREENS
+
+        assertFalse(feature.defaultValue)
+        assertFalse(feature.hasFirebaseRemoteFlag)
+        assertTrue(feature.hasDevToggle)
+        assertFalse(FeatureFlag.isEnabled(feature))
+    }
 }
